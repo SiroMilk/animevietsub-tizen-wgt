@@ -1,0 +1,429 @@
+/*
+ * AnimeTV v2.1 - Main Application Controller, Router & Focus Memory (Strict ES5)
+ */
+
+(function bootstrapAnimeTv() {
+  var navStack = [];
+  var currentRoute = null;
+  var toastTimer = null;
+  var homeCache = null;
+
+  function showToast(msg, durationMs) {
+    var el = document.getElementById('nf-toast');
+    if (!el) return;
+    el.textContent = String(msg || '');
+    el.style.display = 'block';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.style.display = 'none';
+    }, durationMs || 2600);
+  }
+
+  function updateProviderBadge(providerId) {
+    var def = WGT_PARSER.getProviderDef(providerId || WGT_API.getProviderId());
+    var el = document.getElementById('nf-rail-source');
+    if (el) el.textContent = def.name;
+  }
+
+  function setActiveRail(routeKey) {
+    var btns = document.querySelectorAll('#nf-rail-menu .nf-rail-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var r = btns[i].getAttribute('data-route');
+      var active = r === routeKey;
+      btns[i].className = 'nf-rail-btn nf-focusable' + (active ? ' nf-rail-active' : '');
+    }
+  }
+
+  function openExitModal() {
+    var m = document.getElementById('nf-modal');
+    if (!m) return;
+    m.style.display = '-webkit-flex';
+    m.style.display = 'flex';
+    WGT_REMOTE.setRailExpanded(false);
+    WGT_REMOTE.focusSelector('#nf-modal-cancel');
+  }
+
+  function closeExitModal() {
+    var m = document.getElementById('nf-modal');
+    if (!m) return;
+    m.style.display = 'none';
+    WGT_REMOTE.ensureFocus('#nf-hero-play, #nf-main .nf-card, #nf-main .nf-focusable');
+  }
+
+  function exitApp() {
+    try {
+      if (window.tizen && window.tizen.application) {
+        window.tizen.application.getCurrentApplication().exit();
+        return;
+      }
+    } catch (e) {}
+    closeExitModal();
+    showToast('B\u1ea5m n\u00fat Home tr\u00ean remote \u0111\u1ec3 tho\u00e1t.');
+  }
+
+  function launchPlayer(detail, serverIdx, epIndex, resumeSec) {
+    WGT_PLAYER.open(detail, serverIdx, epIndex, resumeSec, {
+      onFocusRequest: function (sel) {
+        WGT_REMOTE.focusSelector(sel);
+      },
+      onClose: function () {
+        renderRoute(currentRoute, true);
+      }
+    });
+  }
+
+  function quickPlayCard(card, resumeEntry) {
+    if (!card || !card.slug) return;
+    WGT_VIEWS.renderLoading('\u0110ang m\u1edf ' + card.title + '...');
+    WGT_API.fetchDetail(
+      card.slug,
+      card.providerId,
+      function (detail) {
+        if (!detail || !detail.servers || !detail.servers.length) {
+          showToast('B\u1ed9 n\u00e0y ch\u01b0a c\u00f3 t\u1eadp ph\u00e1t.');
+          renderRoute(currentRoute, true);
+          return;
+        }
+        var sIdx = resumeEntry ? (resumeEntry.serverIdx || 0) : 0;
+        var eIdx = resumeEntry ? (resumeEntry.epIndex || 0) : 0;
+        var pos = resumeEntry ? (resumeEntry.positionSec || 0) : 0;
+        launchPlayer(detail, sIdx, eIdx, pos);
+      },
+      function (err) {
+        showToast(err || 'Kh\u00f4ng m\u1edf \u0111\u01b0\u1ee3c video');
+        renderRoute(currentRoute, true);
+      }
+    );
+  }
+
+  function pushRoute(route, replace) {
+    if (!replace && currentRoute) {
+      currentRoute.savedFocus = WGT_REMOTE.captureFocusState();
+      navStack.push(currentRoute);
+      if (navStack.length > 25) navStack.shift();
+    }
+    currentRoute = route;
+    WGT_REMOTE.setRailExpanded(false);
+    WGT_REMOTE.setScrollY(0);
+    renderRoute(route, false);
+  }
+
+  function goBack() {
+    if (WGT_REMOTE.isModalOpen()) {
+      closeExitModal();
+      return;
+    }
+    if (WGT_PLAYER.isActive()) {
+      WGT_PLAYER.close();
+      return;
+    }
+    if (navStack.length > 0) {
+      currentRoute = navStack.pop();
+      WGT_REMOTE.setRailExpanded(false);
+      renderRoute(currentRoute, true);
+      return;
+    }
+    if (currentRoute && currentRoute.type !== 'home') {
+      pushRoute({ type: 'home' }, true);
+      return;
+    }
+    openExitModal();
+  }
+
+  function paintHome(homeData, restoreFocus, savedFocus) {
+    updateProviderBadge(homeData.providerId);
+    WGT_VIEWS.renderHome(
+      homeData,
+      WGT_STORAGE.getHistory(),
+      WGT_STORAGE.getMyList(),
+      {
+        onQuickPlay: function (card) {
+          var prog = WGT_STORAGE.getSavedProgress(card.slug);
+          quickPlayCard(card, prog);
+        },
+        onResumeItem: function (item) {
+          quickPlayCard(item, item);
+        },
+        onOpenDetail: function (card) {
+          pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
+        },
+        onOpenMyList: function () {
+          pushRoute({ type: 'mylist' });
+        },
+        onOpenCategory: function (cat, title, page) {
+          var railKey = cat === 'series' ? 'newest' : cat;
+          pushRoute({ type: 'category', category: cat, title: title, page: page || 1, rail: railKey });
+        }
+      }
+    );
+    if (restoreFocus && savedFocus) {
+      WGT_REMOTE.restoreFocusState(savedFocus, '#nf-hero-play, #nf-main .nf-card');
+    } else {
+      WGT_REMOTE.focusSelector('#nf-hero-play, #nf-main .nf-card');
+    }
+  }
+
+  function renderRoute(route, restoring) {
+    if (!route) return;
+
+    if (route.type === 'home') {
+      setActiveRail('home');
+      if (homeCache && homeCache.providerId === WGT_API.getProviderId()) {
+        paintHome(homeCache, !!restoring, route.savedFocus);
+        return;
+      }
+      WGT_VIEWS.renderSkeleton('home');
+      WGT_API.fetchHomeShelves(
+        function (homeData) {
+          homeCache = homeData;
+          paintHome(homeData, !!restoring, route.savedFocus);
+        },
+        function (err) {
+          WGT_VIEWS.renderError(
+            'Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c danh s\u00e1ch Anime',
+            err,
+            function () { homeCache = null; renderRoute(route, false); },
+            function () { pushRoute({ type: 'settings' }); }
+          );
+          WGT_REMOTE.focusSelector('#nf-btn-retry');
+        }
+      );
+      return;
+    }
+
+    if (route.type === 'mylist') {
+      setActiveRail('mylist');
+      var myItems = WGT_STORAGE.getMyList();
+      WGT_VIEWS.renderGrid(
+        {
+          title: 'Danh s\u00e1ch c\u1ee7a t\u00f4i (' + myItems.length + ')',
+          items: myItems,
+          pagination: { currentPage: 1, totalPages: 1 }
+        },
+        'Danh s\u00e1ch c\u1ee7a t\u00f4i',
+        {
+          emptyMessage: 'Ch\u01b0a c\u00f3 anime n\u00e0o trong Danh s\u00e1ch c\u1ee7a t\u00f4i. V\u00e0o trang chi ti\u1ebft phim v\u00e0 b\u1ea5m "+ Danh s\u00e1ch c\u1ee7a t\u00f4i" \u0111\u1ec3 l\u01b0u.',
+          onOpenDetail: function (card) {
+            pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
+          }
+        }
+      );
+      if (restoring && route.savedFocus) {
+        WGT_REMOTE.restoreFocusState(route.savedFocus, '#nf-main .nf-card, #rail-mylist');
+      } else {
+        WGT_REMOTE.focusSelector('#nf-main .nf-card, #rail-mylist');
+      }
+      return;
+    }
+
+    if (route.type === 'category') {
+      setActiveRail(route.rail || route.category || '');
+      WGT_VIEWS.renderSkeleton('grid');
+      WGT_API.fetchCatalog(
+        route.category,
+        route.page || 1,
+        null,
+        function (listData) {
+          updateProviderBadge(listData.providerId);
+          WGT_VIEWS.renderGrid(listData, route.title, {
+            onOpenDetail: function (card) {
+              pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
+            },
+            onPageChange: function (nextPage) {
+              pushRoute({
+                type: 'category',
+                category: route.category,
+                title: route.title,
+                page: nextPage,
+                rail: route.rail
+              }, true);
+            }
+          });
+          if (restoring && route.savedFocus) {
+            WGT_REMOTE.restoreFocusState(route.savedFocus, '#nf-main .nf-card');
+          } else {
+            WGT_REMOTE.focusSelector('#nf-main .nf-card');
+          }
+        },
+        function (err) {
+          WGT_VIEWS.renderError(
+            'Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c danh m\u1ee5c',
+            err,
+            function () { renderRoute(route, false); },
+            function () { pushRoute({ type: 'settings' }); }
+          );
+          WGT_REMOTE.focusSelector('#nf-btn-retry');
+        }
+      );
+      return;
+    }
+
+    if (route.type === 'search') {
+      setActiveRail('search');
+      var q = route.query || '';
+      var handlers = {
+        onSubmit: function (newQuery) {
+          var clean = String(newQuery || '').replace(/^\s+|\s+$/g, '');
+          if (!clean) {
+            showToast('Nh\u1eadp t\u00ean anime c\u1ea7n t\u00ecm');
+            return;
+          }
+          WGT_STORAGE.saveRecentSearch(clean);
+          pushRoute({ type: 'search', query: clean }, true);
+        },
+        onOpenDetail: function (card) {
+          pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
+        }
+      };
+
+      if (!q) {
+        WGT_VIEWS.renderSearch('', WGT_STORAGE.getRecentSearches(), null, handlers);
+        WGT_REMOTE.focusSelector('#nf-search-input');
+        return;
+      }
+
+      WGT_VIEWS.renderLoading('\u0110ang t\u00ecm "' + q + '" tr\u00ean c\u1ea3 3 ngu\u1ed3n...');
+      WGT_API.searchAnime(
+        q,
+        function (res) {
+          WGT_VIEWS.renderSearch(q, WGT_STORAGE.getRecentSearches(), res, handlers);
+          if (restoring && route.savedFocus) {
+            WGT_REMOTE.restoreFocusState(route.savedFocus, res.items && res.items.length ? '#nf-main .nf-card' : '#nf-search-input');
+          } else {
+            WGT_REMOTE.focusSelector(res.items && res.items.length ? '#nf-main .nf-card' : '#nf-search-input');
+          }
+        },
+        function () {
+          WGT_VIEWS.renderSearch(q, WGT_STORAGE.getRecentSearches(), { items: [] }, handlers);
+          WGT_REMOTE.focusSelector('#nf-search-input');
+        }
+      );
+      return;
+    }
+
+    if (route.type === 'detail') {
+      setActiveRail('');
+      WGT_VIEWS.renderSkeleton('detail');
+      WGT_API.fetchDetail(
+        route.slug,
+        route.providerId,
+        function (detail) {
+          updateProviderBadge(detail.providerId);
+          var savedProg = WGT_STORAGE.getSavedProgress(detail.slug);
+          var sIdx = typeof route.serverIdx === 'number'
+            ? route.serverIdx
+            : (savedProg ? (savedProg.serverIdx || 0) : 0);
+
+          WGT_VIEWS.renderDetail(detail, savedProg, sIdx, {
+            onPlay: function (srvIdx, epIdx, resumeSec) {
+              launchPlayer(detail, srvIdx, epIdx, resumeSec);
+            },
+            onSelectServer: function (nextSrvIdx) {
+              route.serverIdx = nextSrvIdx;
+              route.tabIdx = 0;
+              renderRoute(route, false);
+            },
+            onToggleMyList: function () {
+              var added = WGT_STORAGE.toggleMyList(detail);
+              showToast(added ? '\u0110\u00e3 th\u00eam v\u00e0o Danh s\u00e1ch c\u1ee7a t\u00f4i' : '\u0110\u00e3 b\u1ecf kh\u1ecfi Danh s\u00e1ch c\u1ee7a t\u00f4i');
+              return added;
+            },
+            onSelectTab: function (tIdx) {
+              route.tabIdx = tIdx;
+            },
+            onBack: goBack
+          }, route.tabIdx);
+          WGT_REMOTE.focusSelector('#nf-detail-play, #nf-main .nf-ep-btn');
+        },
+        function (err) {
+          WGT_VIEWS.renderError(
+            'Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c chi ti\u1ebft phim',
+            err,
+            function () { renderRoute(route, false); },
+            function () { pushRoute({ type: 'settings' }); }
+          );
+          WGT_REMOTE.focusSelector('#nf-btn-retry');
+        }
+      );
+      return;
+    }
+
+    if (route.type === 'settings') {
+      setActiveRail('settings');
+      WGT_VIEWS.renderSettings(WGT_API.getProviderId(), WGT_STORAGE.getTheme(), {
+        onSelectTheme: function (themeId) {
+          var applied = WGT_STORAGE.setTheme(themeId);
+          showToast('\u0110\u00e3 \u0111\u1ed5i giao di\u1ec7n: ' + (applied === 'crunchyroll' ? 'Crunchyroll Cam' : 'Netflix \u0110\u1ecf'));
+          renderRoute(route, false);
+          WGT_REMOTE.focusSelector('#nf-theme-' + applied);
+        },
+        onSelectProvider: function (pid) {
+          var def = WGT_API.setProviderId(pid);
+          homeCache = null;
+          updateProviderBadge(def.id);
+          showToast('\u0110\u00e3 chuy\u1ec3n sang ngu\u1ed3n ' + def.name);
+          renderRoute(route, false);
+        },
+        onClearHistory: function () {
+          WGT_STORAGE.clearHistory();
+          showToast('\u0110\u00e3 x\u00f3a to\u00e0n b\u1ed9 l\u1ecbch s\u1eed xem');
+        },
+        onClearMyList: function () {
+          WGT_STORAGE.clearMyList();
+          showToast('\u0110\u00e3 x\u00f3a Danh s\u00e1ch c\u1ee7a t\u00f4i');
+        }
+      });
+      WGT_REMOTE.focusSelector('#nf-theme-' + WGT_STORAGE.getTheme() + ', #nf-main .nf-btn');
+    }
+  }
+
+  function bindRailAndModal() {
+    var routesMap = {
+      search: function () { pushRoute({ type: 'search', query: '' }); },
+      home: function () { navStack = []; pushRoute({ type: 'home' }, true); },
+      newest: function () { pushRoute({ type: 'category', category: 'series', title: 'Anime M\u1edbi C\u1eadp Nh\u1eadt', page: 1, rail: 'newest' }); },
+      japan: function () { pushRoute({ type: 'category', category: 'japan', title: 'Anime Nh\u1eadt B\u1ea3n', page: 1, rail: 'japan' }); },
+      china: function () { pushRoute({ type: 'category', category: 'china', title: 'Ho\u1ea1t H\u00ecnh Trung Qu\u1ed1c', page: 1, rail: 'china' }); },
+      mylist: function () { pushRoute({ type: 'mylist' }); },
+      settings: function () { pushRoute({ type: 'settings' }); }
+    };
+
+    var btns = document.querySelectorAll('#nf-rail-menu .nf-rail-btn');
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-route');
+          if (routesMap[key]) routesMap[key]();
+        });
+      })(btns[i]);
+    }
+
+    var cBtn = document.getElementById('nf-modal-confirm');
+    var xBtn = document.getElementById('nf-modal-cancel');
+    if (cBtn) cBtn.addEventListener('click', exitApp);
+    if (xBtn) xBtn.addEventListener('click', closeExitModal);
+  }
+
+  function init() {
+    WGT_STORAGE.migrate();
+    WGT_STORAGE.applyTheme(WGT_STORAGE.getTheme());
+    updateProviderBadge(WGT_API.getProviderId());
+    WGT_PLAYER.bindControls();
+    bindRailAndModal();
+    WGT_REMOTE.init({
+      onBack: goBack,
+      onSearch: function () { pushRoute({ type: 'search', query: '' }); },
+      onHome: function () { navStack = []; pushRoute({ type: 'home' }, true); },
+      onFocusChange: function (el) {
+        WGT_VIEWS.handleFocusChange(el);
+      }
+    });
+    pushRoute({ type: 'home' }, true);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

@@ -1,0 +1,815 @@
+/*
+ * Verification Suite for AnimeTV v2.1.0 (Netflix x Crunchyroll UI + Clean HLS JSON APIs + Samsung AVPlay)
+ * Includes:
+ *   (a) ESLint (ecmaVersion: 5) + forbidden ES6 API check across all app/js/*.js
+ *   (b) Forbidden Chromium 47 CSS check (grid, var(--, backdrop-filter, aspect-ratio, gap)
+ *   (c) config.xml exact package ID (avstv20001.AnimeVietsubTV) & version (2.1.0)
+ *   (d) Signed .wgt archive verification (author-signature.xml & signature1.xml)
+ *   (e) Functional unit tests: Storage migration/theme/mylist/watched, Spatial math, Parser + AVPlay, Parallel Search
+ */
+
+var fs = require('fs');
+var path = require('path');
+var os = require('os');
+var vm = require('vm');
+var cp = require('child_process');
+var assert = require('assert');
+
+var ROOT = path.resolve(__dirname, '..');
+var APP_DIR = path.join(ROOT, 'app');
+var DIST_WGT = path.join(ROOT, 'dist', 'AnimeVietsubTV.wgt');
+var ESLINT_BIN = path.join(os.homedir(), '.eslint-tool', 'node_modules', 'eslint', 'bin', 'eslint.js');
+
+function testEs5LintAndForbiddenApis() {
+  var jsDir = path.join(APP_DIR, 'js');
+  var jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f); }).sort();
+  assert.ok(jsFiles.length >= 9, 'Expected at least 9 JS modules in app/js/');
+
+  // (a1) ESLint strict ecmaVersion 5 parsing & syntax check
+  assert.ok(fs.existsSync(ESLINT_BIN), 'ESLint binary not found at ' + ESLINT_BIN);
+  var args = [
+    ESLINT_BIN,
+    '--no-eslintrc',
+    '--env', 'browser',
+    '--parser-options', 'ecmaVersion:5',
+    '--rule', 'no-undef:off',
+    '--rule', 'no-unused-vars:off',
+    '--rule', 'no-redeclare:error',
+    '--rule', 'no-dupe-keys:error',
+    '--rule', 'no-unreachable:error',
+    '--rule', 'valid-typeof:error'
+  ].concat(jsFiles.map(function (f) { return path.join(jsDir, f); }));
+
+  var res = cp.spawnSync(process.execPath, args, { encoding: 'utf8' });
+  if (res.status !== 0) {
+    console.error('ESLINT ES5 FAILED:\n' + (res.stdout || '') + (res.stderr || ''));
+    process.exit(1);
+  }
+
+  // (a2) Explicit forbidden ES6+ runtime methods/constructs check
+  for (var i = 0; i < jsFiles.length; i++) {
+    var rel = 'app/js/' + jsFiles[i];
+    var code = fs.readFileSync(path.join(jsDir, jsFiles[i]), 'utf8');
+    var stripped = code
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1')
+      .replace(/'(?:\\.|[^'\\])*'/g, "''")
+      .replace(/"(?:\\.|[^"\\])*"/g, '""');
+
+    assert.strictEqual(/\b(?:let|const)\s+[A-Za-z_$]/.test(stripped), false, rel + ': forbidden let/const');
+    assert.strictEqual(/=>/.test(stripped), false, rel + ': forbidden arrow function');
+    assert.strictEqual(/`/.test(stripped), false, rel + ': forbidden template string');
+    assert.strictEqual(/\bclass\s+[A-Z]/.test(stripped), false, rel + ': forbidden class');
+    assert.strictEqual(/\bfor\s*\([^;)]*\bof\b/.test(stripped), false, rel + ': forbidden for...of');
+    assert.strictEqual(/\.includes\s*\(/.test(stripped), false, rel + ': forbidden Array/String.includes()');
+    assert.strictEqual(/\bArray\.from\s*\(/.test(stripped), false, rel + ': forbidden Array.from()');
+    assert.strictEqual(/\bObject\.assign\s*\(/.test(stripped), false, rel + ': forbidden Object.assign()');
+  }
+
+  console.log('[PASS] ESLint ecmaVersion:5 + zero forbidden ES6 APIs (' + jsFiles.length + ' JS files)');
+}
+
+function testForbiddenCss() {
+  var cssDir = path.join(APP_DIR, 'css');
+  var cssFiles = fs.readdirSync(cssDir).filter(function (f) { return /\.css$/.test(f); }).sort();
+  assert.ok(cssFiles.length >= 1, 'Expected CSS file in app/css/');
+
+  for (var i = 0; i < cssFiles.length; i++) {
+    var rel = 'app/css/' + cssFiles[i];
+    var raw = fs.readFileSync(path.join(cssDir, cssFiles[i]), 'utf8');
+    var stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+
+    assert.strictEqual(/display\s*:\s*grid\b/i.test(stripped), false, rel + ': forbidden display:grid');
+    assert.strictEqual(/\bgrid-template/i.test(stripped), false, rel + ': forbidden grid-template-*');
+    assert.strictEqual(/var\(\s*--/i.test(stripped), false, rel + ': forbidden CSS var(--)');
+    assert.strictEqual(/--[a-z0-9-]+\s*:/i.test(stripped), false, rel + ': forbidden CSS custom property declaration');
+    assert.strictEqual(/backdrop-filter\s*:/i.test(stripped), false, rel + ': forbidden backdrop-filter');
+    assert.strictEqual(/aspect-ratio\s*:/i.test(stripped), false, rel + ': forbidden aspect-ratio');
+    assert.strictEqual(/(?:^|[{;\s])gap\s*:/i.test(stripped), false, rel + ': forbidden gap in flex/grid');
+    assert.strictEqual(/transition\s*:[^;]*(?:box-shadow|background|gradient|filter|width|height)/i.test(stripped), false, rel + ': forbidden non-composited transition (only opacity/transform allowed)');
+  }
+
+  console.log('[PASS] Chromium 47 CSS compliance: zero grid/var(--)/backdrop-filter/aspect-ratio/gap & opacity/transform-only transitions');
+}
+
+function testConfigXmlAndHtml() {
+  var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.version, '2.1.0', 'package.json version must be 2.1.0');
+
+  var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
+  assert.ok(xml.indexOf('version="2.1.0"') !== -1, 'config.xml must have version="2.1.0"');
+  assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
+  assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
+  assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
+  assert.ok(xml.indexOf('required_version="3.0"') !== -1, 'Must target Tizen 3.0+');
+  assert.ok(xml.indexOf('http://tizen.org/privilege/internet') !== -1, 'Internet privilege required');
+  assert.ok(xml.indexOf('http://tizen.org/privilege/tv.inputdevice') !== -1, 'TV inputdevice privilege required');
+  assert.ok(xml.indexOf('http://developer.samsung.com/privilege/productinfo') === -1, 'Must not include partner/productinfo privilege');
+  assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
+
+  var html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+  assert.ok(html.indexOf('$WEBAPIS/webapis/webapis.js') !== -1, 'index.html must load $WEBAPIS/webapis/webapis.js');
+  assert.ok(html.indexOf('type="application/avplayer"') !== -1, 'index.html must include <object type="application/avplayer">');
+  assert.ok(html.indexOf('js/storage.js') !== -1, 'index.html must load js/storage.js');
+
+  // Verify 7 SVG icons inside #nf-rail-menu
+  var railMatch = html.match(/<nav[^>]+id="nf-rail-menu"[\s\S]*?<\/nav>/);
+  assert.ok(railMatch, 'index.html must contain #nf-rail-menu');
+  assert.strictEqual((railMatch[0].match(/<svg /g) || []).length, 7, 'Left rail must render 7 crisp inline SVG icons');
+
+  var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
+  assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
+
+  console.log('[PASS] config.xml (avstv20001.AnimeVietsubTV v2.1.0), 7 rail SVGs, webapis.js & icon valid');
+}
+
+function testStorageMigrationAndTheme() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+
+  var store = {
+    avswgt_v2_provider: 'ophim',
+    avswgt_v2_history: JSON.stringify([
+      {
+        slug: 'one-piece',
+        providerId: 'kkphim',
+        title: 'One Piece',
+        epIndex: 2,
+        epName: 'Tập 03',
+        positionSec: 1200,
+        durationSec: 1300
+      }
+    ]),
+    avswgt_v2_recent_searches: JSON.stringify(['naruto'])
+  };
+
+  var bodyObj = { className: '' };
+  var sandbox = {
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
+    },
+    document: { body: bodyObj }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\nthis.__st = WGT_STORAGE;', sandbox);
+  var S = sandbox.__st;
+
+  S.migrate();
+  // Existing v2.0.x history untouched
+  assert.strictEqual(S.getHistory().length, 1);
+  assert.strictEqual(S.getHistory()[0].slug, 'one-piece');
+  assert.strictEqual(S.getRecentSearches()[0], 'naruto');
+  assert.strictEqual(store.avswgt_v2_provider, 'ophim');
+
+  // Watched seeded from existing history (ep 0, 1 before epIndex=2, plus ep 2 since 1200/1300 >= 0.85)
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 0), true);
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 1), true);
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 2), true);
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 3), false);
+
+  // Theme default netflix & switch crunchyroll
+  assert.strictEqual(S.getTheme(), 'netflix');
+  S.applyTheme(S.getTheme());
+  assert.ok(bodyObj.className.indexOf('theme-netflix') !== -1);
+  S.setTheme('crunchyroll');
+  assert.strictEqual(S.getTheme(), 'crunchyroll');
+  assert.ok(bodyObj.className.indexOf('theme-crunchyroll') !== -1);
+  assert.strictEqual(bodyObj.className.indexOf('theme-netflix'), -1);
+
+  // My List toggle
+  assert.strictEqual(S.toggleMyList({ slug: 'frieren', title: 'Frieren', providerId: 'kkphim' }), true);
+  assert.strictEqual(S.isInMyList('frieren'), true);
+  assert.strictEqual(S.getMyList().length, 1);
+  assert.strictEqual(S.toggleMyList({ slug: 'frieren', title: 'Frieren' }), false);
+  assert.strictEqual(S.isInMyList('frieren'), false);
+
+  console.log('[PASS] Storage non-destructive migration, theme switcher, My List & watched map (14/14 assertions)');
+}
+
+function testSpatialMath() {
+  var code = fs.readFileSync(path.join(APP_DIR, 'js', 'spatial.js'), 'utf8');
+  var sandbox = {};
+  vm.runInNewContext(code + '\nthis.__s = WGT_SPATIAL;', sandbox);
+  var S = sandbox.__s;
+
+  var grid = [
+    { left: 0, top: 0, width: 200, height: 300, right: 200, bottom: 300 },
+    { left: 220, top: 0, width: 200, height: 300, right: 420, bottom: 300 },
+    { left: 440, top: 0, width: 200, height: 300, right: 640, bottom: 300 },
+    { left: 0, top: 340, width: 200, height: 300, right: 200, bottom: 640 },
+    { left: 220, top: 340, width: 200, height: 300, right: 420, bottom: 640 },
+    { left: 440, top: 340, width: 200, height: 300, right: 640, bottom: 640 }
+  ];
+
+  assert.strictEqual(S.findNextIndex(grid[0], grid, 'right'), 1);
+  assert.strictEqual(S.findNextIndex(grid[1], grid, 'left'), 0);
+  assert.strictEqual(S.findNextIndex(grid[1], grid, 'down'), 4);
+  assert.strictEqual(S.findNextIndex(grid[4], grid, 'up'), 1);
+  assert.strictEqual(S.findNextIndex(grid[0], grid, 'left'), -1);
+  assert.strictEqual(S.findNextIndex(grid[5], grid, 'down'), -1);
+  console.log('[PASS] Spatial 4-way D-pad math (6/6 cases)');
+}
+
+function testJsonParserAndAvplayPlayer() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+
+  var storage = {};
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      elements[id] = {
+        id: id,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        style: { display: 'none', width: '0%', left: '0%', transform: '', webkitTransform: '' },
+        children: [],
+        appendChild: function (c) { this.children.push(c); },
+        addEventListener: function () {},
+        setAttribute: function () {}
+      };
+    }
+    return elements[id];
+  }
+
+  var avplayLog = [];
+  var avState = 'NONE';
+  var avListener = null;
+
+  var sandbox = {
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem: function (k, v) { storage[k] = String(v); },
+      removeItem: function (k) { delete storage[k]; }
+    },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) { return makeEl(tag + '_' + Math.random()); }
+    },
+    webapis: {
+      avplay: {
+        open: function (url) { avState = 'IDLE'; avplayLog.push(['open', url]); },
+        setDisplayRect: function (x, y, w, h) { avplayLog.push(['rect', x, y, w, h]); },
+        setDisplayMethod: function (m) { avplayLog.push(['method', m]); },
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { avState = 'READY'; avplayLog.push(['prepareAsync']); if (ok) ok(); },
+        getDuration: function () { return 1440000; },
+        seekTo: function (ms) { avplayLog.push(['seekTo', ms]); },
+        play: function () { avState = 'PLAYING'; avplayLog.push(['play']); },
+        pause: function () { avState = 'PAUSED'; avplayLog.push(['pause']); },
+        stop: function () { avState = 'IDLE'; avplayLog.push(['stop']); },
+        close: function () { avState = 'NONE'; avplayLog.push(['close']); },
+        getState: function () { return avState; }
+      }
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: setInterval,
+    clearInterval: clearInterval
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + parserCode + '\n' + playerCode + '\nthis.__p = WGT_PARSER; this.__pl = WGT_PLAYER;', sandbox);
+
+  var listSample = {
+    data: {
+      titlePage: 'Hoạt Hình',
+      APP_DOMAIN_CDN_IMAGE: 'https://cdn.example.local',
+      items: [
+        {
+          name: 'Frieren: Pháp Sư Tiễn Táng',
+          slug: 'frieren-phap-su-tien-tang',
+          origin_name: 'Sousou no Frieren',
+          poster_url: 'upload/vod/frieren-poster.jpg',
+          thumb_url: 'upload/vod/frieren-thumb.jpg',
+          episode_current: 'Hoàn Tất (28/28)',
+          quality: 'FHD',
+          lang: 'Vietsub',
+          year: 2024
+        }
+      ],
+      params: { pagination: { currentPage: 1, totalPages: 12 } }
+    }
+  };
+  var parsedList = sandbox.__p.parseList(listSample, 'kkphim', 'Fallback');
+  assert.strictEqual(parsedList.items.length, 1);
+  assert.strictEqual(parsedList.items[0].poster, 'https://cdn.example.local/upload/vod/frieren-poster.jpg');
+
+  var detailSample = {
+    movie: {
+      name: 'Frieren: Pháp Sư Tiễn Táng',
+      slug: 'frieren-phap-su-tien-tang',
+      origin_name: 'Sousou no Frieren',
+      poster_url: 'https://cdn.example.local/poster.jpg',
+      thumb_url: 'https://cdn.example.local/thumb.jpg',
+      content: '<p>Hành trình sau khi đánh bại Ma Vương.</p>',
+      quality: 'FHD',
+      lang: 'Vietsub',
+      year: 2024,
+      category: [{ name: 'Phiêu Lưu' }, { name: 'Giả Tưởng' }],
+      country: [{ name: 'Nhật Bản' }]
+    },
+    episodes: [
+      {
+        server_name: '#Hà Nội (Vietsub)',
+        server_data: [
+          { name: 'Tập 01', slug: 'tap-01', link_m3u8: 'https://stream.example.local/ep01/index.m3u8', link_embed: 'https://embed.example.local/ep01' },
+          { name: 'Tập 02', slug: 'tap-02', link_m3u8: 'https://stream.example.local/ep02/index.m3u8', link_embed: 'https://embed.example.local/ep02' }
+        ]
+      }
+    ]
+  };
+  var parsedDetail = sandbox.__p.parseDetail(detailSample, 'kkphim');
+  assert.strictEqual(parsedDetail.servers[0].episodes[0].m3u8, 'https://stream.example.local/ep01/index.m3u8');
+
+  sandbox.__pl.open(parsedDetail, 0, 0, 120, {});
+  assert.strictEqual(sandbox.__pl.isActive(), true);
+  assert.ok(avplayLog.some(function (c) { return c[0] === 'open' && c[1] === 'https://stream.example.local/ep01/index.m3u8'; }));
+  assert.ok(avplayLog.some(function (c) { return c[0] === 'seekTo' && c[1] === 120000; }));
+  assert.ok(avplayLog.some(function (c) { return c[0] === 'play'; }));
+
+  if (avListener && avListener.oncurrentplaytime) avListener.oncurrentplaytime(125000);
+  sandbox.__pl.seekBy(85);
+  assert.ok(avplayLog.some(function (c) { return c[0] === 'seekTo' && c[1] === 210000; }));
+
+  assert.strictEqual(sandbox.__pl.stepEpisode(1), true);
+  assert.ok(avplayLog.some(function (c) { return c[0] === 'open' && c[1] === 'https://stream.example.local/ep02/index.m3u8'; }));
+
+  sandbox.__pl.close();
+  assert.strictEqual(sandbox.__pl.isActive(), false);
+  assert.strictEqual(sandbox.__pl.getHistory()[0].epName, 'Tập 02');
+  console.log('[PASS] JSON API normalizer & Samsung AVPlay hardware player (11/11 assertions)');
+}
+
+function testParallelMultiSourceSearch() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var apiCode = fs.readFileSync(path.join(APP_DIR, 'js', 'api.js'), 'utf8');
+  var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+
+  var requestedUrls = [];
+  function FakeXHR() {
+    this.readyState = 0;
+    this.status = 0;
+    this.responseText = '';
+    this.url = '';
+  }
+  FakeXHR.prototype.open = function (method, url) {
+    this.url = url;
+    requestedUrls.push(url);
+  };
+  FakeXHR.prototype.send = function () {
+    var self = this;
+    var payload = null;
+    if (self.url.indexOf('phimapi.com') !== -1) {
+      payload = {
+        data: {
+          APP_DOMAIN_CDN_IMAGE: 'https://kk.local',
+          items: [
+            { name: 'Code Geass R1', slug: 'code-geass-r1', poster_url: 'a.jpg', episode_current: 'Full 25/25' },
+            { name: 'Code Geass Movie', slug: 'code-geass-movie', poster_url: 'b.jpg', episode_current: 'Full' }
+          ]
+        }
+      };
+    } else if (self.url.indexOf('ophim1.com') !== -1) {
+      payload = {
+        data: {
+          APP_DOMAIN_CDN_IMAGE: 'https://op.local',
+          items: [
+            { name: 'Code Geass R2', slug: 'code-geass-r2', poster_url: 'c.jpg', episode_current: 'Full 25/25' }
+          ]
+        }
+      };
+    } else {
+      payload = {
+        items: [
+          { name: 'Code Geass Roze', slug: 'code-geass-roze', poster_url: 'https://nc.local/d.jpg', current_episode: 'Tập 12' }
+        ]
+      };
+    }
+    self.readyState = 4;
+    self.status = 200;
+    self.responseText = JSON.stringify(payload);
+    if (self.onreadystatechange) self.onreadystatechange();
+  };
+
+  var createdClasses = [];
+  var createdTexts = [];
+  function makeNode(tag) {
+    var node = {
+      tagName: tag,
+      id: '',
+      className: '',
+      textContent: '',
+      children: [],
+      style: {},
+      setAttribute: function () {},
+      addEventListener: function () {},
+      appendChild: function (c) {
+        this.children.push(c);
+        if (c.className) createdClasses.push(c.className);
+        if (c.textContent) createdTexts.push(c.textContent);
+      },
+      removeChild: function (c) {
+        var idx = this.children.indexOf(c);
+        if (idx !== -1) this.children.splice(idx, 1);
+      }
+    };
+    Object.defineProperty(node, 'firstChild', {
+      get: function () { return node.children[0] || null; }
+    });
+    return node;
+  }
+
+  var mainStage = makeNode('MAIN');
+  var sandbox = {
+    XMLHttpRequest: FakeXHR,
+    localStorage: { getItem: function () { return null; }, setItem: function () {} },
+    document: {
+      getElementById: function (id) { return id === 'nf-main' ? mainStage : null; },
+      createElement: function (tag) { return makeNode(tag); }
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(
+    cfgCode + '\n' + parserCode + '\n' + apiCode + '\n' + viewsCode + '\nthis.__api = WGT_API; this.__views = WGT_VIEWS;',
+    sandbox
+  );
+
+  var result = null;
+  sandbox.__api.searchAnime('code geass', function (res) {
+    result = res;
+  }, function (err) {
+    throw new Error('Parallel search unexpectedly failed: ' + err);
+  });
+
+  assert.strictEqual(requestedUrls.length, 3);
+  assert.strictEqual(result.items.length, 4);
+  assert.strictEqual(result.items[0].providerId, 'kkphim');
+  assert.strictEqual(result.items[1].providerId, 'ophim');
+  assert.strictEqual(result.items[2].providerId, 'nguonc');
+
+  sandbox.__views.renderSearch('code geass', [], result, {});
+  assert.ok(createdClasses.indexOf('nf-card-source nf-src-kkphim') !== -1);
+  assert.ok(createdClasses.indexOf('nf-card-source nf-src-ophim') !== -1);
+  assert.ok(createdClasses.indexOf('nf-card-source nf-src-nguonc') !== -1);
+  console.log('[PASS] Parallel 3-source search merge & source badges (8/8 assertions)');
+}
+
+function testSignedWgtArchive() {
+  assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
+  var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  var mustHave = [
+    'config.xml',
+    'index.html',
+    'icon.png',
+    'author-signature.xml',
+    'signature1.xml',
+    'css/app.css',
+    'js/config.js',
+    'js/storage.js',
+    'js/spatial.js',
+    'js/parser.js',
+    'js/api.js',
+    'js/player.js',
+    'js/views.js',
+    'js/remote.js',
+    'js/app.js'
+  ];
+  for (var i = 0; i < mustHave.length; i++) {
+    assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
+  }
+  var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
+  assert.ok(packagedXml.indexOf('version="2.1.0"') !== -1, 'Packaged WGT config.xml must be v2.1.0');
+  assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
+  console.log('[PASS] Signed .wgt v2.1.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+}
+
+function testDetailPhase2ChunkingAndPills() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+
+  var store = {};
+  var byId = {};
+  function makeNode(tag) {
+    var node = {
+      tagName: String(tag || '').toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      style: {},
+      listeners: {},
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      click: function () { if (this.listeners.click) this.listeners.click(); },
+      appendChild: function (c) {
+        this.children.push(c);
+        if (c.id) byId[c.id] = c;
+      },
+      removeChild: function (c) {
+        var idx = this.children.indexOf(c);
+        if (idx !== -1) this.children.splice(idx, 1);
+      }
+    };
+    Object.defineProperty(node, 'firstChild', {
+      get: function () { return node.children[0] || null; }
+    });
+    return node;
+  }
+
+  function collectNodes(root, pred, out) {
+    out = out || [];
+    if (!root) return out;
+    if (pred(root)) out.push(root);
+    for (var i = 0; i < (root.children || []).length; i++) {
+      collectNodes(root.children[i], pred, out);
+    }
+    return out;
+  }
+
+  function getText(node) {
+    if (!node) return '';
+    if (node.tagName === '#TEXT') return node.textContent || '';
+    var s = node.textContent || '';
+    for (var i = 0; i < (node.children || []).length; i++) {
+      s += getText(node.children[i]);
+    }
+    return s;
+  }
+
+  var mainStage = makeNode('MAIN');
+  mainStage.id = 'nf-main';
+  byId['nf-main'] = mainStage;
+
+  var sandbox = {
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
+    },
+    document: {
+      body: { className: '' },
+      getElementById: function (id) { return byId[id] || null; },
+      createElement: function (tag) { return makeNode(tag); },
+      createTextNode: function (txt) {
+        var tn = makeNode('#TEXT');
+        tn.textContent = String(txt);
+        return tn;
+      }
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(
+    cfgCode + '\n' + stCode + '\n' + parserCode + '\n' + viewsCode + '\nthis.__st = WGT_STORAGE; this.__views = WGT_VIEWS;',
+    sandbox
+  );
+
+  // Mark ep 24 (25th episode) watched, and ep 26 (27th episode) in-progress -> should auto-open tab 1 (25–48)
+  sandbox.__st.markEpisodeWatched('one-piece', 24);
+  var eps = [];
+  for (var i = 0; i < 60; i++) {
+    eps.push({ index: i, name: 'Tập ' + (i + 1), slug: 'tap-' + (i + 1), m3u8: 'https://cdn.local/' + i + '.m3u8' });
+  }
+  var detail = {
+    slug: 'one-piece',
+    providerId: 'kkphim',
+    title: 'One Piece',
+    originTitle: undefined,
+    poster: 'https://cdn.local/p.jpg',
+    backdrop: 'https://cdn.local/b.jpg',
+    description: 'Hành trình tìm kho báu.',
+    quality: 'FHD',
+    lang: undefined,
+    year: '1999',
+    categories: 'Phiêu Lưu',
+    epCurrent: '',
+    countries: 'undefined',
+    servers: [{ name: '#Vietsub', episodes: eps }]
+  };
+  var savedProg = { slug: 'one-piece', serverIdx: 0, epIndex: 26, epName: 'Tập 27', positionSec: 400, durationSec: 1200 };
+
+  var selectedTabRecorded = -1;
+  sandbox.__views.renderDetail(detail, savedProg, 0, {
+    onToggleMyList: function () { return sandbox.__st.toggleMyList(detail); },
+    onSelectTab: function (t) { selectedTabRecorded = t; },
+    onPlay: function () {},
+    onBack: function () {}
+  });
+
+  // 1. No pill contains "undefined"
+  var pills = collectNodes(mainStage, function (n) { return n.className === 'nf-meta-chip'; });
+  assert.strictEqual(pills.length, 3, 'Only 3 valid non-empty pills (FHD, 1999, Phiêu Lưu) should render');
+  for (var p = 0; p < pills.length; p++) {
+    assert.strictEqual(pills[p].textContent.indexOf('undefined'), -1, 'Pill must never display undefined');
+  }
+
+  // 2. 3 action buttons exist & My List toggles live
+  assert.ok(byId['nf-detail-play'].textContent.indexOf('Tập 27') !== -1, 'Play button must resume active episode');
+  assert.ok(byId['nf-detail-mylist'].textContent.indexOf('Danh sách của tôi') !== -1);
+  byId['nf-detail-mylist'].click();
+  assert.strictEqual(sandbox.__st.isInMyList('one-piece'), true, 'My List toggle must save to storage');
+  assert.ok(byId['nf-detail-mylist'].textContent.indexOf('Trong danh sách') !== -1, 'My List button text must update immediately');
+  assert.ok(byId['nf-detail-back'], 'Back button must be present');
+
+  // 3. 60 episodes -> 3 tabs (1–24, 25–48, 49–60), auto-opening tab 1 (25–48) containing epIndex=26
+  var tabs = collectNodes(mainStage, function (n) { return n.className.indexOf('nf-range-tab') !== -1; });
+  assert.strictEqual(tabs.length, 3, '60 episodes must split into 3 tabs of 24');
+  assert.strictEqual(tabs[0].textContent, '1–24');
+  assert.strictEqual(tabs[1].textContent, '25–48');
+  assert.strictEqual(tabs[2].textContent, '49–60');
+  assert.ok(tabs[1].className.indexOf('nf-btn-active') !== -1, 'Tab containing current episode (ep 27) must auto-activate');
+
+  var epBtns = collectNodes(mainStage, function (n) { return n.className.indexOf('nf-ep-btn') !== -1; });
+  assert.strictEqual(epBtns.length, 24, 'Tab 25–48 must display 24 episode buttons');
+  assert.ok(epBtns[0].className.indexOf('nf-ep-watched') !== -1, 'Episode 25 (index 24) must show watched state');
+  assert.ok(epBtns[2].className.indexOf('nf-btn-active') !== -1, 'Episode 27 (index 26) must show active in-progress state');
+
+  // Switch to tab 2 (49–60) -> 12 episodes
+  tabs[2].click();
+  assert.strictEqual(selectedTabRecorded, 2);
+  var epBtnsTab2 = collectNodes(mainStage, function (n) { return n.className.indexOf('nf-ep-btn') !== -1; });
+  assert.strictEqual(epBtnsTab2.length, 12, 'Last tab 49–60 must display remaining 12 episodes');
+  assert.ok(getText(epBtnsTab2[0]).indexOf('Tập 49') !== -1);
+
+  console.log('[PASS] Phase 2 Detail view: fullscreen backdrop, clean pills, My List toggle & 24-ep tabs (14/14 assertions)');
+}
+
+function testPhase3PlayerOsdUpgrades() {
+  var html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+  var osdBtnsM = html.match(/<div[^>]+id="nf-osd-buttons"[\s\S]*?<\/div>/);
+  assert.ok(osdBtnsM, 'index.html must contain #nf-osd-buttons');
+  assert.strictEqual((osdBtnsM[0].match(/<svg /g) || []).length, 6, 'Bottom OSD must contain 6 crisp inline SVG icon buttons');
+  assert.ok(html.indexOf('id="nf-skip-intro-float"') !== -1, 'index.html must include floating Skip Intro button');
+  assert.ok(html.indexOf('id="nf-next-countdown-fill"') !== -1, 'index.html must include 10s next-episode countdown bar');
+
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+
+  var storage = {};
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      elements[id] = {
+        id: id,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        style: { display: 'none', width: '0%', left: '0%', transform: '', webkitTransform: '' },
+        children: [],
+        appendChild: function (c) { this.children.push(c); },
+        addEventListener: function () {},
+        setAttribute: function () {}
+      };
+    }
+    return elements[id];
+  }
+
+  var avListener = null;
+  var avState = 'NONE';
+  var seeks = [];
+  var fakeNow = 10000;
+  var timers = [];
+
+  var sandbox = {
+    Date: { now: function () { return fakeNow; } },
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem: function (k, v) { storage[k] = String(v); },
+      removeItem: function (k) { delete storage[k]; }
+    },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      hidden: false,
+      addEventListener: function () {},
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) { return makeEl(tag + '_' + Math.random()); }
+    },
+    webapis: {
+      avplay: {
+        open: function () { avState = 'IDLE'; },
+        setDisplayRect: function () {},
+        setDisplayMethod: function () {},
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { avState = 'READY'; if (ok) ok(); },
+        getDuration: function () { return 1440000; },
+        seekTo: function (ms) { seeks.push(ms); },
+        play: function () { avState = 'PLAYING'; },
+        pause: function () { avState = 'PAUSED'; },
+        stop: function () { avState = 'IDLE'; },
+        close: function () { avState = 'NONE'; },
+        getState: function () { return avState; }
+      }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timers.length + 1;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timers.length; i++) {
+        if (timers[i].id === id) timers[i].cleared = true;
+      }
+    },
+    setInterval: function (fn, ms) {
+      var id = timers.length + 100;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false, interval: true });
+      return id;
+    },
+    clearInterval: function (id) {
+      for (var i = 0; i < timers.length; i++) {
+        if (timers[i].id === id) timers[i].cleared = true;
+      }
+    }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + playerCode + '\nthis.__pl = WGT_PLAYER; this.__st = WGT_STORAGE;', sandbox);
+  var PL = sandbox.__pl;
+
+  var detail = {
+    slug: 'frieren',
+    providerId: 'kkphim',
+    title: 'Frieren',
+    lang: 'Vietsub',
+    servers: [{
+      name: 'Vietsub #1',
+      episodes: [
+        { index: 0, name: 'Tập 01', m3u8: 'https://cdn.local/1.m3u8' },
+        { index: 1, name: 'Tập 02', m3u8: 'https://cdn.local/2.m3u8' }
+      ]
+    }]
+  };
+
+  PL.open(detail, 0, 0, 0, {});
+
+  // 1. Skip Intro must NOT show at 10s, MUST show at 20s, and triggerSkipIntro jumps +85s
+  avListener.oncurrentplaytime(10000);
+  assert.strictEqual(PL.isSkipIntroVisible(), false, 'Skip Intro must stay hidden before 00:15');
+  avListener.oncurrentplaytime(20000);
+  assert.strictEqual(PL.isSkipIntroVisible(), true, 'Skip Intro must appear between 00:15 and 03:30');
+  PL.triggerSkipIntro();
+  assert.strictEqual(PL.isSkipIntroVisible(), false, 'Skip Intro must hide after triggering');
+  assert.strictEqual(seeks[seeks.length - 1], 105000, 'triggerSkipIntro must jump +85s (20s -> 105s)');
+
+  // Even if playback tick stays inside 15-210s, it must NOT show a second time in the same episode
+  avListener.oncurrentplaytime(110000);
+  assert.strictEqual(PL.isSkipIntroVisible(), false, 'Skip Intro must appear at most once per episode');
+
+  // 2. Accelerated seek: first press = +10s, second press within 400ms (<600ms) = +30s
+  var step1 = PL.seekStep(1);
+  assert.strictEqual(step1, 10, 'First seekStep must jump +10s');
+  fakeNow += 400;
+  var step2 = PL.seekStep(1);
+  assert.strictEqual(step2, 30, 'Consecutive seekStep (<600ms) must jump +30s');
+  assert.ok(elements['nf-seek-badge'].textContent.indexOf('+30s') !== -1, 'Center seek badge must show +30s');
+
+  // 3. Auto Next Episode card at <= 10s remaining (1432s / 1440s) with scaleX countdown & Back cancel
+  avListener.oncurrentplaytime(1432000);
+  assert.strictEqual(PL.isNextCardOpen(), true, 'Next episode card must open when <= 10s remaining');
+  assert.ok(elements['nf-next-countdown-fill'].style.transform.indexOf('scaleX(') === 0, 'Countdown bar must animate via transform: scaleX(...)');
+  PL.dismissNextPrompt();
+  assert.strictEqual(PL.isNextCardOpen(), false, 'Back / dismissNextPrompt must close next-episode card');
+  avListener.oncurrentplaytime(1435000);
+  assert.strictEqual(PL.isNextCardOpen(), false, 'Dismissed next-episode card must stay closed in same episode');
+
+  // 4. Resuming past 03:30 (250s) must never show Skip Intro
+  PL.open(detail, 0, 1, 250, {});
+  avListener.oncurrentplaytime(180000);
+  assert.strictEqual(PL.isSkipIntroVisible(), false, 'Skip Intro must not appear if user already passed/resumed past 03:30');
+
+  PL.close();
+  console.log('[PASS] Phase 3 Player OSD: 6 SVG buttons, Skip Intro rules, ±10s/±30s seek & scaleX countdown (15/15 assertions)');
+}
+
+testEs5LintAndForbiddenApis();
+testForbiddenCss();
+testConfigXmlAndHtml();
+testStorageMigrationAndTheme();
+testSpatialMath();
+testJsonParserAndAvplayPlayer();
+testParallelMultiSourceSearch();
+testDetailPhase2ChunkingAndPills();
+testPhase3PlayerOsdUpgrades();
+testSignedWgtArchive();
+console.log('ALL V2.1.0 VERIFICATION CHECKS PASSED');

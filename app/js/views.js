@@ -1,0 +1,1267 @@
+/*
+ * AnimeTV v2.1 - Netflix x Crunchyroll 10-Foot Views (Strict ES5)
+ * Phase 1:
+ *   - Theme switcher (Netflix Red #e50914 / Crunchyroll Orange #f47521)
+ *   - Skeleton loading screens (opacity-only pulse)
+ *   - Home: 480px Live-Backdrop Hero (2-layer opacity crossfade, 250ms debounce, preload-before-swap)
+ *           + 16:9 Continue Watching row + My List row + 2:3 Catalog shelves (lazy-rendered off-screen)
+ *   - My List view, Category Grid, Search (3-source parallel), Detail, Settings
+ */
+
+var WGT_VIEWS = (function () {
+  var heroState = {
+    card: null,
+    progress: null,
+    activeLayer: 'a',
+    debounceTimer: null,
+    loadSeq: 0,
+    currentBgUrl: ''
+  };
+
+  var lazyRegistry = [];
+
+  function stage() {
+    return document.getElementById('nf-main');
+  }
+
+  function clear(el) {
+    while (el && el.firstChild) {
+      el.removeChild(el.firstChild);
+    }
+  }
+
+  function clearHeroTimers() {
+    if (heroState.debounceTimer) {
+      clearTimeout(heroState.debounceTimer);
+      heroState.debounceTimer = null;
+    }
+    heroState.loadSeq++;
+    heroState.currentBgUrl = '';
+    heroState.card = null;
+    heroState.progress = null;
+    lazyRegistry = [];
+  }
+
+  function cleanMeta(val) {
+    var s = String(val === null || typeof val === 'undefined' ? '' : val);
+    s = s.replace(/^\s+|\s+$/g, '');
+    if (!s || s === 'undefined' || s === 'null') return '';
+    return s;
+  }
+
+  function formatDurationLabel(posSec, durSec) {
+    var m = Math.floor((posSec || 0) / 60);
+    var d = Math.floor((durSec || 0) / 60);
+    if (d > 0) return m + ' / ' + d + ' ph\u00fat';
+    return '\u0110\u00e3 xem ' + m + ' ph\u00fat';
+  }
+
+  function buildMetaLine(card, progressInfo) {
+    var parts = [];
+    var origin = cleanMeta(card && card.originTitle);
+    var year = cleanMeta(card && card.year);
+    var ep = cleanMeta(card && card.epBadge);
+    if (origin) parts.push(origin);
+    if (year) parts.push(year);
+    if (progressInfo && cleanMeta(progressInfo.epName)) {
+      parts.push(cleanMeta(progressInfo.epName) + ' (' + formatDurationLabel(progressInfo.positionSec, progressInfo.durationSec) + ')');
+    } else if (ep) {
+      parts.push(ep);
+    }
+    return parts.join(' \u2022 ');
+  }
+
+  function createPosterCard(card, onSelect, options) {
+    var opts = options || {};
+    var isWide = !!opts.wide;
+    var progressInfo = opts.progressInfo || null;
+    var showSourceBadge = !!opts.showSourceBadge;
+    var deferImg = !!opts.deferImg;
+
+    var wrap = document.createElement('div');
+    wrap.className = isWide ? 'nf-card-wrap nf-card-wrap-wide' : 'nf-card-wrap';
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = (isWide ? 'nf-card nf-card-wide nf-focusable' : 'nf-card nf-focusable');
+    if (typeof opts.rowIdx === 'number') {
+      btn.setAttribute('data-focus-row', String(opts.rowIdx));
+    }
+    if (typeof opts.colIdx === 'number') {
+      btn.setAttribute('data-focus-col', String(opts.colIdx));
+    }
+    btn.__nfCard = card;
+    btn.__nfProgress = progressInfo;
+    btn.__nfKicker = opts.kicker || '';
+
+    btn.addEventListener('click', function () {
+      if (onSelect) onSelect(card);
+    });
+
+    var thumb = document.createElement('div');
+    thumb.className = isWide ? 'nf-card-thumb-wide' : 'nf-card-thumb';
+
+    var imgUrl = isWide ? (card.backdrop || card.poster || '') : (card.poster || card.backdrop || '');
+    if (imgUrl) {
+      var img = document.createElement('img');
+      if (deferImg) {
+        img.setAttribute('data-src', imgUrl);
+      } else {
+        img.src = imgUrl;
+      }
+      img.alt = cleanMeta(card.title);
+      thumb.appendChild(img);
+    }
+
+    if (showSourceBadge && card.providerId) {
+      var provDef = WGT_PARSER.getProviderDef(card.providerId);
+      var srcBadge = document.createElement('span');
+      srcBadge.className = 'nf-card-source nf-src-' + card.providerId;
+      srcBadge.textContent = provDef ? provDef.name : card.providerId;
+      thumb.appendChild(srcBadge);
+    }
+
+    var badgeText = cleanMeta(progressInfo ? progressInfo.epName : card.epBadge);
+    if (badgeText) {
+      var badge = document.createElement('span');
+      badge.className = 'nf-card-badge';
+      badge.textContent = badgeText;
+      thumb.appendChild(badge);
+    }
+
+    if (progressInfo && progressInfo.durationSec > 0) {
+      var pct = Math.max(4, Math.min(100, Math.round((progressInfo.positionSec / progressInfo.durationSec) * 100)));
+      var pTrack = document.createElement('div');
+      pTrack.className = 'nf-card-progress';
+      var pFill = document.createElement('div');
+      pFill.className = 'nf-card-progress-fill';
+      pFill.style.width = pct + '%';
+      pTrack.appendChild(pFill);
+      thumb.appendChild(pTrack);
+    }
+
+    var body = document.createElement('div');
+    body.className = 'nf-card-body';
+
+    var t = document.createElement('div');
+    t.className = 'nf-card-title';
+    t.textContent = cleanMeta(card.title);
+    body.appendChild(t);
+
+    var sub = document.createElement('div');
+    sub.className = 'nf-card-sub';
+    if (progressInfo) {
+      sub.textContent = (cleanMeta(progressInfo.epName) || 'T\u1eadp 1') + ' \u2022 ' + formatDurationLabel(progressInfo.positionSec, progressInfo.durationSec);
+    } else {
+      sub.textContent = cleanMeta(card.originTitle) || (cleanMeta(card.year) ? (cleanMeta(card.year) + ' \u2022 ' + (cleanMeta(card.lang) || 'Vietsub')) : (cleanMeta(card.lang) || 'Vietsub'));
+    }
+    body.appendChild(sub);
+
+    btn.appendChild(thumb);
+    btn.appendChild(body);
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
+  function hydrateTrackImages(track) {
+    if (!track || !track.querySelectorAll) return;
+    var imgs = track.querySelectorAll('img[data-src]');
+    for (var i = 0; i < imgs.length; i++) {
+      var ds = imgs[i].getAttribute('data-src');
+      if (ds) {
+        imgs[i].src = ds;
+        imgs[i].removeAttribute('data-src');
+      }
+    }
+  }
+
+  function hydrateLazyShelf(entry) {
+    if (!entry || entry.hydrated) return;
+    entry.hydrated = true;
+    clear(entry.track);
+    var items = entry.items || [];
+    var maxCards = Math.min(items.length, 14);
+    for (var i = 0; i < maxCards; i++) {
+      entry.track.appendChild(createPosterCard(items[i], entry.onOpenDetail, {
+        wide: false,
+        rowIdx: entry.rowIdx,
+        colIdx: i,
+        kicker: entry.kicker,
+        deferImg: false
+      }));
+    }
+  }
+
+  function hydrateNearRow(rowIdx) {
+    for (var i = 0; i < lazyRegistry.length; i++) {
+      var entry = lazyRegistry[i];
+      if (!entry.hydrated && entry.rowIdx <= rowIdx + 1) {
+        hydrateLazyShelf(entry);
+      } else if (entry.hydrated && entry.rowIdx <= rowIdx + 1) {
+        hydrateTrackImages(entry.track);
+      }
+    }
+  }
+
+  function swapHeroBackdrop(url) {
+    var layerA = document.getElementById('nf-hero-bg-a');
+    var layerB = document.getElementById('nf-hero-bg-b');
+    if (!layerA || !layerB || !url || url === heroState.currentBgUrl) return;
+
+    var seq = ++heroState.loadSeq;
+    var nextKey = heroState.activeLayer === 'a' ? 'b' : 'a';
+    var nextEl = nextKey === 'a' ? layerA : layerB;
+    var prevEl = nextKey === 'a' ? layerB : layerA;
+
+    // Preload image before swapping opacity so TV never flashes blank background
+    if (typeof Image === 'function') {
+      var pre = new Image();
+      pre.onload = function () {
+        if (seq !== heroState.loadSeq) return;
+        nextEl.src = url;
+        nextEl.className = 'nf-hero-bg-layer nf-hero-bg-show';
+        prevEl.className = 'nf-hero-bg-layer';
+        heroState.activeLayer = nextKey;
+        heroState.currentBgUrl = url;
+      };
+      pre.src = url;
+    } else {
+      nextEl.src = url;
+      nextEl.className = 'nf-hero-bg-layer nf-hero-bg-show';
+      prevEl.className = 'nf-hero-bg-layer';
+      heroState.activeLayer = nextKey;
+      heroState.currentBgUrl = url;
+    }
+  }
+
+  function applyHeroContent(card, kickerText, progressInfo) {
+    if (!card) return;
+    heroState.card = card;
+    heroState.progress = progressInfo || null;
+
+    var kickerEl = document.getElementById('nf-hero-kicker');
+    var titleEl = document.getElementById('nf-hero-title');
+    var subEl = document.getElementById('nf-hero-sub');
+    var playBtn = document.getElementById('nf-hero-play');
+
+    if (kickerEl) {
+      var kLabel = cleanMeta(kickerText) || 'N\u1ed4I B\u1eacT H\u00d4M NAY';
+      var epB = cleanMeta(card.epBadge);
+      kickerEl.textContent = epB ? (kLabel + ' \u2022 ' + epB) : kLabel;
+    }
+    if (titleEl) {
+      titleEl.textContent = cleanMeta(card.title);
+    }
+    if (subEl) {
+      subEl.textContent = buildMetaLine(card, progressInfo);
+    }
+    if (playBtn) {
+      if (progressInfo && cleanMeta(progressInfo.epName)) {
+        playBtn.textContent = '\u25b6  Ti\u1ebfp t\u1ee5c ' + cleanMeta(progressInfo.epName);
+      } else {
+        playBtn.textContent = '\u25b6  Ph\u00e1t ngay';
+      }
+    }
+
+    var bgUrl = cleanMeta(card.backdrop) || cleanMeta(card.poster);
+    if (bgUrl) {
+      swapHeroBackdrop(bgUrl);
+    }
+  }
+
+  function scheduleHeroUpdate(card, kickerText, progressInfo) {
+    if (!card) return;
+    if (heroState.debounceTimer) {
+      clearTimeout(heroState.debounceTimer);
+    }
+    heroState.debounceTimer = setTimeout(function () {
+      heroState.debounceTimer = null;
+      applyHeroContent(card, kickerText, progressInfo);
+    }, 250);
+  }
+
+  function handleFocusChange(el) {
+    if (!el || !el.getAttribute) return;
+    var rowAttr = el.getAttribute('data-focus-row');
+    if (rowAttr !== null && rowAttr !== '') {
+      var rNum = parseInt(rowAttr, 10);
+      if (!isNaN(rNum)) {
+        hydrateNearRow(rNum);
+      }
+    }
+    if (el.__nfCard && document.getElementById('nf-hero-box')) {
+      scheduleHeroUpdate(el.__nfCard, el.__nfKicker, el.__nfProgress);
+    }
+  }
+
+  function renderSkeleton(kind) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var wrap = document.createElement('div');
+    wrap.className = 'nf-skel-stage';
+
+    if (kind === 'home' || kind === 'detail') {
+      var h = document.createElement('div');
+      h.className = 'nf-skel-box nf-skel-hero';
+      wrap.appendChild(h);
+    }
+
+    var rows = kind === 'grid' ? 2 : 1;
+    for (var r = 0; r < rows; r++) {
+      var t = document.createElement('div');
+      t.className = 'nf-skel-box nf-skel-title';
+      wrap.appendChild(t);
+
+      var row = document.createElement('div');
+      row.className = 'nf-skel-row';
+      for (var c = 0; c < 6; c++) {
+        var card = document.createElement('div');
+        card.className = 'nf-skel-box nf-skel-card';
+        row.appendChild(card);
+      }
+      wrap.appendChild(row);
+    }
+
+    root.appendChild(wrap);
+  }
+
+  function renderLoading(msg) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var box = document.createElement('div');
+    box.className = 'nf-center-state';
+
+    var spin = document.createElement('div');
+    spin.className = 'nf-spinner';
+    box.appendChild(spin);
+
+    var txt = document.createElement('div');
+    txt.className = 'nf-state-text';
+    txt.textContent = msg || '\u0110ang t\u1ea3i...';
+    box.appendChild(txt);
+
+    root.appendChild(box);
+  }
+
+  function renderError(title, detail, onRetry, onSettings) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var box = document.createElement('div');
+    box.className = 'nf-center-state';
+
+    var h = document.createElement('div');
+    h.className = 'nf-state-title';
+    h.textContent = title || 'Kh\u00f4ng th\u1ec3 k\u1ebft n\u1ed1i';
+    box.appendChild(h);
+
+    var p = document.createElement('div');
+    p.className = 'nf-state-text';
+    p.textContent = detail || 'Ki\u1ec3m tra k\u1ebft n\u1ed1i m\u1ea1ng ho\u1eb7c \u0111\u1ed5i ngu\u1ed3n API trong C\u00e0i \u0111\u1eb7t.';
+    box.appendChild(p);
+
+    var row = document.createElement('div');
+    row.className = 'nf-hero-actions';
+    row.style.justifyContent = 'center';
+
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.id = 'nf-btn-retry';
+    retry.className = 'nf-btn nf-btn-white nf-focusable';
+    retry.textContent = 'Th\u1eed l\u1ea1i';
+    retry.addEventListener('click', function () {
+      if (onRetry) onRetry();
+    });
+    row.appendChild(retry);
+
+    if (onSettings) {
+      var stBtn = document.createElement('button');
+      stBtn.type = 'button';
+      stBtn.className = 'nf-btn nf-btn-glass nf-focusable';
+      stBtn.textContent = '\u0110\u1ed5i ngu\u1ed3n API';
+      stBtn.addEventListener('click', onSettings);
+      row.appendChild(stBtn);
+    }
+
+    box.appendChild(row);
+    root.appendChild(box);
+  }
+
+  function renderHome(homeData, historyList, myList, handlers) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var featured = homeData && homeData.featured ? homeData.featured : null;
+    if (!featured && historyList && historyList.length) {
+      featured = historyList[0];
+    }
+
+    if (featured) {
+      var hero = document.createElement('section');
+      hero.id = 'nf-hero-box';
+      hero.className = 'nf-hero';
+
+      var bgA = document.createElement('img');
+      bgA.id = 'nf-hero-bg-a';
+      bgA.className = 'nf-hero-bg-layer nf-hero-bg-show';
+      bgA.src = cleanMeta(featured.backdrop) || cleanMeta(featured.poster);
+      bgA.alt = '';
+      hero.appendChild(bgA);
+
+      var bgB = document.createElement('img');
+      bgB.id = 'nf-hero-bg-b';
+      bgB.className = 'nf-hero-bg-layer';
+      bgB.alt = '';
+      hero.appendChild(bgB);
+
+      heroState.activeLayer = 'a';
+      heroState.currentBgUrl = bgA.src;
+      heroState.card = featured;
+
+      var gradL = document.createElement('div');
+      gradL.className = 'nf-hero-grad-left';
+      hero.appendChild(gradL);
+
+      var gradB = document.createElement('div');
+      gradB.className = 'nf-hero-grad-bottom';
+      hero.appendChild(gradB);
+
+      var content = document.createElement('div');
+      content.className = 'nf-hero-content';
+
+      var tag = document.createElement('div');
+      tag.id = 'nf-hero-kicker';
+      tag.className = 'nf-hero-kicker';
+      var epB = cleanMeta(featured.epBadge);
+      tag.textContent = 'N\u1ed4I B\u1eacT H\u00d4M NAY' + (epB ? (' \u2022 ' + epB) : '');
+      content.appendChild(tag);
+
+      var title = document.createElement('h1');
+      title.id = 'nf-hero-title';
+      title.className = 'nf-hero-title';
+      title.textContent = cleanMeta(featured.title);
+      content.appendChild(title);
+
+      var sub = document.createElement('div');
+      sub.id = 'nf-hero-sub';
+      sub.className = 'nf-hero-sub';
+      sub.textContent = buildMetaLine(featured, null);
+      content.appendChild(sub);
+
+      var actions = document.createElement('div');
+      actions.className = 'nf-hero-actions';
+
+      var playNow = document.createElement('button');
+      playNow.type = 'button';
+      playNow.id = 'nf-hero-play';
+      playNow.className = 'nf-btn nf-btn-white nf-focusable';
+      playNow.setAttribute('data-focus-row', '0');
+      playNow.setAttribute('data-focus-col', '0');
+      playNow.textContent = '\u25b6  Ph\u00e1t ngay';
+      playNow.addEventListener('click', function () {
+        if (handlers.onQuickPlay && heroState.card) {
+          handlers.onQuickPlay(heroState.card);
+        }
+      });
+      actions.appendChild(playNow);
+
+      var infoBtn = document.createElement('button');
+      infoBtn.type = 'button';
+      infoBtn.id = 'nf-hero-detail';
+      infoBtn.className = 'nf-btn nf-btn-glass nf-focusable';
+      infoBtn.setAttribute('data-focus-row', '0');
+      infoBtn.setAttribute('data-focus-col', '1');
+      infoBtn.textContent = 'Chi ti\u1ebft';
+      infoBtn.addEventListener('click', function () {
+        if (handlers.onOpenDetail && heroState.card) {
+          handlers.onOpenDetail(heroState.card);
+        }
+      });
+      actions.appendChild(infoBtn);
+
+      content.appendChild(actions);
+      hero.appendChild(content);
+      root.appendChild(hero);
+    }
+
+    var rowCursor = 1;
+
+    // Row 1: Continue Watching (16:9 wide cards, hidden if empty)
+    if (historyList && historyList.length) {
+      var hSec = document.createElement('section');
+      hSec.className = 'nf-row-section';
+
+      var hHead = document.createElement('div');
+      hHead.className = 'nf-row-head';
+      var hTitle = document.createElement('h2');
+      hTitle.className = 'nf-row-title';
+      hTitle.textContent = 'Ti\u1ebfp t\u1ee5c xem';
+      hHead.appendChild(hTitle);
+      hSec.appendChild(hHead);
+
+      var hTrack = document.createElement('div');
+      hTrack.className = 'nf-row-track';
+      var maxH = Math.min(historyList.length, 10);
+      for (var h = 0; h < maxH; h++) {
+        (function (item, cIdx) {
+          var cardObj = {
+            slug: item.slug,
+            title: item.title,
+            originTitle: item.originTitle,
+            poster: item.poster,
+            backdrop: item.backdrop || item.poster,
+            epBadge: item.epName || 'Ti\u1ebfp t\u1ee5c',
+            providerId: item.providerId
+          };
+          hTrack.appendChild(createPosterCard(cardObj, function () {
+            if (handlers.onResumeItem) handlers.onResumeItem(item);
+          }, {
+            wide: true,
+            progressInfo: item,
+            rowIdx: rowCursor,
+            colIdx: cIdx,
+            kicker: '\u0110ANG XEM D\u1ede'
+          }));
+        })(historyList[h], h);
+      }
+      hSec.appendChild(hTrack);
+      root.appendChild(hSec);
+      rowCursor++;
+    }
+
+    // Row 2: My List (2:3 cards, hidden if empty)
+    if (myList && myList.length) {
+      var mSec = document.createElement('section');
+      mSec.className = 'nf-row-section';
+
+      var mHead = document.createElement('div');
+      mHead.className = 'nf-row-head';
+      var mTitle = document.createElement('h2');
+      mTitle.className = 'nf-row-title';
+      mTitle.textContent = 'Danh s\u00e1ch c\u1ee7a t\u00f4i';
+      mHead.appendChild(mTitle);
+
+      var mMore = document.createElement('button');
+      mMore.type = 'button';
+      mMore.className = 'nf-more-pill nf-focusable';
+      mMore.textContent = 'Xem t\u1ea5t c\u1ea3 \u00bb';
+      mMore.addEventListener('click', function () {
+        if (handlers.onOpenMyList) handlers.onOpenMyList();
+      });
+      mHead.appendChild(mMore);
+      mSec.appendChild(mHead);
+
+      var mTrack = document.createElement('div');
+      mTrack.className = 'nf-row-track';
+      var maxM = Math.min(myList.length, 14);
+      for (var m = 0; m < maxM; m++) {
+        mTrack.appendChild(createPosterCard(myList[m], handlers.onOpenDetail, {
+          wide: false,
+          rowIdx: rowCursor,
+          colIdx: m,
+          kicker: 'DANH S\u00c1CH C\u1ee6A T\u00d4I'
+        }));
+      }
+      mSec.appendChild(mTrack);
+      root.appendChild(mSec);
+      rowCursor++;
+    }
+
+    // Catalog Shelves (lazy-render off-screen shelves for old TV CPU smoothness)
+    var shelves = homeData && homeData.shelves ? homeData.shelves : [];
+    for (var s = 0; s < shelves.length; s++) {
+      (function (shelf, rIdx) {
+        if (!shelf || !shelf.items || !shelf.items.length) return;
+
+        var sec = document.createElement('section');
+        sec.className = 'nf-row-section';
+
+        var head = document.createElement('div');
+        head.className = 'nf-row-head';
+
+        var st = document.createElement('h2');
+        st.className = 'nf-row-title';
+        st.textContent = shelf.title;
+        head.appendChild(st);
+
+        var moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'nf-more-pill nf-focusable';
+        moreBtn.textContent = 'Xem t\u1ea5t c\u1ea3 \u00bb';
+        moreBtn.addEventListener('click', function () {
+          if (handlers.onOpenCategory) handlers.onOpenCategory(shelf.category, shelf.title, 1);
+        });
+        head.appendChild(moreBtn);
+        sec.appendChild(head);
+
+        var track = document.createElement('div');
+        track.className = 'nf-row-track';
+        sec.appendChild(track);
+        root.appendChild(sec);
+
+        var entry = {
+          rowIdx: rIdx,
+          track: track,
+          items: shelf.items,
+          kicker: shelf.title,
+          onOpenDetail: handlers.onOpenDetail,
+          hydrated: false
+        };
+        lazyRegistry.push(entry);
+
+        // Render first 2 rows immediately; lazy-hydrate off-screen rows
+        if (rIdx <= 2) {
+          hydrateLazyShelf(entry);
+        } else {
+          var ph = document.createElement('div');
+          ph.className = 'nf-lazy-placeholder';
+          ph.style.width = '100%';
+          track.appendChild(ph);
+        }
+      })(shelves[s], rowCursor);
+      rowCursor++;
+    }
+
+    // Ensure lazy rows also hydrate smoothly after initial paint if user scrolls quickly
+    if (lazyRegistry.length > 0) {
+      setTimeout(function () {
+        for (var k = 0; k < lazyRegistry.length; k++) {
+          if (!lazyRegistry[k].hydrated) {
+            hydrateLazyShelf(lazyRegistry[k]);
+          }
+        }
+      }, 450);
+    }
+  }
+
+  function renderGrid(listData, titleOverride, handlers) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var sec = document.createElement('section');
+    sec.className = 'nf-grid-section';
+
+    var head = document.createElement('div');
+    head.className = 'nf-row-head';
+
+    var title = document.createElement('h1');
+    title.className = 'nf-page-title';
+    title.textContent = titleOverride || listData.title || 'Danh s\u00e1ch Anime';
+    head.appendChild(title);
+
+    if (listData.pagination && listData.pagination.totalPages > 1) {
+      var pill = document.createElement('div');
+      pill.className = 'nf-page-pill';
+      pill.textContent = 'Trang ' + listData.pagination.currentPage + ' / ' + listData.pagination.totalPages;
+      head.appendChild(pill);
+    }
+    sec.appendChild(head);
+
+    var items = listData.items || [];
+    if (!items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'nf-state-text';
+      empty.textContent = handlers.emptyMessage || 'Kh\u00f4ng t\u00ecm th\u1ea5y anime n\u00e0o.';
+      sec.appendChild(empty);
+      root.appendChild(sec);
+      return;
+    }
+
+    var grid = document.createElement('div');
+    grid.className = 'nf-grid';
+    for (var i = 0; i < items.length; i++) {
+      grid.appendChild(createPosterCard(items[i], handlers.onOpenDetail, {
+        rowIdx: Math.floor(i / 5),
+        colIdx: i % 5
+      }));
+    }
+    sec.appendChild(grid);
+
+    if (listData.pagination && listData.pagination.totalPages > 1 && handlers.onPageChange) {
+      var cur = listData.pagination.currentPage;
+      var total = listData.pagination.totalPages;
+      var pBar = document.createElement('div');
+      pBar.className = 'nf-pagination';
+
+      if (cur > 1) {
+        var prev = document.createElement('button');
+        prev.type = 'button';
+        prev.className = 'nf-page-btn nf-focusable';
+        prev.textContent = '\u00ab Trang tr\u01b0\u1edbc';
+        prev.addEventListener('click', function () {
+          handlers.onPageChange(cur - 1);
+        });
+        pBar.appendChild(prev);
+      }
+
+      var startP = Math.max(1, cur - 2);
+      var endP = Math.min(total, cur + 2);
+      for (var p = startP; p <= endP; p++) {
+        (function (pg) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'nf-page-btn nf-focusable' + (pg === cur ? ' nf-btn-active' : '');
+          b.textContent = String(pg);
+          b.addEventListener('click', function () {
+            if (pg !== cur) handlers.onPageChange(pg);
+          });
+          pBar.appendChild(b);
+        })(p);
+      }
+
+      if (cur < total) {
+        var next = document.createElement('button');
+        next.type = 'button';
+        next.className = 'nf-page-btn nf-focusable';
+        next.textContent = 'Trang sau \u00bb';
+        next.addEventListener('click', function () {
+          handlers.onPageChange(cur + 1);
+        });
+        pBar.appendChild(next);
+      }
+
+      sec.appendChild(pBar);
+    }
+
+    root.appendChild(sec);
+  }
+
+  function renderSearch(query, recentList, resultData, handlers) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var sec = document.createElement('section');
+    sec.className = 'nf-grid-section';
+
+    var bar = document.createElement('div');
+    bar.className = 'nf-search-bar';
+
+    var input = document.createElement('input');
+    input.id = 'nf-search-input';
+    input.type = 'text';
+    input.className = 'nf-input nf-focusable';
+    input.placeholder = 'Nh\u1eadp t\u00ean anime (v\u00ed d\u1ee5: Naruto, One Piece, Conan)...';
+    input.value = query || '';
+    input.setAttribute('autocomplete', 'off');
+    var submittedValue = query || '';
+
+    function triggerSearch() {
+      var val = String(input.value || '').replace(/^\s+|\s+$/g, '');
+      if (!val) return;
+      submittedValue = val;
+      input.__nfManualBlur = true;
+      try { input.blur(); } catch (e) {}
+      if (handlers.onSubmit) handlers.onSubmit(val);
+    }
+
+    input.addEventListener('keydown', function (e) {
+      var code = e.keyCode || e.which || 0;
+      if (code === WGT_CONFIG.keys.ENTER || code === WGT_CONFIG.keys.IME_DONE) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSearch();
+      } else if (code === WGT_CONFIG.keys.IME_CANCEL) {
+        e.preventDefault();
+        e.stopPropagation();
+        input.__nfManualBlur = true;
+        try { input.blur(); } catch (err) {}
+      }
+    });
+
+    input.addEventListener('blur', function () {
+      if (input.__nfManualBlur) {
+        input.__nfManualBlur = false;
+        return;
+      }
+      var val = String(input.value || '').replace(/^\s+|\s+$/g, '');
+      if (val && val !== submittedValue) {
+        triggerSearch();
+      }
+    });
+    bar.appendChild(input);
+
+    var submitBtn = document.createElement('button');
+    submitBtn.type = 'button';
+    submitBtn.id = 'nf-search-submit';
+    submitBtn.className = 'nf-btn nf-btn-accent nf-focusable';
+    submitBtn.textContent = 'T\u00ecm ki\u1ebfm';
+    submitBtn.addEventListener('click', function () {
+      if (handlers.onSubmit) handlers.onSubmit(input.value);
+    });
+    bar.appendChild(submitBtn);
+    sec.appendChild(bar);
+
+    if (recentList && recentList.length) {
+      var chips = document.createElement('div');
+      chips.className = 'nf-chips';
+      for (var r = 0; r < recentList.length; r++) {
+        (function (term) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'nf-chip nf-focusable';
+          chip.textContent = term;
+          chip.addEventListener('click', function () {
+            input.value = term;
+            if (handlers.onSubmit) handlers.onSubmit(term);
+          });
+          chips.appendChild(chip);
+        })(recentList[r]);
+      }
+      sec.appendChild(chips);
+    }
+
+    if (resultData) {
+      var head = document.createElement('div');
+      head.className = 'nf-row-head';
+      var title = document.createElement('h2');
+      title.className = 'nf-row-title';
+      title.textContent = 'K\u1ebft qu\u1ea3 cho "' + query + '"';
+      head.appendChild(title);
+
+      if (resultData.sourceSummary) {
+        var sumPill = document.createElement('div');
+        sumPill.className = 'nf-page-pill';
+        sumPill.textContent = resultData.sourceSummary;
+        head.appendChild(sumPill);
+      }
+      sec.appendChild(head);
+
+      var items = resultData.items || [];
+      if (items.length) {
+        var grid = document.createElement('div');
+        grid.className = 'nf-grid';
+        for (var i = 0; i < items.length; i++) {
+          grid.appendChild(createPosterCard(items[i], handlers.onOpenDetail, {
+            showSourceBadge: true,
+            rowIdx: Math.floor(i / 5),
+            colIdx: i % 5
+          }));
+        }
+        sec.appendChild(grid);
+      } else {
+        var none = document.createElement('div');
+        none.className = 'nf-state-text';
+        none.textContent = 'Kh\u00f4ng t\u00ecm th\u1ea5y anime ph\u00f9 h\u1ee3p tr\u00ean c\u1ea3 3 ngu\u1ed3n.';
+        sec.appendChild(none);
+      }
+    }
+
+    root.appendChild(sec);
+  }
+
+  function renderDetail(detail, savedProg, selectedServerIdx, handlers, selectedTabIdx) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var sIdx = Math.max(0, Math.min(selectedServerIdx || 0, (detail.servers.length || 1) - 1));
+    var inMyList = (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.isInMyList)
+      ? WGT_STORAGE.isInMyList(detail.slug)
+      : false;
+    var watchedEps = (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.getWatchedEpisodes)
+      ? WGT_STORAGE.getWatchedEpisodes(detail.slug)
+      : [];
+
+    var page = document.createElement('div');
+    page.className = 'nf-detail-page';
+
+    // Fullscreen background image + dark overlay scrim
+    var bgUrl = cleanMeta(detail.backdrop) || cleanMeta(detail.poster);
+    if (bgUrl) {
+      var bgWrap = document.createElement('div');
+      bgWrap.className = 'nf-detail-backdrop-wrap';
+      var bgImg = document.createElement('img');
+      bgImg.className = 'nf-detail-backdrop-img';
+      bgImg.src = bgUrl;
+      bgImg.alt = '';
+      bgWrap.appendChild(bgImg);
+      var scrim = document.createElement('div');
+      scrim.className = 'nf-detail-backdrop-scrim';
+      bgWrap.appendChild(scrim);
+      page.appendChild(bgWrap);
+    }
+
+    var hero = document.createElement('section');
+    hero.className = 'nf-detail-hero';
+
+    var inner = document.createElement('div');
+    inner.className = 'nf-detail-inner';
+
+    var poster = document.createElement('img');
+    poster.className = 'nf-detail-poster';
+    poster.src = cleanMeta(detail.poster);
+    poster.alt = cleanMeta(detail.title);
+    inner.appendChild(poster);
+
+    var info = document.createElement('div');
+    info.className = 'nf-detail-info';
+
+    var h1 = document.createElement('h1');
+    h1.className = 'nf-detail-title';
+    h1.textContent = cleanMeta(detail.title);
+    info.appendChild(h1);
+
+    if (cleanMeta(detail.originTitle)) {
+      var sub = document.createElement('div');
+      sub.className = 'nf-hero-sub';
+      sub.textContent = cleanMeta(detail.originTitle);
+      info.appendChild(sub);
+    }
+
+    // Metadata pills: hide completely if empty/undefined
+    var meta = document.createElement('div');
+    meta.className = 'nf-meta-row';
+    var badges = [
+      cleanMeta(detail.quality),
+      cleanMeta(detail.lang),
+      cleanMeta(detail.year),
+      cleanMeta(detail.categories),
+      cleanMeta(detail.epCurrent),
+      cleanMeta(detail.countries)
+    ];
+    var pillCount = 0;
+    for (var b = 0; b < badges.length; b++) {
+      if (badges[b]) {
+        var chip = document.createElement('span');
+        chip.className = 'nf-meta-chip';
+        chip.textContent = badges[b];
+        meta.appendChild(chip);
+        pillCount++;
+      }
+    }
+    if (pillCount > 0) {
+      info.appendChild(meta);
+    }
+
+    if (cleanMeta(detail.description)) {
+      var desc = document.createElement('div');
+      desc.className = 'nf-detail-desc';
+      desc.textContent = cleanMeta(detail.description);
+      info.appendChild(desc);
+    }
+
+    // 3 Action Buttons: Play/Resume, + My List (toggle), Back
+    var actions = document.createElement('div');
+    actions.className = 'nf-hero-actions';
+
+    if (detail.servers && detail.servers.length) {
+      var playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.id = 'nf-detail-play';
+      playBtn.className = 'nf-btn nf-btn-white nf-focusable';
+
+      if (savedProg && (savedProg.positionSec > 5 || savedProg.epIndex > 0)) {
+        playBtn.textContent = '\u25b6  Ti\u1ebfp t\u1ee5c ' + (cleanMeta(savedProg.epName) || ('T\u1eadp ' + ((savedProg.epIndex || 0) + 1)));
+        playBtn.addEventListener('click', function () {
+          if (handlers.onPlay) handlers.onPlay(savedProg.serverIdx || sIdx, savedProg.epIndex || 0, savedProg.positionSec || 0);
+        });
+      } else {
+        var firstName = detail.servers[sIdx] && detail.servers[sIdx].episodes && detail.servers[sIdx].episodes[0]
+          ? cleanMeta(detail.servers[sIdx].episodes[0].name)
+          : 'T\u1eadp 1';
+        playBtn.textContent = '\u25b6  Xem ' + (firstName || 'T\u1eadp 1');
+        playBtn.addEventListener('click', function () {
+          if (handlers.onPlay) handlers.onPlay(sIdx, 0, 0);
+        });
+      }
+      actions.appendChild(playBtn);
+    }
+
+    var myListBtn = document.createElement('button');
+    myListBtn.type = 'button';
+    myListBtn.id = 'nf-detail-mylist';
+    myListBtn.className = 'nf-btn nf-focusable ' + (inMyList ? 'nf-btn-saved' : 'nf-btn-glass');
+    myListBtn.textContent = inMyList ? '\u2713  Trong danh s\u00e1ch' : '+  Danh s\u00e1ch c\u1ee7a t\u00f4i';
+    myListBtn.addEventListener('click', function () {
+      if (handlers.onToggleMyList) {
+        var nowSaved = !!handlers.onToggleMyList();
+        var focusedCls = myListBtn.className.indexOf('nf-focused') !== -1 ? ' nf-focused' : '';
+        myListBtn.className = 'nf-btn nf-focusable ' + (nowSaved ? 'nf-btn-saved' : 'nf-btn-glass') + focusedCls;
+        myListBtn.textContent = nowSaved ? '\u2713  Trong danh s\u00e1ch' : '+  Danh s\u00e1ch c\u1ee7a t\u00f4i';
+      }
+    });
+    actions.appendChild(myListBtn);
+
+    var backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.id = 'nf-detail-back';
+    backBtn.className = 'nf-btn nf-btn-glass nf-focusable';
+    backBtn.textContent = 'Quay l\u1ea1i';
+    backBtn.addEventListener('click', function () {
+      if (handlers.onBack) handlers.onBack();
+    });
+    actions.appendChild(backBtn);
+
+    info.appendChild(actions);
+    inner.appendChild(info);
+    hero.appendChild(inner);
+    page.appendChild(hero);
+
+    // Episodes & Smart 24-Episode Chunk Tabs
+    if (detail.servers && detail.servers.length) {
+      var epSec = document.createElement('section');
+      epSec.className = 'nf-episodes-box';
+
+      if (detail.servers.length > 1) {
+        var srvRow = document.createElement('div');
+        srvRow.className = 'nf-server-tabs';
+        for (var s = 0; s < detail.servers.length; s++) {
+          (function (idx) {
+            var sBtn = document.createElement('button');
+            sBtn.type = 'button';
+            sBtn.className = 'nf-server-tab nf-focusable' + (idx === sIdx ? ' nf-btn-active' : '');
+            sBtn.textContent = detail.servers[idx].name;
+            sBtn.addEventListener('click', function () {
+              if (handlers.onSelectServer) handlers.onSelectServer(idx);
+            });
+            srvRow.appendChild(sBtn);
+          })(s);
+        }
+        epSec.appendChild(srvRow);
+      }
+
+      var curSrv = detail.servers[sIdx];
+      var allEps = curSrv ? curSrv.episodes : [];
+      var totalEps = allEps.length;
+      var activeEpIdx = (savedProg && typeof savedProg.epIndex === 'number') ? savedProg.epIndex : -1;
+
+      var epHead = document.createElement('div');
+      epHead.className = 'nf-row-head';
+      var epTitle = document.createElement('h2');
+      epTitle.className = 'nf-row-title';
+      epTitle.textContent = 'Danh s\u00e1ch t\u1eadp (' + totalEps + ' t\u1eadp)';
+      epHead.appendChild(epTitle);
+      epSec.appendChild(epHead);
+
+      var CHUNK = 24;
+      var numTabs = Math.max(1, Math.ceil(totalEps / CHUNK));
+      var autoTab = activeEpIdx >= 0 ? Math.floor(activeEpIdx / CHUNK) : 0;
+      var currentTab = (typeof selectedTabIdx === 'number' && selectedTabIdx >= 0 && selectedTabIdx < numTabs)
+        ? selectedTabIdx
+        : Math.min(autoTab, numTabs - 1);
+
+      var tabRow = null;
+      var tabBtns = [];
+      var epGrid = document.createElement('div');
+      epGrid.id = 'nf-detail-ep-grid';
+      epGrid.className = 'nf-ep-grid';
+
+      function isEpWatched(epIndex) {
+        for (var w = 0; w < watchedEps.length; w++) {
+          if (watchedEps[w] === epIndex) return true;
+        }
+        return false;
+      }
+
+      function renderChunk(tabIdx) {
+        currentTab = tabIdx;
+        for (var tb = 0; tb < tabBtns.length; tb++) {
+          var isAct = tb === currentTab;
+          var hasFocus = tabBtns[tb].className.indexOf('nf-focused') !== -1 ? ' nf-focused' : '';
+          tabBtns[tb].className = 'nf-range-tab nf-focusable' + (isAct ? ' nf-btn-active' : '') + hasFocus;
+        }
+
+        clear(epGrid);
+        var start = currentTab * CHUNK;
+        var end = Math.min(totalEps, start + CHUNK);
+
+        for (var e = start; e < end; e++) {
+          (function (ep) {
+            var wrap = document.createElement('div');
+            wrap.className = 'nf-ep-wrap';
+
+            var isCurrent = ep.index === activeEpIdx;
+            var isWatched = isEpWatched(ep.index);
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nf-ep-btn nf-focusable' +
+              (isCurrent ? ' nf-btn-active' : (isWatched ? ' nf-ep-watched' : ''));
+            btn.setAttribute('data-ep-index', String(ep.index));
+
+            if (isWatched && !isCurrent) {
+              var chk = document.createElement('span');
+              chk.className = 'nf-ep-check';
+              chk.textContent = '\u2713';
+              btn.appendChild(chk);
+            }
+            btn.appendChild(document.createTextNode(cleanMeta(ep.name) || String(ep.index + 1)));
+
+            if (isCurrent && savedProg && savedProg.durationSec > 0 && savedProg.positionSec > 0) {
+              var pct = Math.max(4, Math.min(100, Math.round((savedProg.positionSec / savedProg.durationSec) * 100)));
+              var pBar = document.createElement('span');
+              pBar.className = 'nf-ep-progress';
+              var pFill = document.createElement('span');
+              pFill.className = 'nf-ep-progress-fill';
+              pFill.style.width = pct + '%';
+              pBar.appendChild(pFill);
+              btn.appendChild(pBar);
+            }
+
+            btn.addEventListener('click', function () {
+              var resume = (savedProg && savedProg.epIndex === ep.index) ? savedProg.positionSec : 0;
+              if (handlers.onPlay) handlers.onPlay(sIdx, ep.index, resume);
+            });
+
+            wrap.appendChild(btn);
+            epGrid.appendChild(wrap);
+          })(allEps[e]);
+        }
+      }
+
+      if (totalEps > CHUNK) {
+        tabRow = document.createElement('div');
+        tabRow.id = 'nf-ep-range-tabs';
+        tabRow.className = 'nf-ep-range-tabs';
+        for (var t = 0; t < numTabs; t++) {
+          (function (tIdx) {
+            var fromNum = tIdx * CHUNK + 1;
+            var toNum = Math.min(totalEps, (tIdx + 1) * CHUNK);
+            var tBtn = document.createElement('button');
+            tBtn.type = 'button';
+            tBtn.className = 'nf-range-tab nf-focusable' + (tIdx === currentTab ? ' nf-btn-active' : '');
+            tBtn.setAttribute('data-tab-idx', String(tIdx));
+            tBtn.textContent = fromNum + '\u2013' + toNum;
+            tBtn.addEventListener('click', function () {
+              renderChunk(tIdx);
+              if (handlers.onSelectTab) handlers.onSelectTab(tIdx);
+            });
+            tabBtns.push(tBtn);
+            tabRow.appendChild(tBtn);
+          })(t);
+        }
+        epSec.appendChild(tabRow);
+      }
+
+      renderChunk(currentTab);
+      epSec.appendChild(epGrid);
+      page.appendChild(epSec);
+    }
+
+    root.appendChild(page);
+  }
+
+  function renderSettings(activeProviderId, activeThemeId, handlers) {
+    clearHeroTimers();
+    var root = stage();
+    if (!root) return;
+    clear(root);
+
+    var sec = document.createElement('section');
+    sec.className = 'nf-grid-section';
+
+    // Card 1: Theme Accent Switcher
+    var cardTheme = document.createElement('div');
+    cardTheme.className = 'nf-settings-card';
+    cardTheme.innerHTML =
+      '<h2>Giao di\u1ec7n &amp; T\u00f4ng m\u00e0u nh\u1ea5n</h2>' +
+      '<p>N\u1ec1n t\u1ed1i Obsidian (#0a0b0e) t\u1ed1i \u01b0u cho TV. Ch\u1ecdn m\u00e0u nh\u1ea5n y\u00eau th\u00edch c\u1ee7a b\u1ea1n:</p>';
+
+    var themeRow = document.createElement('div');
+    themeRow.className = 'nf-hero-actions';
+    for (var t = 0; t < WGT_CONFIG.themes.length; t++) {
+      (function (th) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'nf-theme-' + th.id;
+        btn.className = 'nf-btn nf-focusable ' + (th.id === activeThemeId ? 'nf-btn-accent' : 'nf-btn-glass');
+        var sw = document.createElement('span');
+        sw.className = 'nf-theme-swatch';
+        sw.style.backgroundColor = th.accent;
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(th.name + (th.id === activeThemeId ? ' (\u0110ang d\u00f9ng)' : '')));
+        btn.addEventListener('click', function () {
+          if (handlers.onSelectTheme) handlers.onSelectTheme(th.id);
+        });
+        themeRow.appendChild(btn);
+      })(WGT_CONFIG.themes[t]);
+    }
+    cardTheme.appendChild(themeRow);
+    sec.appendChild(cardTheme);
+
+    // Card 2: API Providers
+    var card1 = document.createElement('div');
+    card1.className = 'nf-settings-card';
+    card1.innerHTML =
+      '<h2>Ngu\u1ed3n API Anime Vietsub (Lu\u1ed3ng HLS .m3u8 s\u1ea1ch)</h2>' +
+      '<p>Ch\u1ecdn m\u00e1y ch\u1ee7 d\u1eef li\u1ec7u ch\u00ednh. M\u1ee5c T\u00ecm ki\u1ebfm lu\u00f4n g\u1ed9p song song c\u1ea3 3 ngu\u1ed3n.</p>';
+
+    var row1 = document.createElement('div');
+    row1.className = 'nf-hero-actions';
+
+    for (var i = 0; i < WGT_CONFIG.providers.length; i++) {
+      (function (prov) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nf-btn nf-focusable ' + (prov.id === activeProviderId ? 'nf-btn-white' : 'nf-btn-glass');
+        btn.textContent = prov.name + (prov.id === activeProviderId ? ' (\u0110ang d\u00f9ng)' : '');
+        btn.addEventListener('click', function () {
+          if (handlers.onSelectProvider) handlers.onSelectProvider(prov.id);
+        });
+        row1.appendChild(btn);
+      })(WGT_CONFIG.providers[i]);
+    }
+    card1.appendChild(row1);
+    sec.appendChild(card1);
+
+    // Card 3: History, My List & Remote Shortcuts
+    var card2 = document.createElement('div');
+    card2.className = 'nf-settings-card';
+    card2.innerHTML =
+      '<h2>D\u1eef li\u1ec7u &amp; Ph\u00edm t\u1eaft Remote Samsung TV (v2.1.0)</h2>' +
+      '<p>Ph\u00edm \u0110\u1ecf: T\u00ecm ki\u1ebfm &nbsp;|&nbsp; Xanh l\u00e1 / CH+: T\u1eadp ti\u1ebfp &nbsp;|&nbsp; CH-: T\u1eadp tr\u01b0\u1edbc &nbsp;|&nbsp; Xanh d\u01b0\u01a1ng: Trang ch\u1ee7 &nbsp;|&nbsp; Trong Player: Tr\u00e1i/Ph\u1ea3i tua &plusmn;10s (&plusmn;30s khi b\u1ea5m li\u00ean ti\u1ebfp), OK t\u1ea1m d\u1eebng/b\u1ecf qua Intro.</p>';
+
+    var row2 = document.createElement('div');
+    row2.className = 'nf-hero-actions';
+
+    var clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'nf-btn nf-btn-danger nf-focusable';
+    clr.textContent = 'X\u00f3a l\u1ecbch s\u1eed xem';
+    clr.addEventListener('click', function () {
+      if (handlers.onClearHistory) handlers.onClearHistory();
+    });
+    row2.appendChild(clr);
+
+    var clrList = document.createElement('button');
+    clrList.type = 'button';
+    clrList.className = 'nf-btn nf-btn-danger nf-focusable';
+    clrList.textContent = 'X\u00f3a Danh s\u00e1ch c\u1ee7a t\u00f4i';
+    clrList.addEventListener('click', function () {
+      if (handlers.onClearMyList) handlers.onClearMyList();
+    });
+    row2.appendChild(clrList);
+
+    card2.appendChild(row2);
+    sec.appendChild(card2);
+
+    root.appendChild(sec);
+  }
+
+  return {
+    renderSkeleton: renderSkeleton,
+    renderLoading: renderLoading,
+    renderError: renderError,
+    renderHome: renderHome,
+    renderGrid: renderGrid,
+    renderSearch: renderSearch,
+    renderDetail: renderDetail,
+    renderSettings: renderSettings,
+    handleFocusChange: handleFocusChange
+  };
+})();

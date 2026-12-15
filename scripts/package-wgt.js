@@ -1,0 +1,135 @@
+/*
+ * Build & Package Script for AnimeVietsub TV Standalone Tizen .wgt
+ * - Validates strict ES5 compliance across all app/js/*.js (Chromium 47/56 safe)
+ * - Validates Chromium 47/56 CSS compatibility across app/css/*.css
+ * - Verifies config.xml & icon.png presence
+ * - Packages app/ into dist/AnimeVietsubTV-<version>.wgt (W3C Widget ZIP)
+ */
+
+var fs = require('fs');
+var path = require('path');
+var cp = require('child_process');
+
+var ROOT = path.resolve(__dirname, '..');
+var APP_DIR = path.join(ROOT, 'app');
+var DIST_DIR = path.join(ROOT, 'dist');
+var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+function checkStrictEs5(code, relPath) {
+  var errors = [];
+  // Strip single-line and block comments and string literals roughly for syntax checks
+  var stripped = code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1')
+    .replace(/'(?:\\.|[^'\\])*'/g, "''")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""');
+
+  if (/\b(?:const|let)\s+[A-Za-z_$]/.test(stripped)) {
+    errors.push(relPath + ': uses const/let (must be var for ES5)');
+  }
+  if (/=>/.test(stripped)) {
+    errors.push(relPath + ': uses arrow function =>');
+  }
+  if (/`/.test(stripped)) {
+    errors.push(relPath + ': uses template literal backtick');
+  }
+  if (/\?\./.test(stripped)) {
+    errors.push(relPath + ': uses optional chaining ?.');
+  }
+  if (/\?\?/.test(stripped)) {
+    errors.push(relPath + ': uses nullish coalescing ??');
+  }
+  if (/\bclass\s+[A-Z]/.test(stripped)) {
+    errors.push(relPath + ': uses ES6 class syntax');
+  }
+  if (/\basync\s+function\b|\bawait\s+/.test(stripped)) {
+    errors.push(relPath + ': uses async/await');
+  }
+  if (/\bfor\s*\([^;)]*\bof\b/.test(stripped)) {
+    errors.push(relPath + ': uses for...of loop (forbidden in ES5)');
+  }
+  if (/\.includes\s*\(/.test(stripped)) {
+    errors.push(relPath + ': uses .includes() (forbidden in ES5/Chromium 47)');
+  }
+  if (/\bArray\.from\s*\(/.test(stripped)) {
+    errors.push(relPath + ': uses Array.from() (forbidden in ES5)');
+  }
+  if (/\bObject\.assign\s*\(/.test(stripped)) {
+    errors.push(relPath + ': uses Object.assign() (forbidden in ES5)');
+  }
+  try {
+    new Function(code);
+  } catch (e) {
+    errors.push(relPath + ': JS syntax error - ' + e.message);
+  }
+  return errors;
+}
+
+function checkChromium47Css(css, relPath) {
+  var stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  var errors = [];
+  if (/display\s*:\s*grid\b/i.test(stripped)) errors.push(relPath + ': uses display:grid');
+  if (/var\(\s*--/i.test(stripped)) errors.push(relPath + ': uses CSS custom properties var(--*)');
+  if (/backdrop-filter\s*:/i.test(stripped)) errors.push(relPath + ': uses backdrop-filter');
+  if (/(?:^|[{;\s])gap\s*:/i.test(stripped)) errors.push(relPath + ': uses flex/grid gap');
+  if (/aspect-ratio\s*:/i.test(stripped)) errors.push(relPath + ': uses aspect-ratio');
+  return errors;
+}
+
+function main() {
+  var allErrors = [];
+
+  var required = ['config.xml', 'index.html', 'icon.png', 'css/app.css'];
+  for (var i = 0; i < required.length; i++) {
+    var full = path.join(APP_DIR, required[i]);
+    if (!fs.existsSync(full)) {
+      allErrors.push('Missing required widget file: app/' + required[i]);
+    }
+  }
+
+  var jsDir = path.join(APP_DIR, 'js');
+  var jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f); }).sort();
+  for (var j = 0; j < jsFiles.length; j++) {
+    var jf = jsFiles[j];
+    var code = fs.readFileSync(path.join(jsDir, jf), 'utf8');
+    allErrors = allErrors.concat(checkStrictEs5(code, 'app/js/' + jf));
+  }
+
+  var cssDir = path.join(APP_DIR, 'css');
+  var cssFiles = fs.readdirSync(cssDir).filter(function (f) { return /\.css$/.test(f); }).sort();
+  for (var c = 0; c < cssFiles.length; c++) {
+    var cf = cssFiles[c];
+    var css = fs.readFileSync(path.join(cssDir, cf), 'utf8');
+    allErrors = allErrors.concat(checkChromium47Css(css, 'app/css/' + cf));
+  }
+
+  if (allErrors.length) {
+    console.error('BUILD COMPATIBILITY ERRORS:');
+    for (var e = 0; e < allErrors.length; e++) {
+      console.error('  - ' + allErrors[e]);
+    }
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(DIST_DIR)) {
+    fs.mkdirSync(DIST_DIR, { recursive: true });
+  }
+
+  var outName = 'AnimeVietsubTV-' + pkg.version + '.wgt';
+  var outPath = path.join(DIST_DIR, outName);
+  var latestPath = path.join(DIST_DIR, 'AnimeVietsubTV.wgt');
+
+  if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
+  if (fs.existsSync(latestPath)) fs.unlinkSync(latestPath);
+
+  // Create W3C Widget archive with config.xml at archive root
+  cp.execFileSync('zip', ['-r', '-9', outPath, '.'], { cwd: APP_DIR, stdio: 'pipe' });
+  fs.copyFileSync(outPath, latestPath);
+
+  var stat = fs.statSync(outPath);
+  console.log('WGT BUILD OK');
+  console.log('  -> ' + outPath + ' (' + stat.size + ' bytes)');
+  console.log('  -> ' + latestPath + ' (' + stat.size + ' bytes)');
+}
+
+main();
