@@ -1223,7 +1223,7 @@ var WGT_VIEWS = (function () {
     var card2 = document.createElement('div');
     card2.className = 'nf-settings-card';
     card2.innerHTML =
-      '<h2>D\u1eef li\u1ec7u &amp; Ph\u00edm t\u1eaft Remote Samsung TV (v2.1.0)</h2>' +
+      '<h2>D\u1eef li\u1ec7u &amp; Ph\u00edm t\u1eaft Remote Samsung TV (v' + WGT_CONFIG.version + ')</h2>' +
       '<p>Ph\u00edm \u0110\u1ecf: T\u00ecm ki\u1ebfm &nbsp;|&nbsp; Xanh l\u00e1 / CH+: T\u1eadp ti\u1ebfp &nbsp;|&nbsp; CH-: T\u1eadp tr\u01b0\u1edbc &nbsp;|&nbsp; Xanh d\u01b0\u01a1ng: Trang ch\u1ee7 &nbsp;|&nbsp; Trong Player: Tr\u00e1i/Ph\u1ea3i tua &plusmn;10s (&plusmn;30s khi b\u1ea5m li\u00ean ti\u1ebfp), OK t\u1ea1m d\u1eebng/b\u1ecf qua Intro.</p>';
 
     var row2 = document.createElement('div');

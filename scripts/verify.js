@@ -94,10 +94,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.1.0', 'package.json version must be 2.1.0');
+  assert.strictEqual(pkg.version, '2.2.0', 'package.json version must be 2.2.0');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.1.0"') !== -1, 'config.xml must have version="2.1.0"');
+  assert.ok(xml.indexOf('version="2.2.0"') !== -1, 'config.xml must have version="2.2.0"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -106,6 +106,12 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('http://tizen.org/privilege/tv.inputdevice') !== -1, 'TV inputdevice privilege required');
   assert.ok(xml.indexOf('http://developer.samsung.com/privilege/productinfo') === -1, 'Must not include partner/productinfo privilege');
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
+
+  var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  assert.ok(cfgJs.indexOf("version: '2.2.0'") !== -1, 'app/js/config.js version must match 2.2.0');
+  var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+  assert.strictEqual(viewsJs.indexOf('v2.1.0'), -1, 'views.js must not contain stale v2.1.0 version string');
+  assert.ok(viewsJs.indexOf('WGT_CONFIG.version') !== -1, 'views.js must render version dynamically from WGT_CONFIG.version');
 
   var html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
   assert.ok(html.indexOf('$WEBAPIS/webapis/webapis.js') !== -1, 'index.html must load $WEBAPIS/webapis/webapis.js');
@@ -120,7 +126,100 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] config.xml (avstv20001.AnimeVietsubTV v2.1.0), 7 rail SVGs, webapis.js & icon valid');
+  console.log('[PASS] Version consistency (2.2.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
+}
+
+function testNetflixScrubberDomAndTransforms() {
+  var html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+  var wrapM = html.match(/<span[^>]+class="nf-scrubber-wrap"[^>]*>([\s\S]*?)<\/button>/);
+  assert.ok(wrapM, 'index.html must contain .nf-scrubber-wrap inside #nf-scrubber');
+  var trackM = html.match(/<span[^>]+class="nf-scrubber-track"[^>]*>([\s\S]*?)<\/span>\s*<\/span>/);
+  assert.ok(trackM, 'index.html must contain .nf-scrubber-track');
+  assert.strictEqual(trackM[0].indexOf('nf-scrubber-thumb'), -1, '.nf-scrubber-thumb MUST NOT be nested inside .nf-scrubber-track');
+
+  // Confirm sibling order inside .nf-scrubber-wrap: track closes before thumb opens
+  var trackEndIdx = html.indexOf('id="nf-scrubber-fill"');
+  var thumbStartIdx = html.indexOf('id="nf-scrubber-thumb"');
+  assert.ok(trackEndIdx > 0 && thumbStartIdx > trackEndIdx, '.nf-scrubber-thumb must be a sibling following .nf-scrubber-track');
+  var between = html.slice(trackEndIdx, thumbStartIdx);
+  var closedSpans = (between.match(/<\/span>/g) || []).length;
+  assert.strictEqual(closedSpans, 2, 'Both .nf-scrubber-fill and .nf-scrubber-track must close before .nf-scrubber-thumb opens');
+
+  var css = fs.readFileSync(path.join(APP_DIR, 'css', 'app.css'), 'utf8');
+  assert.ok(/\.nf-scrubber-thumb\s*\{[^}]*top\s*:\s*50%[^}]*width\s*:\s*12px[^}]*height\s*:\s*12px[^}]*margin-top\s*:\s*-6px/s.test(css), 'Thumb must be exact 12x12px centered via top:50% + margin-top:-6px');
+  assert.ok(/\.nf-scrubber\.nf-focused\s+\.nf-scrubber-dot\s*\{[^}]*scale\(1\.5\)/s.test(css), 'Focused thumb dot must scale(1.5) cleanly');
+
+  // Verify player.js updates scrubber with scaleX and translateX (NOT width/left)
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      elements[id] = {
+        id: id,
+        offsetWidth: id === 'nf-scrubber-track' ? 1000 : 0,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        style: { display: 'none', width: '', left: '', transform: '', webkitTransform: '' },
+        children: [],
+        appendChild: function (c) { this.children.push(c); },
+        addEventListener: function () {},
+        setAttribute: function () {}
+      };
+    }
+    return elements[id];
+  }
+  var avListener = null;
+  var sandbox = {
+    Date: { now: function () { return 1000; } },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      addEventListener: function () {},
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) { return makeEl(tag + '_' + Math.random()); }
+    },
+    webapis: {
+      avplay: {
+        open: function () {},
+        setDisplayRect: function () {},
+        setDisplayMethod: function () {},
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { if (ok) ok(); },
+        getDuration: function () { return 100000; },
+        seekTo: function () {},
+        play: function () {},
+        pause: function () {},
+        stop: function () {},
+        close: function () {},
+        getState: function () { return 'PLAYING'; }
+      }
+    },
+    setTimeout: function () { return 1; },
+    clearTimeout: function () {},
+    setInterval: function () { return 1; },
+    clearInterval: function () {}
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + playerCode + '\nthis.__pl = WGT_PLAYER;', sandbox);
+  sandbox.__pl.open({
+    slug: 't', providerId: 'kkphim', title: 'T', lang: 'Vietsub',
+    servers: [{ name: 'S1', episodes: [{ index: 0, name: 'Ep 1', m3u8: 'https://x/1.m3u8' }] }]
+  }, 0, 0, 0, {});
+  avListener.oncurrentplaytime(50000); // 50% of 100000ms -> 500px on 1000px track
+
+  assert.strictEqual(elements['nf-scrubber-fill'].style.width, '', 'Fill must NOT mutate style.width on timeupdate');
+  assert.strictEqual(elements['nf-scrubber-fill'].style.transform, 'scaleX(0.5000)', 'Fill must use transform: scaleX(0.5000)');
+  assert.strictEqual(elements['nf-scrubber-thumb'].style.left, '', 'Thumb must NOT mutate style.left on timeupdate');
+  assert.strictEqual(elements['nf-scrubber-thumb'].style.transform, 'translateX(500px)', 'Thumb must use transform: translateX(500px)');
+
+  sandbox.__pl.close();
+  console.log('[PASS] Item 2 Netflix scrubber DOM sibling & scaleX/translateX positioning (10/10 assertions)');
 }
 
 function testStorageMigrationAndTheme() {
@@ -491,9 +590,9 @@ function testSignedWgtArchive() {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
   var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.1.0"') !== -1, 'Packaged WGT config.xml must be v2.1.0');
+  assert.ok(packagedXml.indexOf('version="2.2.0"') !== -1, 'Packaged WGT config.xml must be v2.2.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
-  console.log('[PASS] Signed .wgt v2.1.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+  console.log('[PASS] Signed .wgt v2.2.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
 }
 
 function testDetailPhase2ChunkingAndPills() {
@@ -805,6 +904,7 @@ function testPhase3PlayerOsdUpgrades() {
 testEs5LintAndForbiddenApis();
 testForbiddenCss();
 testConfigXmlAndHtml();
+testNetflixScrubberDomAndTransforms();
 testStorageMigrationAndTheme();
 testSpatialMath();
 testJsonParserAndAvplayPlayer();
@@ -812,4 +912,4 @@ testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSignedWgtArchive();
-console.log('ALL V2.1.0 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.2.0 VERIFICATION CHECKS PASSED');

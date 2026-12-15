@@ -262,8 +262,9 @@ async function main() {
   await verifySignedWgt(outNew);
 
   fs.copyFileSync(outOld, '/storage/emulated/0/Download/AnimeTV2.wgt');
+  fs.copyFileSync(outOld, '/storage/emulated/0/Download/AnimeTV2-v' + pkg.version + '.wgt');
   fs.copyFileSync(outOld, '/storage/emulated/0/Download/AnimeVietsubTV.wgt');
-  console.log('Copied verified signed WGT (v' + pkg.version + ') -> /storage/emulated/0/Download/AnimeTV2.wgt');
+  console.log('Copied verified signed WGT (v' + pkg.version + ') -> /storage/emulated/0/Download/AnimeTV2.wgt & AnimeTV2-v' + pkg.version + '.wgt');
 }
 
 main().catch((e) => {

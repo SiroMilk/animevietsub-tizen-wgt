@@ -244,7 +244,7 @@ body.theme-netflix .nf-btn-white.nf-focused,
 body.theme-netflix .nf-btn-active,
 body.theme-netflix .nf-osd-engine,
 body.theme-netflix .nf-scrubber-fill,
-body.theme-netflix .nf-scrubber-thumb,
+body.theme-netflix .nf-scrubber-dot,
 body.theme-netflix .nf-next-countdown-fill,
 body.theme-netflix .nf-ep-progress-fill {
   background-color: #e50914;
@@ -279,7 +279,7 @@ body.theme-crunchyroll .nf-btn-white.nf-focused,
 body.theme-crunchyroll .nf-btn-active,
 body.theme-crunchyroll .nf-osd-engine,
 body.theme-crunchyroll .nf-scrubber-fill,
-body.theme-crunchyroll .nf-scrubber-thumb,
+body.theme-crunchyroll .nf-scrubber-dot,
 body.theme-crunchyroll .nf-next-countdown-fill,
 body.theme-crunchyroll .nf-ep-progress-fill {
   background-color: #f47521;
@@ -1247,8 +1247,7 @@ html.nf-avplay-hw #nf-player-screen {
   flex: 1 1 auto;
   height: 36px;
   background: transparent;
-  border: 2px solid transparent;
-  border-radius: 999px;
+  border: 0;
   padding: 0 12px;
   margin: 0 14px;
   cursor: pointer;
@@ -1263,20 +1262,31 @@ html.nf-avplay-hw #nf-player-screen {
   box-shadow: none !important;
 }
 
-.nf-scrubber-track {
+.nf-scrubber-wrap {
   position: relative;
   display: block;
   width: 100%;
-  height: 6px;
+  height: 24px;
+}
+
+.nf-scrubber-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: -2px;
+  display: block;
+  height: 5px;
   background-color: rgba(255, 255, 255, 0.3);
   border-radius: 999px;
+  overflow: hidden;
   -webkit-transition: -webkit-transform 0.14s ease;
   transition: transform 0.14s ease;
 }
 
 .nf-scrubber.nf-focused .nf-scrubber-track {
-  -webkit-transform: scaleY(1.7);
-  transform: scaleY(1.7);
+  -webkit-transform: scaleY(1.5);
+  transform: scaleY(1.5);
   background-color: rgba(255, 255, 255, 0.48);
 }
 
@@ -1284,28 +1294,46 @@ html.nf-avplay-hw #nf-player-screen {
   position: absolute;
   top: 0;
   left: 0;
+  right: 0;
   bottom: 0;
-  width: 0%;
+  width: 100%;
   border-radius: 999px;
+  -webkit-transform-origin: left center;
+  transform-origin: left center;
+  -webkit-transform: scaleX(0);
+  transform: scaleX(0);
 }
 
 .nf-scrubber-thumb {
   position: absolute;
-  top: -7px;
-  left: 0%;
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
-  border: 3px solid #ffffff;
+  left: 0;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  margin-left: -6px;
+  box-sizing: border-box;
+  display: block;
+  pointer-events: none;
+  -webkit-transform: translateX(0px);
+  transform: translateX(0px);
+}
+
+.nf-scrubber-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
   border-radius: 50%;
+  border: 0 solid #ffffff;
   -webkit-transition: -webkit-transform 0.14s ease;
   transition: transform 0.14s ease;
 }
 
-.nf-scrubber.nf-focused .nf-scrubber-thumb {
-  -webkit-transform: scale(1.35);
-  transform: scale(1.35);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35);
+.nf-scrubber.nf-focused .nf-scrubber-dot {
+  border: 2px solid #ffffff;
+  -webkit-transform: scale(1.5);
+  transform: scale(1.5);
 }
 
 .nf-osd-buttons {

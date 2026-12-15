@@ -22,6 +22,8 @@ var WGT_PLAYER = (function () {
   var saveTickCounter = 0;
   var drawerOpen = false;
   var visibilityBound = false;
+  var resizeBound = false;
+  var cachedTrackWidth = 0;
 
   // Phase 3 OSD state: Floating Skip Intro
   var introPromptShown = false;
@@ -270,6 +272,24 @@ var WGT_PLAYER = (function () {
     }, 1000);
   }
 
+  function measureScrubberTrack() {
+    var track = el('nf-scrubber-track');
+    if (track) {
+      var w = track.offsetWidth || 0;
+      if (!w && track.getBoundingClientRect) {
+        var r = track.getBoundingClientRect();
+        w = r && r.width ? r.width : 0;
+      }
+      if (w > 0) {
+        cachedTrackWidth = w;
+      }
+    }
+    if (cachedTrackWidth <= 0) {
+      cachedTrackWidth = 1540;
+    }
+    return cachedTrackWidth;
+  }
+
   function updateTimelineUI() {
     var curEl = el('nf-time-cur');
     var durEl = el('nf-time-dur');
@@ -281,12 +301,22 @@ var WGT_PLAYER = (function () {
     if (curEl) curEl.textContent = formatTime(curSec);
     if (durEl) durEl.textContent = formatTime(durSec);
 
-    var pct = 0;
+    var ratio = 0;
     if (durSec > 0) {
-      pct = Math.max(0, Math.min(100, (curSec / durSec) * 100));
+      ratio = Math.max(0, Math.min(1, curSec / durSec));
     }
-    if (fill) fill.style.width = pct.toFixed(2) + '%';
-    if (thumb) thumb.style.left = pct.toFixed(2) + '%';
+    if (fill) {
+      var sx = 'scaleX(' + ratio.toFixed(4) + ')';
+      fill.style.webkitTransform = sx;
+      fill.style.transform = sx;
+    }
+    if (thumb) {
+      var trackW = cachedTrackWidth > 0 ? cachedTrackWidth : measureScrubberTrack();
+      var txPx = Math.round(ratio * trackW);
+      var tx = 'translateX(' + txPx + 'px)';
+      thumb.style.webkitTransform = tx;
+      thumb.style.transform = tx;
+    }
 
     // Floating Skip Intro check: 00:15 - 03:30 (15s..210s), once per episode, skip if already passed
     if (curSec > 210) {
@@ -315,11 +345,16 @@ var WGT_PLAYER = (function () {
   }
 
   function showOsd(keepOpen) {
+    var wasVisible = osdVisible;
     var osd = el('nf-player-osd');
     if (osd) {
       osd.className = 'nf-osd-visible';
     }
     osdVisible = true;
+    if (!wasVisible || cachedTrackWidth <= 0) {
+      measureScrubberTrack();
+      updateTimelineUI();
+    }
     if (osdTimer) clearTimeout(osdTimer);
     if (!keepOpen && isPlaying && !drawerOpen) {
       osdTimer = setTimeout(function () {
@@ -819,6 +854,15 @@ var WGT_PLAYER = (function () {
 
   function bindControls() {
     bindVisibilitySuspendRestore();
+    if (!resizeBound && window.addEventListener) {
+      resizeBound = true;
+      window.addEventListener('resize', function () {
+        if (active) {
+          measureScrubberTrack();
+          updateTimelineUI();
+        }
+      }, false);
+    }
 
     var bBack = el('nf-osd-back');
     if (bBack) bBack.addEventListener('click', close);
