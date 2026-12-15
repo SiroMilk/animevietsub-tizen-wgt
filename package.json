@@ -1,6 +1,6 @@
 {
   "name": "animevietsub-tizen-wgt",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "AnimeTV v2.2 - Netflix x Crunchyroll 10-foot Smart TV .wgt App (60fps GPU Home, Netflix Scrubber, Franchise Seasons Bar)",
   "scripts": {
     "build": "node scripts/package-wgt.js",

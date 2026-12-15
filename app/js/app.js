@@ -371,14 +371,31 @@
               if (!currentRoute || currentRoute.type !== 'detail' || currentRoute.slug !== reqSlug) {
                 return;
               }
-              WGT_VIEWS.updateDetailFranchise(
-                parts,
-                function (part) {
-                  if (!part || part.isCurrent) return;
-                  pushRoute({ type: 'detail', slug: part.slug, providerId: part.source });
-                },
-                WGT_REMOTE.getCurrentEl ? WGT_REMOTE.getCurrentEl() : null
-              );
+              function paintFranchiseBar(keepFocusOnSort) {
+                var sortMode = WGT_STORAGE.getFranchiseSort ? WGT_STORAGE.getFranchiseSort() : 'default';
+                WGT_VIEWS.updateDetailFranchise(
+                  parts,
+                  function (part) {
+                    if (!part || part.isCurrent) return;
+                    pushRoute({ type: 'detail', slug: part.slug, providerId: part.source });
+                  },
+                  WGT_REMOTE.getCurrentEl ? WGT_REMOTE.getCurrentEl() : null,
+                  {
+                    sortMode: sortMode,
+                    onToggleSort: function (nextMode) {
+                      if (WGT_STORAGE.setFranchiseSort) {
+                        WGT_STORAGE.setFranchiseSort(nextMode);
+                      }
+                      paintFranchiseBar(true);
+                    }
+                  }
+                );
+                if (keepFocusOnSort) {
+                  WGT_REMOTE.focusSelector('#nf-franchise-sort');
+                }
+              }
+
+              paintFranchiseBar(false);
               // If returning via Back from a franchise part and user had focused a franchise button
               if (restoring && route.savedFocus && route.savedFocus.id && route.savedFocus.id.indexOf('nf-franchise-') === 0) {
                 WGT_REMOTE.restoreFocusState(route.savedFocus, '#nf-franchise-bar .nf-btn-active, #nf-detail-play');

@@ -325,6 +325,10 @@ var WGT_VIEWS = (function () {
   function updateFranchiseSub(btn) {
     var subEl = document.getElementById('nf-franchise-sub');
     if (!subEl || !btn) return;
+    if (btn.id === 'nf-franchise-sort') {
+      subEl.textContent = 'B\u1ea5m OK \u0111\u1ec3 \u0111\u1ed5i th\u1ee9 t\u1ef1: Theo ph\u1ea7n / N\u0103m c\u0169 \u2192 m\u1edbi / N\u0103m m\u1edbi \u2192 c\u0169';
+      return;
+    }
     var yr = btn.getAttribute ? cleanMeta(btn.getAttribute('data-year')) : '';
     var title = btn.getAttribute ? cleanMeta(btn.getAttribute('data-title')) : '';
     var parts = [];
@@ -338,7 +342,7 @@ var WGT_VIEWS = (function () {
     if (typeof rowIdx === 'number' && typeof colIdx === 'number') {
       hydrateWindow(rowIdx, colIdx);
     }
-    if (el.className && String(el.className).indexOf('nf-franchise-btn') !== -1) {
+    if (el.className && (String(el.className).indexOf('nf-franchise-btn') !== -1 || String(el.className).indexOf('nf-franchise-sort-btn') !== -1)) {
       updateFranchiseSub(el);
     }
     if (el.__nfCard && document.getElementById('nf-hero-box')) {
@@ -1185,7 +1189,7 @@ var WGT_VIEWS = (function () {
         var end = Math.min(totalEps, start + CHUNK);
 
         for (var e = start; e < end; e++) {
-          (function (ep) {
+          (function (ep, gridPos) {
             var wrap = document.createElement('div');
             wrap.className = 'nf-ep-wrap';
 
@@ -1197,6 +1201,7 @@ var WGT_VIEWS = (function () {
             btn.className = 'nf-ep-btn nf-focusable' +
               (isCurrent ? ' nf-btn-active' : (isWatched ? ' nf-ep-watched' : ''));
             btn.setAttribute('data-ep-index', String(ep.index));
+            btn.setAttribute('data-ep-grid-idx', String(gridPos));
 
             if (isWatched && !isCurrent) {
               var chk = document.createElement('span');
@@ -1224,7 +1229,7 @@ var WGT_VIEWS = (function () {
 
             wrap.appendChild(btn);
             epGrid.appendChild(wrap);
-          })(allEps[e]);
+          })(allEps[e], e - start);
         }
       }
 
@@ -1366,10 +1371,19 @@ var WGT_VIEWS = (function () {
     return false;
   }
 
-  function updateDetailFranchise(parts, onSelectPart, currentFocusEl) {
+  function getFranchiseSortLabel(sortMode) {
+    if (sortMode === 'year_asc') return '\u21c5 N\u0103m c\u0169 \u2192 m\u1edbi';
+    if (sortMode === 'year_desc') return '\u21c5 N\u0103m m\u1edbi \u2192 c\u0169';
+    return '\u21c5 Theo ph\u1ea7n';
+  }
+
+  function updateDetailFranchise(parts, onSelectPart, currentFocusEl, options) {
     var slot = document.getElementById('nf-franchise-slot');
     var bar = document.getElementById('nf-franchise-bar');
     if (!slot || !bar) return;
+
+    var opts = options || {};
+    var sortMode = (opts.sortMode === 'year_asc' || opts.sortMode === 'year_desc') ? opts.sortMode : 'default';
 
     if (!parts || parts.length <= 1) {
       clear(bar);
@@ -1384,9 +1398,29 @@ var WGT_VIEWS = (function () {
       return;
     }
 
+    var displayParts = (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.sortFranchiseList)
+      ? WGT_FRANCHISE.sortFranchiseList(parts, sortMode)
+      : parts;
+
     clear(bar);
+
+    // Filter / Sort toggle button (Theo phần / Năm cũ -> mới / Năm mới -> cũ)
+    if (opts.onToggleSort) {
+      var sortBtn = document.createElement('button');
+      sortBtn.type = 'button';
+      sortBtn.id = 'nf-franchise-sort';
+      sortBtn.className = 'nf-franchise-sort-btn nf-focusable' + (sortMode !== 'default' ? ' nf-sort-active' : '');
+      sortBtn.setAttribute('data-sort-mode', sortMode);
+      sortBtn.textContent = getFranchiseSortLabel(sortMode);
+      sortBtn.addEventListener('click', function () {
+        var nextMode = sortMode === 'default' ? 'year_asc' : (sortMode === 'year_asc' ? 'year_desc' : 'default');
+        opts.onToggleSort(nextMode);
+      });
+      bar.appendChild(sortBtn);
+    }
+
     var currentBtn = null;
-    for (var i = 0; i < parts.length; i++) {
+    for (var i = 0; i < displayParts.length; i++) {
       (function (part, idx) {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -1399,12 +1433,18 @@ var WGT_VIEWS = (function () {
           btn.setAttribute('data-current', '1');
           currentBtn = btn;
         }
-        btn.textContent = cleanMeta(part.label);
+        btn.appendChild(document.createTextNode(cleanMeta(part.label)));
+        if (sortMode !== 'default' && cleanMeta(part.year)) {
+          var yTag = document.createElement('span');
+          yTag.className = 'nf-franchise-year-tag';
+          yTag.textContent = '\u2022 ' + cleanMeta(part.year);
+          btn.appendChild(yTag);
+        }
         btn.addEventListener('click', function () {
           if (onSelectPart) onSelectPart(part);
         });
         bar.appendChild(btn);
-      })(parts[i], i);
+      })(displayParts[i], i);
     }
 
     if (currentBtn) {

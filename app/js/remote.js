@@ -437,10 +437,8 @@ var WGT_REMOTE = (function () {
       setRailExpanded(false);
     }
 
-    if (el.focus && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') {
-      try { el.focus(); } catch (e) {}
-    }
-
+    // Avoid native el.focus() on <button> elements: Chromium 47/56 lacks preventScroll
+    // and triggers a double-scroll flicker right before scrollIntoSafeView.
     scrollIntoSafeView(el);
 
     if (callbacks.onFocusChange) {
@@ -577,7 +575,7 @@ var WGT_REMOTE = (function () {
 
         if (inFranchise) {
           if (direction === 'left' || direction === 'right') {
-            var fBtns = fBarEl.querySelectorAll('.nf-franchise-btn');
+            var fBtns = fBarEl.querySelectorAll('.nf-focusable');
             var curFIdx = -1;
             for (var fi = 0; fi < fBtns.length; fi++) {
               if (fBtns[fi] === currentEl) { curFIdx = fi; break; }
@@ -623,6 +621,49 @@ var WGT_REMOTE = (function () {
           }
           if (!hasAboveInEp) {
             focusSelector('#nf-franchise-bar .nf-btn-active, #nf-franchise-bar .nf-franchise-btn');
+            return;
+          }
+        }
+      }
+
+      // Direct 8-column grid navigation inside Detail Episode Grid (eliminates spatial jitter)
+      var epGridEl = findAncestorById(currentEl, 'nf-detail-ep-grid');
+      if (epGridEl && currentEl.getAttribute) {
+        var gAttr = currentEl.getAttribute('data-ep-grid-idx');
+        var gIdx = gAttr !== null && gAttr !== '' ? parseInt(gAttr, 10) : -1;
+        if (!isNaN(gIdx) && gIdx >= 0) {
+          var epBtns = epGridEl.querySelectorAll('.nf-ep-btn');
+          var epTotal = epBtns.length;
+          var COLS = 8;
+          if (direction === 'left') {
+            if (gIdx % COLS > 0) {
+              setFocus(epBtns[gIdx - 1]);
+              return;
+            }
+            focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
+            return;
+          }
+          if (direction === 'right') {
+            if (gIdx % COLS < COLS - 1 && gIdx + 1 < epTotal) {
+              setFocus(epBtns[gIdx + 1]);
+            }
+            return;
+          }
+          if (direction === 'down') {
+            var nextRowIdx = gIdx + COLS;
+            if (nextRowIdx < epTotal) {
+              setFocus(epBtns[nextRowIdx]);
+              return;
+            }
+            var lastRowStart = Math.floor((epTotal - 1) / COLS) * COLS;
+            if (gIdx < lastRowStart) {
+              setFocus(epBtns[epTotal - 1]);
+              return;
+            }
+            return;
+          }
+          if (direction === 'up' && gIdx >= COLS) {
+            setFocus(epBtns[gIdx - COLS]);
             return;
           }
         }

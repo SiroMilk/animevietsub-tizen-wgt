@@ -429,6 +429,36 @@ var WGT_FRANCHISE = (function () {
     return out;
   }
 
+  function sortFranchiseList(list, sortMode) {
+    if (!list || !list.length) return [];
+    var mode = (sortMode === 'year_asc' || sortMode === 'year_desc') ? sortMode : 'default';
+    var copy = [];
+    for (var i = 0; i < list.length; i++) {
+      copy.push({ item: list[i], idx: i, yr: parseYear(list[i] && list[i].year) });
+    }
+    if (mode === 'default') {
+      return list.slice(0);
+    }
+    copy.sort(function (a, b) {
+      var aHas = a.yr > 0;
+      var bHas = b.yr > 0;
+      if (aHas && bHas) {
+        if (a.yr !== b.yr) {
+          return mode === 'year_asc' ? (a.yr - b.yr) : (b.yr - a.yr);
+        }
+        return mode === 'year_asc' ? (a.idx - b.idx) : (b.idx - a.idx);
+      }
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      return a.idx - b.idx;
+    });
+    var sorted = [];
+    for (var j = 0; j < copy.length; j++) {
+      sorted.push(copy[j].item);
+    }
+    return sorted;
+  }
+
   function cancelActive() {
     activeToken++;
   }
@@ -490,6 +520,7 @@ var WGT_FRANCHISE = (function () {
   return {
     extractFranchiseQuery: extractFranchiseQuery,
     buildFranchiseList: buildFranchiseList,
+    sortFranchiseList: sortFranchiseList,
     loadForDetail: loadForDetail,
     cancelActive: cancelActive,
     clearCache: clearCache

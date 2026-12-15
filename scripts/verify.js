@@ -94,10 +94,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.2.0', 'package.json version must be 2.2.0');
+  assert.strictEqual(pkg.version, '2.2.1', 'package.json version must be 2.2.1');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.2.0"') !== -1, 'config.xml must have version="2.2.0"');
+  assert.ok(xml.indexOf('version="2.2.1"') !== -1, 'config.xml must have version="2.2.1"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -108,7 +108,7 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
 
   var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
-  assert.ok(cfgJs.indexOf("version: '2.2.0'") !== -1, 'app/js/config.js version must match 2.2.0');
+  assert.ok(cfgJs.indexOf("version: '2.2.1'") !== -1, 'app/js/config.js version must match 2.2.1');
   var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
   assert.strictEqual(viewsJs.indexOf('v2.1.0'), -1, 'views.js must not contain stale v2.1.0 version string');
   assert.ok(viewsJs.indexOf('WGT_CONFIG.version') !== -1, 'views.js must render version dynamically from WGT_CONFIG.version');
@@ -127,7 +127,7 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.2.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
+  console.log('[PASS] Version consistency (2.2.1 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
@@ -592,9 +592,9 @@ function testSignedWgtArchive() {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
   var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.2.0"') !== -1, 'Packaged WGT config.xml must be v2.2.0');
+  assert.ok(packagedXml.indexOf('version="2.2.1"') !== -1, 'Packaged WGT config.xml must be v2.2.1');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
-  console.log('[PASS] Signed .wgt v2.2.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+  console.log('[PASS] Signed .wgt v2.2.1 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
 }
 
 function testDetailPhase2ChunkingAndPills() {
@@ -1096,6 +1096,7 @@ function testFranchiseItem3() {
       setAttribute: function (k, v) { this.attrs[k] = String(v); },
       getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
       addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      click: function () { if (this.listeners.click) this.listeners.click(); },
       appendChild: function (c) {
         c.parentNode = this;
         this.children.push(c);
@@ -1235,7 +1236,44 @@ function testFranchiseItem3() {
   assert.strictEqual(byId['nf-franchise-bar'].children.length, 7);
   assert.ok(byId['nf-franchise-item-3'].className.indexOf('nf-btn-active') !== -1, 'Current part must be highlighted with .nf-btn-active');
 
-  console.log('[PASS] Item 3 Franchise / Seasons bar: Code Geass chain, dedup, anti-false-positive, cancel token & anti-jump slot (20/20 assertions)');
+  // 6. Release-year sort filter (default / year_asc / year_desc) & anti-glitch episode button CSS/focus
+  var byYearAsc = F.sortFranchiseList(built, 'year_asc');
+  var yearsAsc = [];
+  for (var ya = 0; ya < byYearAsc.length; ya++) yearsAsc.push(byYearAsc[ya].year);
+  assert.deepStrictEqual(yearsAsc, ['2006', '2008', '2009', '2012', '2017', '2018', '2018'], 'year_asc must order oldest -> newest');
+
+  var byYearDesc = F.sortFranchiseList(built, 'year_desc');
+  var yearsDesc = [];
+  for (var yd = 0; yd < byYearDesc.length; yd++) yearsDesc.push(byYearDesc[yd].year);
+  assert.deepStrictEqual(yearsDesc, ['2018', '2018', '2017', '2012', '2009', '2008', '2006'], 'year_desc must order newest -> oldest');
+
+  // Missing year pushed to the end in both year sorts
+  var withMissingYear = built.concat([{ source: 'kkphim', slug: 'unknown-yr', year: '', label: 'Extra', episodeCount: 1, title: 'Extra', originTitle: 'Extra', isCurrent: false }]);
+  var missingAsc = F.sortFranchiseList(withMissingYear, 'year_asc');
+  assert.strictEqual(missingAsc[missingAsc.length - 1].slug, 'unknown-yr', 'Missing year must sort last in year_asc');
+  var missingDesc = F.sortFranchiseList(withMissingYear, 'year_desc');
+  assert.strictEqual(missingDesc[missingDesc.length - 1].slug, 'unknown-yr', 'Missing year must sort last in year_desc');
+
+  // Sort toggle button renders, cycles modes, and shows year tags when sorted by year
+  var toggledNext = '';
+  sandbox.__views.updateDetailFranchise(built, function () {}, byId['nf-detail-play'], {
+    sortMode: 'year_desc',
+    onToggleSort: function (nextMode) { toggledNext = nextMode; }
+  });
+  assert.ok(byId['nf-franchise-sort'], 'Sort toggle button #nf-franchise-sort must render when onToggleSort provided');
+  assert.strictEqual(byId['nf-franchise-bar'].children.length, 8, 'Sort button + 7 franchise items');
+  assert.strictEqual(byId['nf-franchise-item-0'].getAttribute('data-year'), '2018', 'First item in year_desc must be 2018');
+  assert.ok(byId['nf-franchise-item-0'].children.length >= 2, 'Year tag span must render on franchise button when sorted by year');
+  byId['nf-franchise-sort'].click();
+  assert.strictEqual(toggledNext, 'default', 'Clicking sort button in year_desc cycles back to default');
+
+  // Anti-glitch checks: episode buttons disable ::after animation & remote.js does not call el.focus() inside setFocus
+  var cssText = fs.readFileSync(path.join(APP_DIR, 'css', 'app.css'), 'utf8');
+  assert.ok(/\.nf-ep-btn::after[\s\S]*?display\s*:\s*none/i.test(cssText), '.nf-ep-btn::after must be disabled to prevent Chromium clip-pop glitch');
+  var remoteText = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
+  assert.strictEqual(/try\s*\{\s*el\.focus\(\)\s*;\s*\}/.test(remoteText), false, 'remote.js setFocus must not call el.focus() on buttons (prevents double-scroll flicker)');
+
+  console.log('[PASS] Item 3 Franchise / Seasons bar + Year Sort Filter & Anti-Glitch Episodes (30/30 assertions)');
 }
 
 testEs5LintAndForbiddenApis();
@@ -1251,4 +1289,4 @@ testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSignedWgtArchive();
-console.log('ALL V2.2.0 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.2.1 VERIFICATION CHECKS PASSED');

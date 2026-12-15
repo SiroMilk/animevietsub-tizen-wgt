@@ -249,11 +249,29 @@ var WGT_STORAGE = (function () {
     } catch (e) {}
   }
 
+  function getFranchiseSort() {
+    try {
+      var saved = localStorage.getItem(WGT_CONFIG.storageKeys.franchiseSort) || '';
+      if (saved === 'year_asc' || saved === 'year_desc' || saved === 'default') return saved;
+    } catch (e) {}
+    return 'default';
+  }
+
+  function setFranchiseSort(mode) {
+    var m = (mode === 'year_asc' || mode === 'year_desc') ? mode : 'default';
+    try {
+      localStorage.setItem(WGT_CONFIG.storageKeys.franchiseSort, m);
+    } catch (e) {}
+    return m;
+  }
+
   return {
     migrate: migrate,
     getTheme: getTheme,
     setTheme: setTheme,
     applyTheme: applyTheme,
+    getFranchiseSort: getFranchiseSort,
+    setFranchiseSort: setFranchiseSort,
     getHistory: getHistory,
     getSavedProgress: getSavedProgress,
     saveProgress: saveProgress,

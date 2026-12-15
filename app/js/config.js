@@ -4,7 +4,7 @@
  */
 
 var WGT_CONFIG = {
-  version: '2.2.0',
+  version: '2.2.1',
   debugPerf: false,
 
   providers: [
@@ -52,6 +52,7 @@ var WGT_CONFIG = {
     theme: 'avswgt_v2_theme',
     myList: 'avswgt_v2_mylist',
     watched: 'avswgt_v2_watched',
+    franchiseSort: 'avswgt_v2_franchise_sort',
     schemaVersion: 'avswgt_v2_schema'
   },
 
