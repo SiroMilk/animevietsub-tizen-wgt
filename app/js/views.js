@@ -322,10 +322,24 @@ var WGT_VIEWS = (function () {
     }, 320);
   }
 
+  function updateFranchiseSub(btn) {
+    var subEl = document.getElementById('nf-franchise-sub');
+    if (!subEl || !btn) return;
+    var yr = btn.getAttribute ? cleanMeta(btn.getAttribute('data-year')) : '';
+    var title = btn.getAttribute ? cleanMeta(btn.getAttribute('data-title')) : '';
+    var parts = [];
+    if (yr) parts.push('N\u0103m ' + yr);
+    if (title) parts.push(title);
+    subEl.textContent = parts.join(' \u2022 ');
+  }
+
   function handleFocusChange(el, rowIdx, colIdx) {
     if (!el) return;
     if (typeof rowIdx === 'number' && typeof colIdx === 'number') {
       hydrateWindow(rowIdx, colIdx);
+    }
+    if (el.className && String(el.className).indexOf('nf-franchise-btn') !== -1) {
+      updateFranchiseSub(el);
     }
     if (el.__nfCard && document.getElementById('nf-hero-box')) {
       scheduleHeroUpdate(el.__nfCard, el.__nfKicker, el.__nfProgress);
@@ -1079,6 +1093,29 @@ var WGT_VIEWS = (function () {
     hero.appendChild(inner);
     page.appendChild(hero);
 
+    // Fixed-height Franchise / Seasons Slot (anti-jump; revealed via opacity when >=2 parts resolve)
+    var franSlot = document.createElement('section');
+    franSlot.id = 'nf-franchise-slot';
+    franSlot.className = 'nf-franchise-slot';
+
+    var franHead = document.createElement('div');
+    franHead.className = 'nf-franchise-head';
+    var franTitle = document.createElement('span');
+    franTitle.className = 'nf-franchise-title';
+    franTitle.textContent = 'C\u00e1c ph\u1ea7n';
+    franHead.appendChild(franTitle);
+    var franSub = document.createElement('span');
+    franSub.id = 'nf-franchise-sub';
+    franSub.className = 'nf-franchise-sub';
+    franHead.appendChild(franSub);
+    franSlot.appendChild(franHead);
+
+    var franBar = document.createElement('div');
+    franBar.id = 'nf-franchise-bar';
+    franBar.className = 'nf-franchise-bar';
+    franSlot.appendChild(franBar);
+    page.appendChild(franSlot);
+
     // Episodes & Smart 24-Episode Chunk Tabs
     if (detail.servers && detail.servers.length) {
       var epSec = document.createElement('section');
@@ -1320,6 +1357,62 @@ var WGT_VIEWS = (function () {
     root.appendChild(sec);
   }
 
+  function isInsideNodeByClass(el, cls) {
+    var node = el;
+    while (node && node !== document) {
+      if (node.className && String(node.className).indexOf(cls) !== -1) return true;
+      node = node.parentNode;
+    }
+    return false;
+  }
+
+  function updateDetailFranchise(parts, onSelectPart, currentFocusEl) {
+    var slot = document.getElementById('nf-franchise-slot');
+    var bar = document.getElementById('nf-franchise-bar');
+    if (!slot || !bar) return;
+
+    if (!parts || parts.length <= 1) {
+      clear(bar);
+      // Anti-jump rule: ONLY collapse slot if focus is still in Hero actions;
+      // if focus has already moved into Episodes box, preserve slot height and never change focus
+      var inEpisodes = currentFocusEl && isInsideNodeByClass(currentFocusEl, 'nf-episodes-box');
+      if (!inEpisodes) {
+        slot.className = 'nf-franchise-slot nf-franchise-collapsed';
+      } else {
+        slot.className = 'nf-franchise-slot';
+      }
+      return;
+    }
+
+    clear(bar);
+    var currentBtn = null;
+    for (var i = 0; i < parts.length; i++) {
+      (function (part, idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'nf-franchise-item-' + idx;
+        btn.className = 'nf-franchise-btn nf-focusable' + (part.isCurrent ? ' nf-btn-active' : '');
+        btn.setAttribute('data-franchise-idx', String(idx));
+        btn.setAttribute('data-year', cleanMeta(part.year));
+        btn.setAttribute('data-title', cleanMeta(part.title || part.originTitle));
+        if (part.isCurrent) {
+          btn.setAttribute('data-current', '1');
+          currentBtn = btn;
+        }
+        btn.textContent = cleanMeta(part.label);
+        btn.addEventListener('click', function () {
+          if (onSelectPart) onSelectPart(part);
+        });
+        bar.appendChild(btn);
+      })(parts[i], i);
+    }
+
+    if (currentBtn) {
+      updateFranchiseSub(currentBtn);
+    }
+    slot.className = 'nf-franchise-slot nf-franchise-ready';
+  }
+
   return {
     renderSkeleton: renderSkeleton,
     renderLoading: renderLoading,
@@ -1328,6 +1421,7 @@ var WGT_VIEWS = (function () {
     renderGrid: renderGrid,
     renderSearch: renderSearch,
     renderDetail: renderDetail,
+    updateDetailFranchise: updateDetailFranchise,
     renderSettings: renderSettings,
     handleFocusChange: handleFocusChange
   };

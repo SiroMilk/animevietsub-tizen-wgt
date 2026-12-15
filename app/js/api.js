@@ -40,7 +40,7 @@ var WGT_API = (function () {
     return out;
   }
 
-  function xhrJson(url, onOk, onErr) {
+  function xhrJson(url, onOk, onErr, timeoutMs) {
     var xhr = new XMLHttpRequest();
     var done = false;
 
@@ -52,7 +52,7 @@ var WGT_API = (function () {
 
     try {
       xhr.open('GET', url, true);
-      xhr.timeout = WGT_CONFIG.requestTimeoutMs;
+      xhr.timeout = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : WGT_CONFIG.requestTimeoutMs;
       xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4 || done) return;
         if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
@@ -219,7 +219,9 @@ var WGT_API = (function () {
     );
   }
 
-  function searchAnime(keyword, onOk, onErr) {
+  function searchAnime(keyword, onOk, onErr, options) {
+    var opts = options || {};
+    var timeoutMs = (typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0) ? opts.timeoutMs : 0;
     var order = getProviderOrder(getProviderId());
     var total = order.length;
     var pending = total;
@@ -292,7 +294,8 @@ var WGT_API = (function () {
             lastErr = err || lastErr;
             pending--;
             if (pending === 0) onAllDone();
-          }
+          },
+          timeoutMs
         );
       })(idx, order[idx]);
     }

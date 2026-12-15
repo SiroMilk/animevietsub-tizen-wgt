@@ -117,6 +117,7 @@ function testConfigXmlAndHtml() {
   assert.ok(html.indexOf('$WEBAPIS/webapis/webapis.js') !== -1, 'index.html must load $WEBAPIS/webapis/webapis.js');
   assert.ok(html.indexOf('type="application/avplayer"') !== -1, 'index.html must include <object type="application/avplayer">');
   assert.ok(html.indexOf('js/storage.js') !== -1, 'index.html must load js/storage.js');
+  assert.ok(html.indexOf('js/franchise.js') !== -1, 'index.html must load js/franchise.js');
 
   // Verify 7 SVG icons inside #nf-rail-menu
   var railMatch = html.match(/<nav[^>]+id="nf-rail-menu"[\s\S]*?<\/nav>/);
@@ -581,6 +582,7 @@ function testSignedWgtArchive() {
     'js/spatial.js',
     'js/parser.js',
     'js/api.js',
+    'js/franchise.js',
     'js/player.js',
     'js/views.js',
     'js/remote.js',
@@ -1071,11 +1073,177 @@ function testHomeFastPathZeroLayoutThrash() {
   console.log('[PASS] Item 1 Home 60fps fast-path: 0 getBoundingClientRect, 0 getComputedStyle, GPU translate3d & ::after focus (10/10 assertions)');
 }
 
+function testFranchiseItem3() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var franCode = fs.readFileSync(path.join(APP_DIR, 'js', 'franchise.js'), 'utf8');
+  var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+
+  var pendingSearchCallbacks = [];
+  var byId = {};
+  function makeNode(tag) {
+    var node = {
+      tagName: String(tag || '').toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      style: {},
+      listeners: {},
+      parentNode: null,
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      appendChild: function (c) {
+        c.parentNode = this;
+        this.children.push(c);
+        if (c.id) byId[c.id] = c;
+      },
+      removeChild: function (c) {
+        var idx = this.children.indexOf(c);
+        if (idx !== -1) this.children.splice(idx, 1);
+      }
+    };
+    Object.defineProperty(node, 'firstChild', {
+      get: function () { return node.children[0] || null; }
+    });
+    return node;
+  }
+
+  var mainStage = makeNode('MAIN');
+  mainStage.id = 'nf-main';
+  byId['nf-main'] = mainStage;
+
+  var sandbox = {
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    WGT_API: {
+      searchAnime: function (keyword, onOk, onErr, opts) {
+        pendingSearchCallbacks.push({ keyword: keyword, onOk: onOk, onErr: onErr, opts: opts });
+      }
+    },
+    document: {
+      body: { className: '' },
+      getElementById: function (id) { return byId[id] || null; },
+      createElement: function (tag) { return makeNode(tag); },
+      createTextNode: function (txt) { var tn = makeNode('#TEXT'); tn.textContent = String(txt); return tn; }
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(
+    cfgCode + '\n' + stCode + '\n' + parserCode + '\n' + franCode + '\n' + viewsCode + '\nthis.__f = WGT_FRANCHISE; this.__views = WGT_VIEWS;',
+    sandbox
+  );
+  var F = sandbox.__f;
+
+  // 1. extractFranchiseQuery normalization, suffix stripping, Roman numerals rule, generic guard
+  assert.strictEqual(F.extractFranchiseQuery('Code Geass: Hangyaku no Lelouch R2 (Vietsub)', 'Code Geass Phần 2 (Lồng Tiếng)', { isSeries: true }), 'code geass');
+  assert.strictEqual(F.extractFranchiseQuery('', 'Đấu Phá Thương Khung Phần 5 (Thuyết Minh)', { isSeries: true }), 'dau pha thuong khung');
+  assert.strictEqual(F.extractFranchiseQuery('Overlord III', 'Overlord III', { isSeries: true }), 'overlord', 'Roman III stripped for multi-episode series');
+  assert.strictEqual(F.extractFranchiseQuery('Rocky II', 'Rocky II', { isSeries: false }), 'rocky ii', 'Roman II NOT stripped for non-series single film');
+  assert.strictEqual(F.extractFranchiseQuery('Kai', 'Kai', {}), '', 'Query <4 chars must be rejected');
+  assert.strictEqual(F.extractFranchiseQuery('Love', 'Tình', {}), '', 'Generic single-word query must be rejected');
+
+  // 2. Full Code Geass franchise chain (Phần 1, Phần 2/R2, Special, OVA, Movie 1-3) + 3-source dedup + prefix guard
+  var currentDetail = {
+    slug: 'code-geass-nunnally-in-wonderland',
+    providerId: 'kkphim',
+    title: 'Code Geass: Nunnally in Wonderland',
+    originTitle: 'Code Geass: Hangyaku no Lelouch - Nunnally in Wonderland OVA',
+    year: '2012',
+    type: 'single',
+    episodeCount: 1,
+    categories: 'OVA'
+  };
+  var candidates = [
+    // Unrelated film that should be rejected by prefix guard
+    { slug: 'my-code-geass-parody', providerId: 'kkphim', title: 'My Code Geass Parody', originTitle: 'My Code Geass Parody', year: '2020', type: 'series', episodeCount: 12 },
+    // Movie 3 (out of order intentionally)
+    { slug: 'code-geass-movie-3', providerId: 'kkphim', title: 'Code Geass: Hangyaku no Lelouch III - Oudou', originTitle: 'Code Geass: Hangyaku no Lelouch III - Oudou', year: '2018', type: 'single', episodeCount: 1 },
+    // Phần 2 on ophim (25 eps) AND on kkphim (current source, 24 eps) -> must prefer kkphim (current source)!
+    { slug: 'code-geass-r2-op', providerId: 'ophim', title: 'Code Geass R2', originTitle: 'Code Geass: Hangyaku no Lelouch R2', year: '2008', type: 'series', episodeCount: 25 },
+    { slug: 'code-geass-r2-kk', providerId: 'kkphim', title: 'Code Geass Phần 2', originTitle: 'Code Geass: Hangyaku no Lelouch R2', year: '2008', type: 'series', episodeCount: 24 },
+    // Phần 1 on ophim (20 eps) AND nguonc (25 eps), neither is kkphim -> must prefer nguonc (higher episodeCount)!
+    { slug: 'code-geass-s1-op', providerId: 'ophim', title: 'Code Geass Phần 1', originTitle: 'Code Geass: Hangyaku no Lelouch', year: '2006', type: 'series', episodeCount: 20 },
+    { slug: 'code-geass-s1-nc', providerId: 'nguonc', title: 'Code Geass Phần 1', originTitle: 'Code Geass: Hangyaku no Lelouch', year: '2006', type: 'series', episodeCount: 25 },
+    // Special
+    { slug: 'code-geass-special', providerId: 'kkphim', title: 'Code Geass Special', originTitle: 'Code Geass: Hangyaku no Lelouch Special', year: '2009', type: 'single', episodeCount: 1 },
+    // Movie 1 & Movie 2
+    { slug: 'code-geass-movie-2', providerId: 'kkphim', title: 'Code Geass: Hangyaku no Lelouch II - Handou', originTitle: 'Code Geass: Hangyaku no Lelouch II - Handou', year: '2018', type: 'single', episodeCount: 1 },
+    { slug: 'code-geass-movie-1', providerId: 'kkphim', title: 'Code Geass: Hangyaku no Lelouch I - Koudou', originTitle: 'Code Geass: Hangyaku no Lelouch I - Koudou', year: '2017', type: 'single', episodeCount: 1 }
+  ];
+
+  var built = F.buildFranchiseList(currentDetail, candidates, 'code geass');
+  var labels = [];
+  for (var lb = 0; lb < built.length; lb++) labels.push(built[lb].label);
+  assert.deepStrictEqual(labels, ['Phần 1', 'Phần 2', 'Special', 'OVA', 'Movie 1', 'Movie 2', 'Movie 3'], 'Code Geass labels & order must match Phần 1 -> Phần 2 -> Special -> OVA -> Movie 1..3');
+  assert.strictEqual(built[0].source, 'nguonc', 'Phần 1 dedup must prefer higher episodeCount (nguonc 25 > ophim 20)');
+  assert.strictEqual(built[0].episodeCount, 25);
+  assert.strictEqual(built[1].source, 'kkphim', 'Phần 2 dedup must prefer current source (kkphim)');
+  assert.strictEqual(built[3].isCurrent, true, 'Current OVA item must be marked isCurrent=true');
+  assert.strictEqual(built[3].year, '2012', 'Each item must keep year metadata');
+
+  // 3. Single-part standalone movie -> returns [] (bar hidden)
+  var standalone = { slug: 'your-name', providerId: 'kkphim', title: 'Your Name', originTitle: 'Kimi no Na wa', year: '2016', type: 'single', episodeCount: 1 };
+  assert.strictEqual(F.buildFranchiseList(standalone, [standalone], 'kimi no na wa').length, 0, 'Standalone 1-part movie must return empty list');
+
+  // 4. Cancellation token: stale callback dropped after navigating away / cancelling
+  F.clearCache();
+  pendingSearchCallbacks = [];
+  var staleReceived = false;
+  var freshReceived = null;
+  F.loadForDetail(currentDetail, function () { staleReceived = true; });
+  assert.strictEqual(pendingSearchCallbacks.length, 1);
+  assert.strictEqual(pendingSearchCallbacks[0].opts.timeoutMs, 4000, 'Franchise search must pass 4000ms timeout');
+
+  // User navigates to another detail before first search finishes
+  var detailB = { slug: 'frieren-s1', providerId: 'kkphim', title: 'Frieren', originTitle: 'Sousou no Frieren', year: '2024', type: 'series', episodeCount: 28 };
+  F.loadForDetail(detailB, function (parts) { freshReceived = parts; });
+  // Now stale first search finishes late -> MUST be ignored!
+  pendingSearchCallbacks[0].onOk({ items: candidates });
+  assert.strictEqual(staleReceived, false, 'Cancelled/stale franchise callback MUST be ignored');
+  // Second search finishes -> received
+  pendingSearchCallbacks[1].onOk({ items: [detailB] });
+  assert.strictEqual(freshReceived.length, 0, 'Fresh single-part search callback returns []');
+
+  // 5. Anti-jump slot behavior in views.js
+  sandbox.__views.renderDetail({
+    slug: 'solo-film', providerId: 'kkphim', title: 'Solo Film', originTitle: 'Solo Film',
+    poster: '', backdrop: '', description: 'Test', quality: 'HD', lang: 'Vietsub', year: '2024',
+    servers: [{ name: 'S1', episodes: [{ index: 0, name: 'Tập 1', m3u8: 'https://x/1.m3u8' }] }]
+  }, null, 0, {});
+
+  var slot = byId['nf-franchise-slot'];
+  assert.ok(slot, 'Detail view must reserve #nf-franchise-slot');
+  // Focus is in Hero actions (#nf-detail-play) and result <=1 -> slot collapses
+  sandbox.__views.updateDetailFranchise([], null, byId['nf-detail-play']);
+  assert.ok(slot.className.indexOf('nf-franchise-collapsed') !== -1, 'Slot must collapse when <=1 part and focus is in Hero actions');
+
+  // Focus has moved down into Episodes box and result <=1 -> slot MUST NOT collapse (anti-jump)
+  slot.className = 'nf-franchise-slot';
+  var epBtn = byId['nf-detail-ep-grid'].children[0].children[0];
+  sandbox.__views.updateDetailFranchise([], null, epBtn);
+  assert.strictEqual(slot.className.indexOf('nf-franchise-collapsed'), -1, 'Slot MUST stay reserved when focus is already in Episodes box');
+
+  // When >=2 parts arrive -> slot becomes ready and highlights current item
+  sandbox.__views.updateDetailFranchise(built, function () {}, byId['nf-detail-play']);
+  assert.ok(slot.className.indexOf('nf-franchise-ready') !== -1, 'Slot must reveal via .nf-franchise-ready');
+  assert.strictEqual(byId['nf-franchise-bar'].children.length, 7);
+  assert.ok(byId['nf-franchise-item-3'].className.indexOf('nf-btn-active') !== -1, 'Current part must be highlighted with .nf-btn-active');
+
+  console.log('[PASS] Item 3 Franchise / Seasons bar: Code Geass chain, dedup, anti-false-positive, cancel token & anti-jump slot (20/20 assertions)');
+}
+
 testEs5LintAndForbiddenApis();
 testForbiddenCss();
 testConfigXmlAndHtml();
 testNetflixScrubberDomAndTransforms();
 testHomeFastPathZeroLayoutThrash();
+testFranchiseItem3();
 testStorageMigrationAndTheme();
 testSpatialMath();
 testJsonParserAndAvplayPlayer();

@@ -383,6 +383,18 @@ var WGT_REMOTE = (function () {
     if (WGT_PLAYER.isActive() || findAncestorById(el, 'nf-modal')) return;
     if (findAncestorById(el, 'nf-rail')) return;
 
+    // Keep focused franchise button visible inside horizontal #nf-franchise-bar
+    var fBar = findAncestorById(el, 'nf-franchise-bar');
+    if (fBar && fBar.getBoundingClientRect) {
+      var fr = fBar.getBoundingClientRect();
+      var er = el.getBoundingClientRect();
+      if (er.left < fr.left + 12) {
+        fBar.scrollLeft = Math.max(0, fBar.scrollLeft - (fr.left + 20 - er.left));
+      } else if (er.right > fr.right - 12) {
+        fBar.scrollLeft += (er.right - (fr.right - 20));
+      }
+    }
+
     var r = el.getBoundingClientRect();
     var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 1080;
     var topMargin = 54;
@@ -550,6 +562,71 @@ var WGT_REMOTE = (function () {
       }
       focusSelector('#nf-hero-play, #nf-detail-play, #nf-search-input, #nf-main .nf-card, #nf-main .nf-focusable');
       return;
+    }
+
+    // Detail Page D-pad order: Hero Actions <-> Franchise Bar (lands on active part) <-> Episodes Box
+    if (!inRail && !WGT_PLAYER.isActive() && !isModalOpen()) {
+      var fSlot = document.getElementById('nf-franchise-slot');
+      var fBarEl = document.getElementById('nf-franchise-bar');
+      var franchiseReady = !!(fSlot && String(fSlot.className || '').indexOf('nf-franchise-ready') !== -1 && fBarEl);
+
+      if (franchiseReady) {
+        var inFranchise = !!findAncestorById(currentEl, 'nf-franchise-bar');
+        var inDetailHero = !!findAncestorByClass(currentEl, 'nf-detail-hero');
+        var inEpisodes = !!findAncestorByClass(currentEl, 'nf-episodes-box');
+
+        if (inFranchise) {
+          if (direction === 'left' || direction === 'right') {
+            var fBtns = fBarEl.querySelectorAll('.nf-franchise-btn');
+            var curFIdx = -1;
+            for (var fi = 0; fi < fBtns.length; fi++) {
+              if (fBtns[fi] === currentEl) { curFIdx = fi; break; }
+            }
+            if (direction === 'left') {
+              if (curFIdx > 0) {
+                setFocus(fBtns[curFIdx - 1]);
+                return;
+              }
+              focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
+              return;
+            }
+            if (direction === 'right') {
+              if (curFIdx >= 0 && curFIdx < fBtns.length - 1) {
+                setFocus(fBtns[curFIdx + 1]);
+              }
+              return;
+            }
+          }
+          if (direction === 'up') {
+            focusSelector('#nf-detail-play, #nf-detail-mylist, #nf-detail-back');
+            return;
+          }
+          if (direction === 'down') {
+            focusSelector('.nf-episodes-box .nf-server-tab.nf-btn-active, .nf-episodes-box .nf-range-tab.nf-btn-active, .nf-episodes-box .nf-ep-btn.nf-btn-active, .nf-episodes-box .nf-focusable');
+            return;
+          }
+        } else if (inDetailHero && direction === 'down') {
+          focusSelector('#nf-franchise-bar .nf-btn-active, #nf-franchise-bar .nf-franchise-btn');
+          return;
+        } else if (inEpisodes && direction === 'up') {
+          var epBox = findAncestorByClass(currentEl, 'nf-episodes-box');
+          var epCands = epBox ? epBox.querySelectorAll('.nf-focusable') : [];
+          var curR = toAbsRect(currentEl);
+          var hasAboveInEp = false;
+          for (var ei = 0; ei < epCands.length; ei++) {
+            if (epCands[ei] === currentEl || !isVisible(epCands[ei])) continue;
+            var er2 = toAbsRect(epCands[ei]);
+            if (er2.top + er2.height / 2 < curR.top - 4) {
+              hasAboveInEp = true;
+              break;
+            }
+          }
+          if (!hasAboveInEp) {
+            focusSelector('#nf-franchise-bar .nf-btn-active, #nf-franchise-bar .nf-franchise-btn');
+            return;
+          }
+        }
+      }
     }
 
     var curRect = toAbsRect(currentEl);

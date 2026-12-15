@@ -51,6 +51,26 @@ var WGT_PARSER = (function () {
     return out.join(', ');
   }
 
+  function parseEpisodeCount(epCurrent, epTotal, type) {
+    var tot = trim(epTotal);
+    var cur = trim(epCurrent);
+    var m;
+    if (tot) {
+      m = tot.match(/(\d+)/);
+      if (m) return parseInt(m[1], 10) || 0;
+    }
+    if (cur) {
+      m = cur.match(/(\d+)\s*\/\s*(\d+)/);
+      if (m) return parseInt(m[2], 10) || parseInt(m[1], 10) || 0;
+      m = cur.match(/(\d+)/);
+      if (m) return parseInt(m[1], 10) || 0;
+      if (/full/i.test(cur) && (type === 'single' || type === 'movie' || type === 'phim-le')) {
+        return 1;
+      }
+    }
+    return 0;
+  }
+
   function normalizeCard(item, providerId, cdnHost) {
     if (!item) return null;
     var slug = trim(item.slug || '');
@@ -64,10 +84,13 @@ var WGT_PARSER = (function () {
     var poster = resolveImage(posterRaw, cdnHost);
     var backdrop = resolveImage(backdropRaw, cdnHost) || poster;
     var epCur = trim(item.episode_current || item.current_episode || '');
+    var epTotal = trim(item.episode_total || item.total_episodes || '');
     var quality = trim(item.quality || 'HD');
     var lang = trim(item.lang || item.language || 'Vietsub');
     var year = item.year ? String(item.year) : '';
     var type = trim(item.type || '');
+    var categories = joinNames(item.category);
+    var epCount = parseEpisodeCount(epCur, epTotal, type);
 
     return {
       slug: slug,
@@ -76,10 +99,14 @@ var WGT_PARSER = (function () {
       poster: poster,
       backdrop: backdrop,
       epBadge: epCur || (quality ? quality : 'HD'),
+      epCurrent: epCur,
+      epTotal: epTotal,
+      episodeCount: epCount,
       quality: quality,
       lang: lang,
       year: year,
       type: type,
+      categories: categories,
       providerId: providerId
     };
   }
@@ -198,6 +225,15 @@ var WGT_PARSER = (function () {
       }
     }
 
+    var maxEpLen = 0;
+    for (var sm = 0; sm < servers.length; sm++) {
+      if (servers[sm].episodes.length > maxEpLen) {
+        maxEpLen = servers[sm].episodes.length;
+      }
+    }
+    var movieType = trim(movie.type || '');
+    var epCount = maxEpLen || parseEpisodeCount(epCurrent, epTotal, movieType);
+
     return {
       slug: trim(movie.slug || ''),
       title: title,
@@ -209,8 +245,10 @@ var WGT_PARSER = (function () {
       time: time,
       quality: quality,
       lang: lang,
+      type: movieType,
       epCurrent: epCurrent,
       epTotal: epTotal,
+      episodeCount: epCount,
       categories: categories,
       countries: countries,
       providerId: providerId,

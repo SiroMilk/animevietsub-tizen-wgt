@@ -97,9 +97,24 @@
   }
 
   function pushRoute(route, replace) {
+    if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.cancelActive) {
+      WGT_FRANCHISE.cancelActive();
+    }
     if (!replace && currentRoute) {
       currentRoute.savedFocus = WGT_REMOTE.captureFocusState();
       navStack.push(currentRoute);
+      // Cap Detail back stack depth to max 10 consecutive detail routes
+      var detailCount = 0;
+      for (var d = navStack.length - 1; d >= 0; d--) {
+        if (navStack[d] && navStack[d].type === 'detail') {
+          detailCount++;
+          if (detailCount > 10) {
+            navStack.splice(d, 1);
+          }
+        } else {
+          break;
+        }
+      }
       if (navStack.length > 25) navStack.shift();
     }
     currentRoute = route;
@@ -116,6 +131,9 @@
     if (WGT_PLAYER.isActive()) {
       WGT_PLAYER.close();
       return;
+    }
+    if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.cancelActive) {
+      WGT_FRANCHISE.cancelActive();
     }
     if (navStack.length > 0) {
       currentRoute = navStack.pop();
@@ -303,11 +321,18 @@
 
     if (route.type === 'detail') {
       setActiveRail('');
+      if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.cancelActive) {
+        WGT_FRANCHISE.cancelActive();
+      }
+      var reqSlug = route.slug;
       WGT_VIEWS.renderSkeleton('detail');
       WGT_API.fetchDetail(
         route.slug,
         route.providerId,
         function (detail) {
+          if (!currentRoute || currentRoute.type !== 'detail' || currentRoute.slug !== reqSlug) {
+            return;
+          }
           updateProviderBadge(detail.providerId);
           var savedProg = WGT_STORAGE.getSavedProgress(detail.slug);
           var sIdx = typeof route.serverIdx === 'number'
@@ -333,7 +358,33 @@
             },
             onBack: goBack
           }, route.tabIdx);
-          WGT_REMOTE.focusSelector('#nf-detail-play, #nf-main .nf-ep-btn');
+
+          if (restoring && route.savedFocus && (!route.savedFocus.id || route.savedFocus.id.indexOf('nf-franchise-') !== 0)) {
+            WGT_REMOTE.restoreFocusState(route.savedFocus, '#nf-detail-play, #nf-main .nf-ep-btn');
+          } else {
+            WGT_REMOTE.focusSelector('#nf-detail-play, #nf-main .nf-ep-btn');
+          }
+
+          // Load Franchise / Seasons bar asynchronously AFTER Detail renders
+          if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.loadForDetail) {
+            WGT_FRANCHISE.loadForDetail(detail, function (parts) {
+              if (!currentRoute || currentRoute.type !== 'detail' || currentRoute.slug !== reqSlug) {
+                return;
+              }
+              WGT_VIEWS.updateDetailFranchise(
+                parts,
+                function (part) {
+                  if (!part || part.isCurrent) return;
+                  pushRoute({ type: 'detail', slug: part.slug, providerId: part.source });
+                },
+                WGT_REMOTE.getCurrentEl ? WGT_REMOTE.getCurrentEl() : null
+              );
+              // If returning via Back from a franchise part and user had focused a franchise button
+              if (restoring && route.savedFocus && route.savedFocus.id && route.savedFocus.id.indexOf('nf-franchise-') === 0) {
+                WGT_REMOTE.restoreFocusState(route.savedFocus, '#nf-franchise-bar .nf-btn-active, #nf-detail-play');
+              }
+            });
+          }
         },
         function (err) {
           WGT_VIEWS.renderError(
