@@ -1,10 +1,11 @@
 /*
- * AnimeTV v2.1 - Netflix x Crunchyroll 10-Foot Remote & Spatial Focus Engine (Strict ES5)
+ * AnimeTV v2.2 - 60fps Fast-Path Matrix + Spatial Remote Focus Engine (Strict ES5)
  * Features:
- *   - Collapsible Left Icon Rail overlay expand/collapse on focus
- *   - Left-edge anchored horizontal row scrolling
+ *   - Home O(1) Matrix Fast-Path: ZERO getBoundingClientRect/getComputedStyle/offsetWidth/scrollTop in keydown handler
+ *   - GPU translate3d horizontal row & vertical stage sliding (will-change/GPU layer ONLY on active row)
+ *   - Collapsible Left Icon Rail overlay expand/collapse on focus (with cached rail button array)
  *   - Row + Column focus memory (captureFocusState / restoreFocusState)
- *   - Guaranteed non-lost focus recovery (ensureFocus)
+ *   - Optional performance.now() key latency logger via WGT_CONFIG.debugPerf (default false)
  *   - Full Samsung Tizen media key registration (Play, Pause, PlayPause, FF, RW, Stop)
  */
 
@@ -12,6 +13,19 @@ var WGT_REMOTE = (function () {
   var currentEl = null;
   var lastMainEl = null;
   var callbacks = {};
+
+  // Fast-path Home Matrix state (zero layout reads during navigation)
+  var homeGrid = null;
+  var homeCurRow = 0;
+  var homeCurCol = 0;
+  var homeRememberedCol = 0;
+  var activeGpuRowEl = null;
+
+  // Cached Left Rail buttons for zero-layout-read rail navigation
+  var railButtons = [];
+  var railExpanded = false;
+  var focusInRail = false;
+  var railCurIdx = 1;
 
   function registerTizenKeys() {
     try {
@@ -24,6 +38,17 @@ var WGT_REMOTE = (function () {
         }
       }
     } catch (e) {}
+  }
+
+  function cacheRailButtons() {
+    railButtons = [];
+    var menu = document.getElementById('nf-rail-menu');
+    if (menu && menu.querySelectorAll) {
+      var list = menu.querySelectorAll('.nf-rail-btn');
+      for (var i = 0; i < list.length; i++) {
+        railButtons.push(list[i]);
+      }
+    }
   }
 
   function getScrollY() {
@@ -94,18 +119,213 @@ var WGT_REMOTE = (function () {
   }
 
   function setRailExpanded(expanded) {
+    var want = !!expanded;
+    if (railExpanded === want) return;
+    railExpanded = want;
     var rail = document.getElementById('nf-rail');
     var bg = document.getElementById('nf-rail-backdrop');
     if (rail) {
       var rCls = String(rail.className || '').replace(/\bnf-rail-expanded\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-      rail.className = expanded ? (rCls ? rCls + ' ' : '') + 'nf-rail-expanded' : rCls;
+      rail.className = want ? (rCls ? rCls + ' ' : '') + 'nf-rail-expanded' : rCls;
     }
     if (bg) {
       var bCls = String(bg.className || '').replace(/\bnf-backdrop-open\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-      bg.className = expanded ? (bCls ? bCls + ' ' : '') + 'nf-backdrop-open' : bCls;
+      bg.className = want ? (bCls ? bCls + ' ' : '') + 'nf-backdrop-open' : bCls;
     }
   }
 
+  function clearFocusClass(el) {
+    if (!el) return;
+    el.className = String(el.className || '').replace(/\bnf-focused\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  }
+
+  function addFocusClass(el) {
+    if (!el) return;
+    if (String(el.className || '').indexOf('nf-focused') === -1) {
+      el.className = (el.className ? el.className + ' ' : '') + 'nf-focused';
+    }
+  }
+
+  function setActiveGpuRow(innerEl) {
+    if (activeGpuRowEl === innerEl) return;
+    if (activeGpuRowEl) {
+      activeGpuRowEl.className = String(activeGpuRowEl.className || '')
+        .replace(/\bnf-row-gpu\b/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/^\s+|\s+$/g, '');
+    }
+    activeGpuRowEl = innerEl || null;
+    if (activeGpuRowEl && String(activeGpuRowEl.className || '').indexOf('nf-row-gpu') === -1) {
+      activeGpuRowEl.className = (activeGpuRowEl.className ? activeGpuRowEl.className + ' ' : '') + 'nf-row-gpu';
+    }
+  }
+
+  // =========================================================
+  // HOME FAST-PATH MATRIX NAVIGATION (ZERO LAYOUT READS)
+  // =========================================================
+  function registerHomeGrid(grid) {
+    homeGrid = grid || null;
+    homeCurRow = 0;
+    homeCurCol = 0;
+    homeRememberedCol = 0;
+    activeGpuRowEl = null;
+  }
+
+  function clearHomeGrid() {
+    setActiveGpuRow(null);
+    homeGrid = null;
+    homeCurRow = 0;
+    homeCurCol = 0;
+    homeRememberedCol = 0;
+  }
+
+  function focusHomeCell(r, c) {
+    if (!homeGrid || !homeGrid.rows || !homeGrid.rows.length) return false;
+    var rowIdx = Math.max(0, Math.min(r, homeGrid.rows.length - 1));
+    var rowObj = homeGrid.rows[rowIdx];
+    if (!rowObj || !rowObj.items || !rowObj.items.length) return false;
+
+    var colIdx = Math.max(0, Math.min(c, rowObj.items.length - 1));
+    var targetEl = rowObj.items[colIdx];
+    if (!targetEl) return false;
+
+    if (currentEl && currentEl !== targetEl) {
+      clearFocusClass(currentEl);
+    }
+    currentEl = targetEl;
+    lastMainEl = targetEl;
+    focusInRail = false;
+    homeCurRow = rowIdx;
+    homeCurCol = colIdx;
+    addFocusClass(targetEl);
+
+    if (railExpanded) {
+      setRailExpanded(false);
+    }
+
+    // Promote GPU layer ONLY for the active row's horizontal track
+    setActiveGpuRow(rowObj.innerEl || null);
+
+    // GPU Horizontal translate3d for active shelf
+    if (rowObj.innerEl) {
+      var tx = Math.min(rowObj.maxScrollX || 0, Math.max(0, colIdx * (rowObj.cardStep || 232)));
+      var hTr = 'translate3d(-' + Math.round(tx) + 'px, 0, 0)';
+      rowObj.innerEl.style.webkitTransform = hTr;
+      rowObj.innerEl.style.transform = hTr;
+    }
+
+    // GPU Vertical translate3d for Home rows container
+    if (homeGrid.rowsInnerEl) {
+      var ty = rowObj.topOffset || 0;
+      var vTr = 'translate3d(0, -' + Math.round(ty) + 'px, 0)';
+      homeGrid.rowsInnerEl.style.webkitTransform = vTr;
+      homeGrid.rowsInnerEl.style.transform = vTr;
+    }
+
+    if (callbacks.onFocusChange) {
+      callbacks.onFocusChange(targetEl, rowIdx, colIdx);
+    }
+    return true;
+  }
+
+  function focusRailIndexFast(idx) {
+    if (!railButtons.length) cacheRailButtons();
+    if (!railButtons.length) return false;
+    var safeIdx = Math.max(0, Math.min(idx, railButtons.length - 1));
+    var btn = railButtons[safeIdx];
+    if (!btn) return false;
+
+    if (currentEl && currentEl !== btn) {
+      clearFocusClass(currentEl);
+    }
+    currentEl = btn;
+    focusInRail = true;
+    railCurIdx = safeIdx;
+    addFocusClass(btn);
+    setRailExpanded(true);
+    return true;
+  }
+
+  function focusRailActiveFast() {
+    if (!railButtons.length) cacheRailButtons();
+    if (!railButtons.length) return false;
+    var activeIdx = 0;
+    for (var i = 0; i < railButtons.length; i++) {
+      if (String(railButtons[i].className || '').indexOf('nf-rail-active') !== -1) {
+        activeIdx = i;
+        break;
+      }
+    }
+    return focusRailIndexFast(activeIdx);
+  }
+
+  function moveHomeFast(direction) {
+    if (focusInRail) {
+      if (direction === 'up') {
+        if (railCurIdx > 0) focusRailIndexFast(railCurIdx - 1);
+        return true;
+      }
+      if (direction === 'down') {
+        if (railCurIdx < railButtons.length - 1) focusRailIndexFast(railCurIdx + 1);
+        return true;
+      }
+      if (direction === 'right') {
+        focusHomeCell(homeCurRow, homeCurCol);
+        return true;
+      }
+      return true;
+    }
+
+    if (!homeGrid || !homeGrid.rows || !homeGrid.rows.length) return false;
+    var curRowObj = homeGrid.rows[homeCurRow];
+    if (!curRowObj) return false;
+
+    if (direction === 'left') {
+      if (homeCurCol > 0) {
+        homeCurCol--;
+        homeRememberedCol = homeCurCol;
+        focusHomeCell(homeCurRow, homeCurCol);
+      } else {
+        focusRailActiveFast();
+      }
+      return true;
+    }
+
+    if (direction === 'right') {
+      if (homeCurCol < curRowObj.items.length - 1) {
+        homeCurCol++;
+        homeRememberedCol = homeCurCol;
+        focusHomeCell(homeCurRow, homeCurCol);
+      }
+      return true;
+    }
+
+    if (direction === 'up') {
+      if (homeCurRow > 0) {
+        var prevRow = homeCurRow - 1;
+        var prevLen = homeGrid.rows[prevRow].items.length;
+        var upCol = Math.min(homeRememberedCol, prevLen - 1);
+        focusHomeCell(prevRow, upCol);
+      }
+      return true;
+    }
+
+    if (direction === 'down') {
+      if (homeCurRow < homeGrid.rows.length - 1) {
+        var nextRow = homeCurRow + 1;
+        var nextLen = homeGrid.rows[nextRow].items.length;
+        var downCol = Math.min(homeRememberedCol, nextLen - 1);
+        focusHomeCell(nextRow, downCol);
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  // =========================================================
+  // GENERIC SPATIAL NAVIGATION (Non-Home pages, Detail, Player, Modal)
+  // =========================================================
   function getScopeRoot() {
     if (isModalOpen()) return document.getElementById('nf-modal');
     if (WGT_PLAYER.isActive()) {
@@ -161,28 +381,7 @@ var WGT_REMOTE = (function () {
   function scrollIntoSafeView(el) {
     if (!el || !el.getBoundingClientRect) return;
     if (WGT_PLAYER.isActive() || findAncestorById(el, 'nf-modal')) return;
-
-    // Left-edge anchored horizontal scroll inside Netflix rows
-    var track = findAncestorByClass(el, 'nf-row-track');
-    if (track) {
-      var wrap = findAncestorByClass(el, 'nf-card-wrap');
-      if (wrap && typeof wrap.offsetLeft === 'number') {
-        var desiredLeft = Math.max(0, wrap.offsetLeft - 8);
-        track.scrollLeft = desiredLeft;
-      } else if (track.getBoundingClientRect) {
-        var tr = track.getBoundingClientRect();
-        var er = el.getBoundingClientRect();
-        if (er.left < tr.left + 12) {
-          track.scrollLeft = Math.max(0, track.scrollLeft - (tr.left + 16 - er.left));
-        } else if (er.right > tr.right - 20) {
-          track.scrollLeft += (er.right - (tr.right - 36));
-        }
-      }
-    }
-
-    if (findAncestorById(el, 'nf-rail')) {
-      return;
-    }
+    if (findAncestorById(el, 'nf-rail')) return;
 
     var r = el.getBoundingClientRect();
     var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 1080;
@@ -207,22 +406,16 @@ var WGT_REMOTE = (function () {
     }
   }
 
-  function clearFocus(el) {
-    if (!el) return;
-    el.className = String(el.className || '').replace(/\bnf-focused\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-  }
-
   function setFocus(el) {
     if (!el || !isVisible(el)) return;
     if (currentEl && currentEl !== el) {
-      clearFocus(currentEl);
+      clearFocusClass(currentEl);
     }
     currentEl = el;
-    if (String(el.className || '').indexOf('nf-focused') === -1) {
-      el.className = (el.className ? el.className + ' ' : '') + 'nf-focused';
-    }
+    addFocusClass(el);
 
     var inRail = !!findAncestorById(el, 'nf-rail');
+    focusInRail = inRail;
     if (!WGT_PLAYER.isActive() && !isModalOpen()) {
       setRailExpanded(inRail);
       if (!inRail && findAncestorById(el, 'nf-main')) {
@@ -265,11 +458,24 @@ var WGT_REMOTE = (function () {
   }
 
   function ensureFocus(fallbackSelector) {
+    if (homeGrid && !isModalOpen() && !WGT_PLAYER.isActive()) {
+      return focusHomeCell(homeCurRow, homeCurCol);
+    }
     if (currentEl && isVisible(currentEl)) return true;
     return focusSelector(fallbackSelector || '#nf-hero-play, #nf-detail-play, #nf-main .nf-card, #nf-main .nf-focusable, #nf-rail .nf-rail-active');
   }
 
   function captureFocusState() {
+    if (homeGrid) {
+      return {
+        isHome: true,
+        row: String(homeCurRow),
+        col: String(homeCurCol),
+        rememberedCol: homeRememberedCol,
+        id: currentEl ? (currentEl.id || '') : '',
+        scrollY: 0
+      };
+    }
     var target = (currentEl && findAncestorById(currentEl, 'nf-main')) ? currentEl : lastMainEl;
     if (!target) {
       return { row: '', col: '', id: '', scrollY: getScrollY() };
@@ -283,6 +489,18 @@ var WGT_REMOTE = (function () {
   }
 
   function restoreFocusState(saved, fallbackSelector) {
+    if (homeGrid) {
+      if (saved && saved.row !== '' && saved.col !== '') {
+        var r = parseInt(saved.row, 10);
+        var c = parseInt(saved.col, 10);
+        if (!isNaN(r) && !isNaN(c)) {
+          homeRememberedCol = typeof saved.rememberedCol === 'number' ? saved.rememberedCol : c;
+          if (focusHomeCell(r, c)) return true;
+        }
+      }
+      return focusHomeCell(0, 0);
+    }
+
     if (saved) {
       if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
         setScrollY(saved.scrollY);
@@ -311,6 +529,11 @@ var WGT_REMOTE = (function () {
   }
 
   function move(direction) {
+    // Fast-path O(1) matrix nav on Home (ZERO getBoundingClientRect / getComputedStyle)
+    if (homeGrid && !WGT_PLAYER.isActive() && !isModalOpen()) {
+      if (moveHomeFast(direction)) return;
+    }
+
     var candidates = getCandidates();
     if (!candidates.length) return;
 
@@ -319,7 +542,6 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // Smooth transition from Left Rail back into Main content
     var inRail = !!findAncestorById(currentEl, 'nf-rail');
     if (inRail && direction === 'right') {
       if (lastMainEl && isVisible(lastMainEl)) {
@@ -330,36 +552,12 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // Inside a horizontal row track, Left/Right stay cleanly within the same row
-    var track = findAncestorByClass(currentEl, 'nf-row-track');
-    if (track && (direction === 'left' || direction === 'right')) {
-      var rowAttr = currentEl.getAttribute('data-focus-row');
-      var colNum = parseInt(currentEl.getAttribute('data-focus-col'), 10);
-      if (rowAttr !== null && !isNaN(colNum)) {
-        var targetCol = direction === 'right' ? colNum + 1 : colNum - 1;
-        if (targetCol >= 0) {
-          var sibling = track.querySelector('[data-focus-row="' + rowAttr + '"][data-focus-col="' + targetCol + '"]');
-          if (sibling && isVisible(sibling)) {
-            setFocus(sibling);
-            return;
-          }
-          if (direction === 'right') {
-            return; // At right end of horizontal shelf
-          }
-        } else if (direction === 'left') {
-          focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
-          return;
-        }
-      }
-    }
-
     var curRect = toAbsRect(currentEl);
     var filtered = [];
     var rects = [];
     for (var i = 0; i < candidates.length; i++) {
       var cand = candidates[i];
       if (cand === currentEl) continue;
-      // Do not jump directly from main into rail on up/down; only on explicit Left
       if (!inRail && (direction === 'up' || direction === 'down') && findAncestorById(cand, 'nf-rail')) {
         continue;
       }
@@ -376,7 +574,6 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // Pressing Left at leftmost edge of #nf-main enters Left Rail
     if (!inRail && !WGT_PLAYER.isActive() && !isModalOpen() && direction === 'left') {
       focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
       return;
@@ -393,6 +590,13 @@ var WGT_REMOTE = (function () {
   }
 
   function activate() {
+    if (homeGrid && !WGT_PLAYER.isActive() && !isModalOpen()) {
+      if (!currentEl) focusHomeCell(homeCurRow, homeCurCol);
+      if (currentEl && currentEl.click) {
+        try { currentEl.click(); } catch (e) {}
+      }
+      return;
+    }
     if (!currentEl || !isVisible(currentEl)) {
       ensureFocus();
       return;
@@ -492,7 +696,6 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // If Next Episode card is open, allow D-pad + OK directly on it
     if (WGT_PLAYER.isNextCardOpen && WGT_PLAYER.isNextCardOpen()) {
       if (code === K.LEFT) { consume(e); move('left'); return; }
       if (code === K.RIGHT) { consume(e); move('right'); return; }
@@ -502,7 +705,6 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // If OSD is hidden, check floating Skip Intro button first on OK
     if (!WGT_PLAYER.isOsdVisible()) {
       consume(e);
       if (code === K.ENTER) {
@@ -529,7 +731,6 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // OSD is visible: keep it alive and navigate controls
     WGT_PLAYER.showOsd(false);
 
     if (currentEl && currentEl.id === 'nf-scrubber') {
@@ -552,16 +753,14 @@ var WGT_REMOTE = (function () {
     if (code === K.ENTER) { consume(e); activate(); return; }
   }
 
-  function onKeyDown(e) {
+  function processKeyDown(e) {
     var code = resolveKeyCode(e);
     var K = WGT_CONFIG.keys;
     var active = document.activeElement;
     var inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
 
     if (inInput) {
-      if (code === K.IME_DONE) {
-        return;
-      }
+      if (code === K.IME_DONE) return;
       if (code === K.BACK_TIZEN || code === K.BACK_ESC || code === K.IME_CANCEL) {
         consume(e);
         active.__nfManualBlur = true;
@@ -613,10 +812,13 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    // If focus is in rail and user presses Back, collapse rail back to main content
     if (code === K.BACK_TIZEN || code === K.BACK_ESC || code === K.BACK_BS) {
       consume(e);
-      if (currentEl && findAncestorById(currentEl, 'nf-rail') && !isModalOpen()) {
+      if (focusInRail && !isModalOpen()) {
+        if (homeGrid) {
+          focusHomeCell(homeCurRow, homeCurCol);
+          return;
+        }
         setRailExpanded(false);
         if (lastMainEl && isVisible(lastMainEl)) {
           setFocus(lastMainEl);
@@ -645,14 +847,38 @@ var WGT_REMOTE = (function () {
     }
   }
 
+  function onKeyDown(e) {
+    var measure = !!(WGT_CONFIG.debugPerf && window.performance && window.performance.now);
+    var t0 = measure ? window.performance.now() : 0;
+    processKeyDown(e);
+    if (measure && window.console && window.console.log) {
+      var dt = window.performance.now() - t0;
+      window.console.log('[PERF] key=' + (e.keyCode || e.which || 0) + ' ' + dt.toFixed(2) + 'ms');
+    }
+  }
+
   function init(cbs) {
     callbacks = cbs || {};
+    cacheRailButtons();
     registerTizenKeys();
     window.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('mouseover', function (e) {
       var node = e.target;
       while (node && node !== document.body) {
         if (node.className && String(node.className).indexOf('nf-focusable') !== -1) {
+          if (homeGrid && !WGT_PLAYER.isActive() && !isModalOpen()) {
+            var rAttr = node.getAttribute && node.getAttribute('data-focus-row');
+            var cAttr = node.getAttribute && node.getAttribute('data-focus-col');
+            if (rAttr !== null && rAttr !== '' && cAttr !== null && cAttr !== '') {
+              var rN = parseInt(rAttr, 10);
+              var cN = parseInt(cAttr, 10);
+              if (!isNaN(rN) && !isNaN(cN)) {
+                homeRememberedCol = cN;
+                focusHomeCell(rN, cN);
+                break;
+              }
+            }
+          }
           setFocus(node);
           break;
         }
@@ -668,6 +894,10 @@ var WGT_REMOTE = (function () {
     ensureFocus: ensureFocus,
     captureFocusState: captureFocusState,
     restoreFocusState: restoreFocusState,
+    registerHomeGrid: registerHomeGrid,
+    clearHomeGrid: clearHomeGrid,
+    focusHomeCell: focusHomeCell,
+    getCurrentEl: function () { return currentEl; },
     setScrollY: setScrollY,
     isModalOpen: isModalOpen,
     setRailExpanded: setRailExpanded

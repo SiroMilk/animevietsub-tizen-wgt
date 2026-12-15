@@ -901,10 +901,181 @@ function testPhase3PlayerOsdUpgrades() {
   console.log('[PASS] Phase 3 Player OSD: 6 SVG buttons, Skip Intro rules, ±10s/±30s seek & scaleX countdown (15/15 assertions)');
 }
 
+function testHomeFastPathZeroLayoutThrash() {
+  var css = fs.readFileSync(path.join(APP_DIR, 'css', 'app.css'), 'utf8');
+  assert.strictEqual(/box-shadow\s*:[^;]*26px/.test(css), false, 'Heavy 26px blur box-shadow must be removed from .nf-focused');
+  assert.ok(css.indexOf('.nf-focusable::after') !== -1, 'Lightweight ::after focus border must be defined');
+  assert.ok(css.indexOf('.nf-row-viewport') !== -1 && css.indexOf('.nf-row-inner') !== -1, 'GPU row viewport & inner must exist');
+
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var spatialCode = fs.readFileSync(path.join(APP_DIR, 'js', 'spatial.js'), 'utf8');
+  var remoteCode = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
+  var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+
+  var rectCalls = 0;
+  var styleCalls = 0;
+  var byId = {};
+  var keydownHandler = null;
+
+  function makeNode(tag) {
+    var node = {
+      tagName: String(tag || '').toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      style: { transform: '', webkitTransform: '', display: '' },
+      listeners: {},
+      parentNode: null,
+      offsetWidth: 1738,
+      offsetHeight: 0,
+      offsetTop: 0,
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      removeAttribute: function (k) { delete this.attrs[k]; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      click: function () { if (this.listeners.click) this.listeners.click(); },
+      getBoundingClientRect: function () {
+        rectCalls++;
+        return { left: 0, top: 0, right: 200, bottom: 300, width: 200, height: 300 };
+      },
+      querySelectorAll: function (sel) {
+        var out = [];
+        function walk(n) {
+          for (var i = 0; i < (n.children || []).length; i++) {
+            var c = n.children[i];
+            if (sel === '.nf-rail-btn' && String(c.className).indexOf('nf-rail-btn') !== -1) out.push(c);
+            walk(c);
+          }
+        }
+        walk(this);
+        return out;
+      },
+      appendChild: function (c) {
+        c.parentNode = this;
+        this.children.push(c);
+        if (c.id) byId[c.id] = c;
+      },
+      removeChild: function (c) {
+        var idx = this.children.indexOf(c);
+        if (idx !== -1) this.children.splice(idx, 1);
+      }
+    };
+    Object.defineProperty(node, 'firstChild', {
+      get: function () { return node.children[0] || null; }
+    });
+    return node;
+  }
+
+  var mainStage = makeNode('MAIN'); mainStage.id = 'nf-main'; byId['nf-main'] = mainStage;
+  var rail = makeNode('ASIDE'); rail.id = 'nf-rail'; byId['nf-rail'] = rail;
+  var railBg = makeNode('DIV'); railBg.id = 'nf-rail-backdrop'; byId['nf-rail-backdrop'] = railBg;
+  var railMenu = makeNode('NAV'); railMenu.id = 'nf-rail-menu'; byId['nf-rail-menu'] = railMenu;
+  rail.appendChild(railMenu);
+  for (var r = 0; r < 7; r++) {
+    var rb = makeNode('BUTTON');
+    rb.className = 'nf-rail-btn nf-focusable' + (r === 1 ? ' nf-rail-active' : '');
+    railMenu.appendChild(rb);
+  }
+  var modal = makeNode('DIV'); modal.id = 'nf-modal'; modal.style.display = 'none'; byId['nf-modal'] = modal;
+
+  var sandbox = {
+    WGT_PLAYER: { isActive: function () { return false; } },
+    getComputedStyle: function () {
+      styleCalls++;
+      return { display: 'block', visibility: 'visible', opacity: '1' };
+    },
+    addEventListener: function (ev, fn) { if (ev === 'keydown') keydownHandler = fn; },
+    performance: { now: function () { return 10; } },
+    document: {
+      body: { className: '', contains: function () { return true; } },
+      activeElement: null,
+      getElementById: function (id) { return byId[id] || null; },
+      createElement: function (tag) { return makeNode(tag); },
+      addEventListener: function () {}
+    },
+    setTimeout: function () { return 1; },
+    clearTimeout: function () {}
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(
+    cfgCode + '\n' + parserCode + '\n' + spatialCode + '\n' + remoteCode + '\n' + viewsCode + '\nthis.__remote = WGT_REMOTE; this.__views = WGT_VIEWS;',
+    sandbox
+  );
+
+  sandbox.__remote.init({
+    onFocusChange: function (el, rowIdx, colIdx) {
+      sandbox.__views.handleFocusChange(el, rowIdx, colIdx);
+    }
+  });
+
+  var shelf1 = [];
+  var shelf2 = [];
+  for (var i = 0; i < 12; i++) {
+    shelf1.push({ slug: 'a-' + i, title: 'Anime A ' + i, poster: 'https://x/a' + i + '.jpg', backdrop: 'https://x/ab' + i + '.jpg', providerId: 'kkphim' });
+    shelf2.push({ slug: 'b-' + i, title: 'Anime B ' + i, poster: 'https://x/b' + i + '.jpg', backdrop: 'https://x/bb' + i + '.jpg', providerId: 'kkphim' });
+  }
+  sandbox.__views.renderHome({
+    providerId: 'kkphim',
+    featured: shelf1[0],
+    shelves: [
+      { id: 'newest', title: 'Anime Mới', category: 'series', items: shelf1 },
+      { id: 'japan', title: 'Nhật Bản', category: 'japan', items: shelf2 }
+    ]
+  }, [], [], {});
+
+  sandbox.__remote.focusHomeCell(0, 0);
+
+  // Reset layout read counters BEFORE simulating Home D-pad navigation
+  rectCalls = 0;
+  styleCalls = 0;
+
+  function press(code) {
+    keydownHandler({ keyCode: code, preventDefault: function () {}, stopPropagation: function () {} });
+  }
+
+  // Row 0 (Hero, 2 btns) -> Down to Row 1 -> Right x3 -> Down to Row 2 -> Left -> Up to Row 0 (clamped to col 1)
+  press(40); // Down -> Row 1, col 0
+  press(39); // Right -> Row 1, col 1
+  press(39); // Right -> Row 1, col 2
+  press(39); // Right -> Row 1, col 3
+  press(40); // Down -> Row 2, col 3 (rememberedCol=3)
+  press(37); // Left -> Row 2, col 2
+  press(38); // Up -> Row 1, col 2
+  press(38); // Up -> Row 0, col 1 (clamped from col 2 to Hero's max col 1)
+  press(37); // Left -> Row 0, col 0
+  press(37); // Left -> Left Rail (expanded, zero layout reads)
+  press(40); // Down inside Rail
+  press(39); // Right back into Home Row 0, col 0
+
+  assert.strictEqual(rectCalls, 0, 'Home fast-path key handler MUST make 0 getBoundingClientRect calls, got ' + rectCalls);
+  assert.strictEqual(styleCalls, 0, 'Home fast-path key handler MUST make 0 getComputedStyle calls, got ' + styleCalls);
+  assert.ok(byId['nf-home-rows-inner'].style.transform.indexOf('translate3d(0, ') === 0, 'Vertical Home container must use translate3d');
+
+  // Navigate down to Row 2 col 3 and verify GPU transform + single active .nf-row-gpu
+  press(40); // Row 1 col 0
+  press(39); // Row 1 col 1
+  press(39); // Row 1 col 2
+  press(40); // Row 2 col 2
+  assert.strictEqual(rectCalls, 0, 'Still 0 getBoundingClientRect after row/col jumps');
+  assert.strictEqual(styleCalls, 0, 'Still 0 getComputedStyle after row/col jumps');
+  assert.ok(byId['nf-home-rows-inner'].style.transform.indexOf('translate3d(0, -') === 0, 'Row 2 must translate vertically with negative Y');
+
+  var cur = sandbox.__remote.getCurrentEl();
+  assert.strictEqual(cur.getAttribute('data-focus-row'), '2');
+  assert.strictEqual(cur.getAttribute('data-focus-col'), '2');
+
+  console.log('[PASS] Item 1 Home 60fps fast-path: 0 getBoundingClientRect, 0 getComputedStyle, GPU translate3d & ::after focus (10/10 assertions)');
+}
+
 testEs5LintAndForbiddenApis();
 testForbiddenCss();
 testConfigXmlAndHtml();
 testNetflixScrubberDomAndTransforms();
+testHomeFastPathZeroLayoutThrash();
 testStorageMigrationAndTheme();
 testSpatialMath();
 testJsonParserAndAvplayPlayer();

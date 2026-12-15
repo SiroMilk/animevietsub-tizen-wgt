@@ -299,20 +299,85 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   background-color: #ff8b3d;
 }
 
-/* Global Focus Ring (clear, high contrast, zero shadow animation) */
-.nf-focused {
+/* Lightweight Focus Ring via ::after (zero box-shadow blur, rounded corners on Chromium 47, zero layout shift) */
+.nf-focusable {
+  position: relative;
+}
+
+.nf-focusable:focus {
+  outline: none;
+}
+
+.nf-focusable::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 3px solid #ffffff;
+  border-radius: 13px;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-transition: opacity 0.12s ease;
+  transition: opacity 0.12s ease;
+}
+
+.nf-focusable.nf-focused {
   outline: none !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 0 0 3px #ffffff, 0 10px 26px rgba(0, 0, 0, 0.88) !important;
   position: relative;
   z-index: 40;
+}
+
+.nf-focusable.nf-focused::after {
+  opacity: 1;
+}
+
+.nf-more-pill::after,
+.nf-chip::after,
+.nf-range-tab::after,
+.nf-osd-btn::after {
+  border-radius: 999px;
+}
+
+.nf-scrubber::after {
+  display: none;
+}
+
+/* Input elements do not render ::after in Chromium; highlight border directly */
+.nf-input.nf-focused {
+  border-color: #ffffff !important;
 }
 
 /* Main Content Stage (Fixed left offset = collapsed rail 84px; 54px+ overscan safe) */
 #nf-main {
   margin-left: 84px;
-  padding: 54px 58px 58px 40px;
+  padding: 54px 58px 54px 40px;
   min-height: 100vh;
+}
+
+/* Home Stage: Fixed Hero + GPU-translated vertical row stack */
+.nf-home-stage {
+  height: 972px;
+  overflow: hidden;
+  position: relative;
+}
+
+.nf-home-rows-viewport {
+  position: relative;
+  height: 500px;
+  overflow: hidden;
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+
+.nf-home-rows-inner {
+  position: relative;
+  will-change: transform;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
+  -webkit-transition: -webkit-transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Center States & Spinner */
@@ -402,16 +467,16 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
 }
 
 /* =========================================================
- * NETFLIX LIVE-BACKDROP HERO (480px, 2-layer opacity crossfade)
+ * NETFLIX LIVE-BACKDROP HERO (456px, 2-layer GPU opacity crossfade)
  * ========================================================= */
 .nf-hero {
   position: relative;
-  height: 480px;
+  height: 456px;
   border-radius: 18px;
   overflow: hidden;
   background-color: #12141b;
   border: 1px solid #202430;
-  margin-bottom: 36px;
+  margin-bottom: 16px;
 }
 
 .nf-hero-bg-layer {
@@ -423,6 +488,9 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   object-fit: cover;
   opacity: 0;
   z-index: 1;
+  will-change: opacity;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   -webkit-transition: opacity 0.28s ease;
   transition: opacity 0.28s ease;
 }
@@ -558,10 +626,10 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
 }
 
 /* =========================================================
- * HORIZONTAL SHELVES & CARDS (16:9 Continue + 2:3 Poster)
+ * HORIZONTAL SHELVES & CARDS (GPU translate3d, 16:9 Continue + 2:3 Poster)
  * ========================================================= */
 .nf-row-section {
-  margin-bottom: 36px;
+  margin-bottom: 18px;
 }
 
 .nf-row-head {
@@ -571,12 +639,12 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   align-items: center;
   -webkit-justify-content: space-between;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 6px;
 }
 
 .nf-row-title,
 .nf-page-title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   color: #ffffff;
 }
@@ -598,32 +666,40 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   background-color: #252a38;
 }
 
-.nf-row-track {
+/* GPU-translated horizontal row viewport (extra padding prevents scale 1.04 + ::after focus clipping) */
+.nf-row-viewport {
   position: relative;
+  overflow: hidden;
+  padding: 16px 14px 18px 14px;
+  margin: 0 -14px;
+}
+
+.nf-row-inner {
   display: -webkit-flex;
   display: flex;
   -webkit-flex-wrap: nowrap;
   flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: visible;
-  padding: 12px 12px 16px 8px;
-  margin: 0 -8px;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
+  -webkit-transition: -webkit-transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nf-row-track::-webkit-scrollbar {
-  display: none;
+/* Promote compositor layer ONLY for currently focused row (never per-card) */
+.nf-row-inner.nf-row-gpu {
+  will-change: transform;
 }
 
-/* Portrait 2:3 Cards in horizontal shelves */
-.nf-row-track .nf-card-wrap {
-  -webkit-flex: 0 0 236px;
-  flex: 0 0 236px;
-  width: 236px;
+/* Portrait 2:3 Cards in horizontal shelves (214px card + 18px right gap = 232px step) */
+.nf-row-inner .nf-card-wrap {
+  -webkit-flex: 0 0 232px;
+  flex: 0 0 232px;
+  width: 232px;
   padding-right: 18px;
 }
 
-/* Wide 16:9 Cards in Continue Watching row */
-.nf-row-track .nf-card-wrap-wide {
+/* Wide 16:9 Cards in Continue Watching row (348px card + 20px right gap = 368px step) */
+.nf-row-inner .nf-card-wrap-wide {
   -webkit-flex: 0 0 368px;
   flex: 0 0 368px;
   width: 368px;
@@ -650,19 +726,61 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   width: 100%;
   text-align: left;
   background-color: #13161e;
-  border: 3px solid #202431;
+  border: 2px solid #202431;
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
   color: #ffffff;
   -webkit-transition: -webkit-transform 0.14s ease;
   transition: transform 0.14s ease;
 }
 
+.nf-card-clip {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #13161e;
+}
+
 .nf-card.nf-focused {
-  -webkit-transform: scale(1.05);
-  transform: scale(1.05);
+  -webkit-transform: scale(1.04);
+  transform: scale(1.04);
   background-color: #1b1f2b;
+}
+
+/* End-of-row "See All" tile in Home matrix */
+.nf-card-more {
+  height: 100%;
+  min-height: 386px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  text-align: center;
+  background-color: #141822;
+  padding: 20px;
+}
+
+.nf-card-more-icon {
+  font-size: 38px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+.nf-card-more-label {
+  font-size: 20px;
+  font-weight: 800;
+  color: #b8bcc8;
+}
+
+.nf-card-more.nf-focused .nf-card-more-label {
+  color: #ffffff;
 }
 
 /* 2:3 Portrait Aspect Ratio via padding-top % */

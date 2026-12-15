@@ -159,7 +159,7 @@
     if (restoreFocus && savedFocus) {
       WGT_REMOTE.restoreFocusState(savedFocus, '#nf-hero-play, #nf-main .nf-card');
     } else {
-      WGT_REMOTE.focusSelector('#nf-hero-play, #nf-main .nf-card');
+      WGT_REMOTE.focusHomeCell(0, 0);
     }
   }
 
@@ -414,8 +414,8 @@
       onBack: goBack,
       onSearch: function () { pushRoute({ type: 'search', query: '' }); },
       onHome: function () { navStack = []; pushRoute({ type: 'home' }, true); },
-      onFocusChange: function (el) {
-        WGT_VIEWS.handleFocusChange(el);
+      onFocusChange: function (el, rowIdx, colIdx) {
+        WGT_VIEWS.handleFocusChange(el, rowIdx, colIdx);
       }
     });
     pushRoute({ type: 'home' }, true);
