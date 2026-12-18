@@ -1,0 +1,76 @@
+{
+  "code": 0,
+  "message": "",
+  "response": {
+    "type": "football",
+    "league": {
+      "id": "727",
+      "title": "VĐQG Ả Rập Xê Út",
+      "link": "https://keovip88.net/giai-dau/727",
+      "icon": "https://images.keovip88.net/images/league/vdqg-a-rap-xe-ut.jpg",
+      "code": "SPL",
+      "color": "#8d8abd",
+      "country": "Ả Rập Xê Út",
+      "type": "SUBLEAGUE"
+    },
+    "teams": {
+      "home": {
+        "id": 12590,
+        "name": "Al Khaleej Club",
+        "logo": "https://images.keovip88.net/images/teams/al-khaleej.png",
+        "link": "https://keovip88.net/team/12590",
+        "coach": "Jose Gomes",
+        "slug": "al-khaleej-club"
+      },
+      "away": {
+        "id": 39734,
+        "name": "Al-Draih",
+        "logo": "https://images.keovip88.net/images/teams/al-draih.png",
+        "link": "https://keovip88.net/team/39734",
+        "coach": "Bruno Miguel Silva do Nascimento",
+        "slug": "al-draih"
+      }
+    },
+    "day_month": "18/12",
+    "date": "18/12/2026",
+    "time": "20:00",
+    "score": {
+      "fulltime": {
+        "home": "1",
+        "away": "3"
+      },
+      "halftime": {
+        "home": "0",
+        "away": "3"
+      }
+    },
+    "status": "Hiệp 2",
+    "status_code": "2H",
+    "time_start": 1797598800,
+    "view": 235,
+    "votes": {
+      "home": 231,
+      "draw": 150,
+      "away": 374
+    },
+    "is_live": true,
+    "auto_chat": false,
+    "ai_chat": false,
+    "hero_banner": null,
+    "odds": [],
+    "response_call_api_fi_id": "6b0776c424d46db870f94bcf",
+    "winner": [],
+    "chat": "individual",
+    "blv": [
+      {
+        "blv_key": "blvteo",
+        "blv_name": "Tèo",
+        "link_stream_hd": "",
+        "link_stream_sd": "",
+        "pc_stream_url": "https://pzhgifbkllliv.vcdn.cloud/STREAM_TOKEN_hd/STREAM_TOKEN_hd@720p.m3u8",
+        "mobile_stream_url": "https://pzhgifbkllliv.vcdn.cloud/STREAM_TOKEN_hd/STREAM_TOKEN_hd@720p.m3u8"
+      }
+    ],
+    "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-a-rap-xe-ut-al-khaleej-vs-al-draih-20h00-ngay-18-12-2026-217074032"
+  }
+}

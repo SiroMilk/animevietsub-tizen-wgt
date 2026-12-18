@@ -1,0 +1,118 @@
+{
+  "code": 0,
+  "message": "",
+  "response": [
+    {
+      "type": "football",
+      "league": {
+        "id": "140",
+        "title": "La Liga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-tay-ban-nha.png",
+        "code": "SPA D1",
+        "color": "#006633"
+      },
+      "teams": {
+        "home": {
+          "name": "Osasuna",
+          "logo": "https://images.keovip88.net/images/teams/osasuna.png",
+          "id": 39346,
+          "link": "https://keovip88.net/team/39346",
+          "coach": "Jagoba Arrasate",
+          "slug": "osasuna"
+        },
+        "away": {
+          "name": "Villarreal",
+          "logo": "https://images.keovip88.net/images/teams/villarreal.png",
+          "id": 907,
+          "link": "https://keovip88.net/team/907",
+          "coach": "Inigo Perez",
+          "slug": "villarreal"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0ac5",
+      "date": "20-12-2026",
+      "time": "00:30:00",
+      "day_month": "20/12",
+      "time_start": 1797701400,
+      "score": [],
+      "blv": [
+        "blv-beo"
+      ],
+      "chat": "",
+      "view": 468,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0ac5",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-tay-ban-nha-osasuna-vs-villarreal-00h30-ngay-20-12-2026-280831033",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "140",
+        "title": "La Liga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-tay-ban-nha.png",
+        "code": "SPA D1",
+        "color": "#006633"
+      },
+      "teams": {
+        "home": {
+          "name": "Barcelona",
+          "logo": "https://images.keovip88.net/images/teams/fc-barcelona.png",
+          "id": 11715,
+          "link": "https://keovip88.net/team/11715",
+          "coach": "Hansi Flick",
+          "slug": "fc-barcelona"
+        },
+        "away": {
+          "name": "Real Sociedad",
+          "logo": "https://images.keovip88.net/images/teams/real-sociedad.png",
+          "id": 23355,
+          "link": "https://keovip88.net/team/23355",
+          "coach": "Pellegrino Matarazzo",
+          "slug": "real-sociedad"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0b63",
+      "date": "20-12-2026",
+      "time": "03:00:00",
+      "day_month": "20/12",
+      "time_start": 1797710400,
+      "score": [],
+      "blv": [
+        "blv-nem"
+      ],
+      "chat": "",
+      "view": 348,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0b63",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-tay-ban-nha-fc-barcelona-vs-real-sociedad-03h00-ngay-20-12-2026-260831031",
+      "flash_live": ""
+    }
+  ]
+}

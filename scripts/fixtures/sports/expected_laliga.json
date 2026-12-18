@@ -1,0 +1,79 @@
+{
+  "sourceId": "keovip",
+  "leagueId": "laliga",
+  "leagueName": "La Liga",
+  "items": [
+    {
+      "id": "stt_keovip_6b1c8eb165527268f9cd0ac5",
+      "sourceId": "keovip",
+      "leagueId": "laliga",
+      "leagueName": "La Liga",
+      "home": {
+        "name": "Osasuna",
+        "short": "OSA",
+        "logo": "https://images.keovip88.net/images/teams/osasuna.png"
+      },
+      "away": {
+        "name": "Villarreal",
+        "short": "VIL",
+        "logo": "https://images.keovip88.net/images/teams/villarreal.png"
+      },
+      "startTimeMs": 1797701400000,
+      "status": "scheduled",
+      "minute": null,
+      "score": null,
+      "streams": []
+    },
+    {
+      "id": "stt_keovip_6b1c8eb165527268f9cd0b63",
+      "sourceId": "keovip",
+      "leagueId": "laliga",
+      "leagueName": "La Liga",
+      "home": {
+        "name": "Barcelona",
+        "short": "BAR",
+        "logo": "https://images.keovip88.net/images/teams/fc-barcelona.png"
+      },
+      "away": {
+        "name": "Real Sociedad",
+        "short": "REA",
+        "logo": "https://images.keovip88.net/images/teams/real-sociedad.png"
+      },
+      "startTimeMs": 1797710400000,
+      "status": "scheduled",
+      "minute": null,
+      "score": null,
+      "streams": []
+    }
+  ],
+  "detail": {
+    "id": "stt_keovip_6b1c8eb165527268f9cd0ac5",
+    "sourceId": "keovip",
+    "leagueId": "laliga",
+    "leagueName": "La Liga",
+    "home": {
+      "name": "Osasuna",
+      "short": "OSA",
+      "logo": "https://images.keovip88.net/images/teams/osasuna.png"
+    },
+    "away": {
+      "name": "Villarreal",
+      "short": "VIL",
+      "logo": "https://images.keovip88.net/images/teams/villarreal.png"
+    },
+    "startTimeMs": 1797701400000,
+    "status": "scheduled",
+    "minute": null,
+    "score": null,
+    "streams": [
+      {
+        "id": "blv-beo",
+        "label": "Bee",
+        "url": "https://pzhgifbkllliv.vcdn.cloud/STREAM_TOKEN_hd/STREAM_TOKEN_hd@720p.m3u8",
+        "format": "hls",
+        "quality": "HD",
+        "isVi": true
+      }
+    ]
+  }
+}

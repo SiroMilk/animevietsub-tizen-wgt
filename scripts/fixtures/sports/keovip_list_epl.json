@@ -1,0 +1,62 @@
+{
+  "code": 0,
+  "message": "",
+  "response": [
+    {
+      "type": "football",
+      "league": {
+        "id": "97",
+        "title": "Ngoại hạng Anh",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/ngoai-hang-anh.png",
+        "code": "ENG PR",
+        "color": "#FF3333"
+      },
+      "teams": {
+        "home": {
+          "name": "Liverpool",
+          "logo": "https://images.keovip88.net/images/teams/liverpool.png",
+          "id": 7736,
+          "link": "https://keovip88.net/team/7736",
+          "coach": "Andoni Iraola Sagama",
+          "slug": "liverpool"
+        },
+        "away": {
+          "name": "Tottenham Hotspur",
+          "logo": "https://images.keovip88.net/images/teams/tottenham-hotspur.png",
+          "id": 27894,
+          "link": "https://keovip88.net/team/27894",
+          "coach": "Roberto De Zerbi",
+          "slug": "tottenham-hotspur"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0ac1",
+      "date": "20-12-2026",
+      "time": "00:30:00",
+      "day_month": "20/12",
+      "time_start": 1797701400,
+      "score": [],
+      "blv": [
+        "daucauliver"
+      ],
+      "chat": "",
+      "view": 326,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0ac1",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-ngoai-hang-anh-liverpool-vs-tottenham-hotspur-00h30-ngay-20-12-2026-150040032",
+      "flash_live": ""
+    }
+  ]
+}
