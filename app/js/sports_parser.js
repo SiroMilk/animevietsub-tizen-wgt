@@ -85,6 +85,21 @@ var WGT_SPORTS_PARSER = (function () {
     };
   }
 
+  function dayKeyGmt7(ms) {
+    var t = Number(ms);
+    if (!isFinite(t) || t <= 0) return '';
+    var d = new Date(t + GMT7_OFFSET_MS);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+
+  function isSameGmt7Day(ms, nowMs) {
+    var a = dayKeyGmt7(ms);
+    if (!a) return false;
+    var b = dayKeyGmt7(nowMs);
+    if (!b) return false;
+    return a === b;
+  }
+
   function normalizeStatus(rawStatus, now, startTimeMs) {
     var raw = trimStr(rawStatus);
     var up = raw.toUpperCase();
@@ -357,6 +372,8 @@ var WGT_SPORTS_PARSER = (function () {
 
   return {
     formatKickoff: formatKickoff,
+    dayKeyGmt7: dayKeyGmt7,
+    isSameGmt7Day: isSameGmt7Day,
     normalizeStatus: normalizeStatus,
     formatStatus: formatStatus,
     parseMatchList: parseMatchList,

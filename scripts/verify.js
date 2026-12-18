@@ -659,6 +659,15 @@ function testSportsParserV240() {
   assert.strictEqual(SP.parseMatchList({ response: 'bad' }, 'keovip', 'epl').items.length, 0);
   assert.strictEqual(SP.parseMatchList({ response: [{}] }, 'keovip', 'epl').items.length, 0);
 
+  // 7b. GMT+7 day key helpers (midnight-safe, no UTC date drift)
+  assert.strictEqual(SP.dayKeyGmt7(1797701400000), '2026-12-20', '00:30 GMT+7 must map to 2026-12-20');
+  assert.strictEqual(SP.dayKeyGmt7(1797705000000), '2026-12-20', '01:30 GMT+7 must map to 2026-12-20');
+  assert.strictEqual(SP.dayKeyGmt7(1797615000000), '2026-12-19', 'Previous day 00:30 GMT+7 must map to 2026-12-19');
+  assert.strictEqual(SP.isSameGmt7Day(1797701400000, 1797705000000), true, '00:30 and 01:30 GMT+7 are same day');
+  assert.strictEqual(SP.isSameGmt7Day(1797615000000, 1797705000000), false, '19-12 00:30 vs 20-12 01:30 GMT+7 are different days');
+  assert.strictEqual(SP.dayKeyGmt7(0), '', 'Invalid start time must return empty day key');
+  assert.strictEqual(SP.isSameGmt7Day(NaN, 1797705000000), false, 'NaN start time is never same day');
+
   // 8. Status normalization + formatting
   assert.strictEqual(SP.normalizeStatus('NS', 0, 0), 'scheduled');
   assert.strictEqual(SP.normalizeStatus('FT', 0, 0), 'finished');
@@ -687,7 +696,7 @@ function testSportsParserV240() {
   assert.strictEqual(payload.servers[0].episodes[0].live, true);
   assert.strictEqual(payload.preferredServerIdx, 0);
 
-  console.log('[PASS] v2.4.0 Sports Parser: list/detail normalize, GMT+7 kickoff, HLS stream filter, live status/minute & player payload (20/20 assertions)');
+  console.log('[PASS] v2.4.0 Sports Parser: list/detail normalize, GMT+7 kickoff/day key, HLS stream filter, live status/minute & player payload (27/27 assertions)');
 }
 
 
@@ -933,14 +942,19 @@ function testSportsViewsV240() {
   var finishedItem = JSON.parse(JSON.stringify(baseItem));
   finishedItem.id = 'stt_keovip_ft1';
   finishedItem.status = 'finished'; finishedItem.minute = null; finishedItem.score = { home: 1, away: 0 };
+  finishedItem.startTimeMs = 1797701400000; // 2026-12-20 00:30 GMT+7 (same day as nowMs 01:30)
+  var oldFinishedItem = JSON.parse(JSON.stringify(baseItem));
+  oldFinishedItem.id = 'stt_keovip_oldft';
+  oldFinishedItem.status = 'finished'; oldFinishedItem.minute = null; oldFinishedItem.score = { home: 0, away: 0 };
+  oldFinishedItem.startTimeMs = 1797615000000; // 2026-12-19 00:30 GMT+7 (yesterday)
 
   var selectedLeague = null;
   var openedMatch = null;
   var retryCount = 0;
   clearHomeGridCalls = 0;
   SV.renderSportsHub(
-    { leagueId: 'epl', items: [liveItem, baseItem, noLogoItem, finishedItem], stale: true },
-    { leagueId: 'epl', activeTab: 'epl' },
+    { leagueId: 'epl', items: [liveItem, baseItem, noLogoItem, finishedItem, oldFinishedItem], stale: true },
+    { leagueId: 'epl', activeTab: 'epl', nowMs: 1797705000000 },
     {
       onSelectLeague: function (id) { selectedLeague = id; },
       onOpenMatch: function (m) { openedMatch = m; },
@@ -985,6 +999,11 @@ function testSportsViewsV240() {
 
   var finishedCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_ft1'; })[0];
   assert.ok(textOf(finishedCard).indexOf('FT') !== -1 && textOf(finishedCard).indexOf('1 - 0') !== -1, 'Finished card must show FT + score');
+  assert.strictEqual(byAttr(mainStage, 'data-match-id', 'stt_keovip_oldft').length, 0, 'Finished match from previous GMT+7 day must NOT render in Kết thúc hôm nay');
+  var finishedSection = byAttr(mainStage, 'data-section', 'finished')[0];
+  assert.strictEqual(byClass(finishedSection, 'nf-sports-card').length, 1, 'Kết thúc hôm nay must contain only same-day finished matches');
+  var upcomingSection = byAttr(mainStage, 'data-section', 'upcoming')[0];
+  assert.ok(byClass(upcomingSection, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_oldft'; }).length === 0, 'Old finished match must not leak into upcoming');
 
   liveCards[0].click();
   assert.ok(openedMatch && openedMatch.id === 'stt_keovip_live1', 'Clicking card must call onOpenMatch(match)');
@@ -1054,7 +1073,7 @@ function testSportsViewsV240() {
   assert.ok(textOf(mainStage).indexOf('Lỗi trận') !== -1, 'Match error view must display message');
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatchError must release Home grid fast-path');
 
-  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/crest fallback, error retry, Home-grid release & match page BLV selection/CTA (37/37 assertions)');
+  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/same-day finished filter, crest fallback, error retry, Home-grid release & match page BLV selection/CTA (40/40 assertions)');
 }
 
 

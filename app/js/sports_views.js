@@ -53,6 +53,21 @@ var WGT_SPORTS_VIEWS = (function () {
     return { time: '--:--', date: '--/--' };
   }
 
+  function isSameGmt7Day(ms, nowMs) {
+    if (typeof WGT_SPORTS_PARSER !== 'undefined' && WGT_SPORTS_PARSER.isSameGmt7Day) {
+      return WGT_SPORTS_PARSER.isSameGmt7Day(ms, nowMs);
+    }
+    var OFFSET = 7 * 60 * 60 * 1000;
+    var a = Number(ms);
+    var b = Number(nowMs);
+    if (!isFinite(a) || a <= 0 || !isFinite(b) || b <= 0) return false;
+    var da = new Date(a + OFFSET);
+    var db = new Date(b + OFFSET);
+    return da.getUTCFullYear() === db.getUTCFullYear() &&
+      da.getUTCMonth() === db.getUTCMonth() &&
+      da.getUTCDate() === db.getUTCDate();
+  }
+
   function formatStatus(match, now) {
     if (typeof WGT_SPORTS_PARSER !== 'undefined' && WGT_SPORTS_PARSER.formatStatus) {
       return WGT_SPORTS_PARSER.formatStatus(match, now);
@@ -220,13 +235,19 @@ var WGT_SPORTS_VIEWS = (function () {
     appendHeader(hub, activeLeague, h.onSelectLeague, !!d.stale, true);
 
     var items = d.items || [];
+    var nowMs = (typeof st.nowMs === 'number' && isFinite(st.nowMs)) ? st.nowMs : Date.now();
     var buckets = { live: [], upcoming: [], finished: [] };
     for (var i = 0; i < items.length; i++) {
       var m = items[i];
       if (!m) continue;
-      if (m.status === 'live' || m.status === 'halftime') buckets.live.push(m);
-      else if (m.status === 'finished') buckets.finished.push(m);
-      else buckets.upcoming.push(m);
+      if (m.status === 'live' || m.status === 'halftime') {
+        buckets.live.push(m);
+      } else if (m.status === 'finished') {
+        // Keovip all.json keeps yesterday's FT results too: "Kết thúc hôm nay" only shows same GMT+7 day.
+        if (isSameGmt7Day(m.startTimeMs, nowMs)) buckets.finished.push(m);
+      } else {
+        buckets.upcoming.push(m);
+      }
     }
 
     var defs = [
