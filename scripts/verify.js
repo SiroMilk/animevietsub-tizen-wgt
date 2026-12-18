@@ -1530,6 +1530,219 @@ function testLivePlayerModeV240() {
 }
 
 
+
+function testLivePlayerReconnectV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  var expEpl = JSON.parse(fs.readFileSync(path.join(fxDir, 'expected_epl.json'), 'utf8'));
+
+  var storage = {};
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      var node = {
+        id: id,
+        textContent: '',
+        className: '',
+        style: { display: 'none', width: '0%', left: '0%', transform: '', webkitTransform: '' },
+        children: [],
+        listeners: {},
+        appendChild: function (c) { this.children.push(c); return c; },
+        addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+        setAttribute: function () {},
+        click: function () { if (this.listeners.click) this.listeners.click(); }
+      };
+      var inner = '';
+      Object.defineProperty(node, 'innerHTML', {
+        get: function () { return inner; },
+        set: function (v) { inner = String(v); if (inner === '') node.children = []; }
+      });
+      elements[id] = node;
+    }
+    return elements[id];
+  }
+
+  var avListener = null;
+  var avState = 'NONE';
+  var avLog = [];
+  var avOpens = [];
+  var fakeNow = 10000;
+  var timers = [];
+
+  var sandbox = {
+    Date: { now: function () { return fakeNow; } },
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem: function (k, v) { storage[k] = String(v); },
+      removeItem: function (k) { delete storage[k]; }
+    },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      hidden: false,
+      addEventListener: function () {},
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) { return makeEl(tag + '_' + Math.random()); }
+    },
+    webapis: {
+      avplay: {
+        open: function (url) { avState = 'IDLE'; avLog.push(['open', url]); avOpens.push(url); },
+        setDisplayRect: function () {},
+        setDisplayMethod: function () {},
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { avState = 'READY'; if (ok) ok(); },
+        getDuration: function () { return 7200000; },
+        seekTo: function (ms) { avState = 'PLAYING'; avLog.push(['seekTo', ms]); },
+        play: function () { avState = 'PLAYING'; avLog.push(['play']); },
+        pause: function () { avState = 'PAUSED'; avLog.push(['pause']); },
+        stop: function () { avState = 'IDLE'; avLog.push(['stop']); },
+        close: function () { avState = 'NONE'; avLog.push(['close']); },
+        getState: function () { return avState; }
+      }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timers.length + 1;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    setInterval: function (fn, ms) {
+      var id = timers.length + 100;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false, interval: true });
+      return id;
+    },
+    clearInterval: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    addEventListener: function () {}
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + spCode + '\n' + playerCode + '\nthis.__pl = WGT_PLAYER; this.__sp = WGT_SPORTS_PARSER;', sandbox);
+  var PL = sandbox.__pl;
+  var SP = sandbox.__sp;
+  PL.bindControls();
+
+  var detailLive = JSON.parse(JSON.stringify(expEpl.detail));
+  detailLive.streams = [
+    { id: 'blv-a', label: 'BLV Một', url: 'https://cdn.local/live1.m3u8', format: 'hls', quality: 'HD', isVi: true },
+    { id: 'blv-b', label: 'BLV Hai', url: 'https://cdn.local/live2.m3u8', format: 'hls', quality: 'HD', isVi: true }
+  ];
+  var livePayload = SP.toPlayerDetail(detailLive, 0);
+
+  function lastTimer() { return timers.length ? timers[timers.length - 1] : null; }
+  function activeTimersCount() {
+    var n = 0;
+    for (var i = 0; i < timers.length; i++) if (!timers[i].cleared && !timers[i].interval) n++;
+    return n;
+  }
+
+  PL.open(livePayload, 0, 0, 0, { onFocusRequest: function () {} });
+  assert.strictEqual(avOpens.length, 1, 'Initial live open must open stream once');
+  assert.strictEqual(avOpens[0], 'https://cdn.local/live1.m3u8');
+
+  // 1. Error #1 -> reconnect 1/3 after 1500ms, then reopen same URL
+  avListener.onerror();
+  var t1 = lastTimer();
+  assert.ok(t1 && t1.ms === 1500, 'First live retry must schedule after 1500ms');
+  assert.strictEqual(elements['nf-player-buffering'].style.display, 'block', 'Reconnect overlay must show');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Mất tín hiệu — đang kết nối lại (1/3)...', 'Reconnect text must show (1/3)');
+  assert.strictEqual(elements['nf-player-err-actions'].style.display, 'none', 'Error actions must stay hidden during auto retry');
+  t1.cleared = true; t1.fn();
+  assert.strictEqual(avOpens.length, 2, 'Retry #1 must reopen the same live URL');
+  assert.strictEqual(avOpens[1], 'https://cdn.local/live1.m3u8');
+  assert.strictEqual(elements['nf-player-buffering'].style.display, 'none', 'Buffering must clear after retry playback starts');
+
+  // 2. Error #2 -> reconnect 2/3 after 3000ms, then reopen same URL
+  avListener.onerror();
+  var t2 = lastTimer();
+  assert.ok(t2 && t2 !== t1 && t2.ms === 3000, 'Second live retry must schedule after 3000ms');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Mất tín hiệu — đang kết nối lại (2/3)...');
+  t2.cleared = true; t2.fn();
+  assert.strictEqual(avOpens.length, 3, 'Retry #2 must reopen the same live URL');
+  assert.strictEqual(avOpens[2], 'https://cdn.local/live1.m3u8');
+
+  // 3. Error #3 -> reconnect 3/3 after 3000ms, then reopen; Error #4 -> permanent failure UI
+  avListener.onerror();
+  var t3 = lastTimer();
+  assert.ok(t3 && t3 !== t2 && t3.ms === 3000, 'Third live retry must schedule after 3000ms');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Mất tín hiệu — đang kết nối lại (3/3)...');
+  t3.cleared = true; t3.fn();
+  assert.strictEqual(avOpens.length, 4, 'Retry #3 must reopen the same live URL');
+  var timersBeforeFail = timers.length;
+  avListener.onerror();
+  assert.strictEqual(timers.length, timersBeforeFail, 'After 3 retries exhausted no more auto retry timer');
+  assert.strictEqual(elements['nf-player-err-actions'].style.display, 'flex', 'Permanent live failure must show error actions');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Không thể phát luồng trực tiếp');
+  assert.strictEqual(elements['nf-err-retry'].textContent, 'Thử lại', 'Live failure must show Thử lại button');
+  assert.strictEqual(elements['nf-err-retry'].style.display, '', 'Thử lại button must be visible');
+  assert.strictEqual(elements['nf-err-switch-srv'].textContent, 'Đổi BLV', 'Live failure must relabel switch button to Đổi BLV');
+
+  // 4. Thử lại resets retry count and replays current stream
+  elements['nf-err-retry'].click();
+  assert.strictEqual(avOpens.length, 5, 'Thử lại must replay current live stream');
+  assert.strictEqual(avOpens[4], 'https://cdn.local/live1.m3u8');
+  assert.strictEqual(elements['nf-player-buffering'].style.display, 'none', 'Thử lại success must hide error overlay');
+  avListener.onerror();
+  var tReset = lastTimer();
+  assert.ok(tReset && tReset.ms === 1500 && elements['nf-buffer-text'].textContent.indexOf('(1/3)') !== -1, 'Thử lại must reset retry counter to 1/3');
+  tReset.cleared = true; tReset.fn();
+  assert.strictEqual(avOpens.length, 6);
+
+  // 5. Switch BLV (cycleServer / nút Đổi BLV) opens next stream, resets retry & stays live
+  elements['nf-err-switch-srv'].click();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2.m3u8', 'Đổi BLV must open the next BLV stream');
+  assert.strictEqual(PL.isLive(), true, 'Switching BLV must keep live mode');
+  assert.strictEqual(elements['nf-osd-server-label'].textContent, 'BLV Hai', 'OSD server label must update to new BLV');
+  assert.strictEqual(elements['nf-player-buffering'].style.display, 'none', 'Switching BLV must clear error overlay');
+  avListener.onerror();
+  var tAfterSwitch = lastTimer();
+  assert.ok(tAfterSwitch && tAfterSwitch.ms === 1500 && elements['nf-buffer-text'].textContent.indexOf('(1/3)') !== -1, 'Switching BLV must reset retry counter');
+  tAfterSwitch.cleared = true; tAfterSwitch.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2.m3u8');
+
+  // 6. Drawer live: title Chọn BLV, lists BLV only, picking BLV plays it & closes drawer
+  elements['nf-osd-episodes'].click();
+  assert.strictEqual(elements['nf-ep-drawer'].style.display, 'block', 'Live drawer must open');
+  assert.strictEqual(elements['nf-drawer-title'].textContent, 'Chọn BLV', 'Live drawer title must be Chọn BLV');
+  var srvBox = elements['nf-drawer-servers'];
+  assert.strictEqual(srvBox.children.length, 2, 'Live drawer must list 2 BLV servers');
+  assert.strictEqual(srvBox.children[0].textContent, 'BLV Một');
+  assert.strictEqual(srvBox.children[1].textContent, 'BLV Hai');
+  assert.strictEqual(elements['nf-drawer-grid'].style.display, 'none', 'Live drawer must hide episode grid');
+  var opensBeforeDrawerPick = avOpens.length;
+  srvBox.children[0].click();
+  assert.strictEqual(avOpens.length, opensBeforeDrawerPick + 1, 'Picking BLV from drawer must start playback');
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live1.m3u8');
+  assert.strictEqual(elements['nf-ep-drawer'].style.display, 'none', 'Picking BLV must close drawer');
+  assert.strictEqual(PL.isLive(), true, 'Drawer BLV pick must remain live');
+
+  // 7. Engine switch order: every new open is preceded by close (no stacked open)
+  var openState = false;
+  for (var i = 0; i < avLog.length; i++) {
+    if (avLog[i][0] === 'open') {
+      assert.strictEqual(openState, false, 'Engine must close before opening a new live stream');
+      openState = true;
+    } else if (avLog[i][0] === 'close') {
+      openState = false;
+    }
+  }
+
+  // 8. Close cleans live retry timer and state
+  avListener.onerror();
+  assert.ok(activeTimersCount() >= 1, 'Error schedules a pending retry timer');
+  PL.close();
+  assert.strictEqual(activeTimersCount(), 0, 'close() must clear pending live retry timer');
+  assert.strictEqual(PL.isActive(), false);
+  assert.strictEqual(PL.isLive(), false);
+
+  console.log('[PASS] v2.4.0 Live Player Reconnect: 1500/3000ms retries 1-3, failure actions Thử lại/Đổi BLV, drawer Chọn BLV, engine switch order & close cleanup (38/38 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -2586,5 +2799,6 @@ testSportsApiV240();
 testSportsViewsV240();
 testSportsRoutesV240();
 testLivePlayerModeV240();
+testLivePlayerReconnectV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');

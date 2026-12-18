@@ -474,7 +474,7 @@ var WGT_PLAYER = (function () {
     isPlaying = false;
     updatePlayPauseLabel();
     if (liveMode) {
-      showOsd(true);
+      handleLiveStreamFailure();
       return;
     }
     markEpisodeWatchedFromPlayer();
@@ -550,8 +550,7 @@ var WGT_PLAYER = (function () {
 
     vid.onerror = function () {
       if (liveMode) {
-        setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
-        showOsd(true);
+        handleLiveStreamFailure();
         return;
       }
       setBuffering(true, 'L\u1ed7i lu\u1ed3ng ph\u00e1t. H\u00e3y b\u1ea5m \u0110\u1ed5i Server kh\u00e1c b\u00ean d\u01b0\u1edbi.', true);
@@ -627,8 +626,7 @@ var WGT_PLAYER = (function () {
         },
         onerror: function () {
           if (liveMode) {
-            setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
-            showOsd(true);
+            handleLiveStreamFailure();
             return;
           }
           startHtml5Fallback(streamUrl, Math.floor(currentMs / 1000));
@@ -654,8 +652,7 @@ var WGT_PLAYER = (function () {
             showOsd(false);
           } catch (ePlay) {
             if (liveMode) {
-              setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
-              showOsd(true);
+              handleLiveStreamFailure();
             } else {
               startHtml5Fallback(streamUrl, resumeSec);
             }
@@ -663,8 +660,7 @@ var WGT_PLAYER = (function () {
         },
         function () {
           if (liveMode) {
-            setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
-            showOsd(true);
+            handleLiveStreamFailure();
           } else {
             startHtml5Fallback(streamUrl, resumeSec);
           }
@@ -672,8 +668,7 @@ var WGT_PLAYER = (function () {
       );
     } catch (eOpen) {
       if (liveMode) {
-        setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
-        showOsd(true);
+        handleLiveStreamFailure();
       } else {
         startHtml5Fallback(streamUrl, resumeSec);
       }
@@ -707,6 +702,56 @@ var WGT_PLAYER = (function () {
     if (nextBtn) nextBtn.style.display = isLive ? 'none' : '';
     var timeCur = el('nf-time-cur');
     if (timeCur && isLive) timeCur.textContent = 'LIVE';
+    var errRetry = el('nf-err-retry');
+    var errSwitch = el('nf-err-switch-srv');
+    if (errRetry) {
+      errRetry.textContent = 'Th\u1eed l\u1ea1i';
+      errRetry.style.display = isLive ? '' : 'none';
+    }
+    if (errSwitch) {
+      errSwitch.textContent = isLive ? '\u0110\u1ed5i BLV' : '\u0110\u1ed5i Server kh\u00e1c';
+    }
+  }
+
+  function clearLiveRetryTimer() {
+    if (liveRetryTimer) {
+      clearTimeout(liveRetryTimer);
+      liveRetryTimer = null;
+    }
+  }
+
+  function showLiveFailure() {
+    clearLiveRetryTimer();
+    setBuffering(true, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp', true);
+    showOsd(true);
+    if (state.onFocusRequest) {
+      state.onFocusRequest('#nf-err-retry, #nf-err-switch-srv');
+    }
+  }
+
+  function handleLiveStreamFailure() {
+    if (!liveMode) return;
+    clearLiveRetryTimer();
+    stopEngines();
+    if (liveRetryCount < 3) {
+      liveRetryCount++;
+      var delay = liveRetryCount === 1 ? 1500 : 3000;
+      setBuffering(true, 'M\u1ea5t t\u00edn hi\u1ec7u \u2014 \u0111ang k\u1ebft n\u1ed1i l\u1ea1i (' + liveRetryCount + '/3)...');
+      showOsd(true);
+      liveRetryTimer = setTimeout(function () {
+        liveRetryTimer = null;
+        if (!active || !liveMode) return;
+        var srv = state.detail && state.detail.servers && state.detail.servers[state.serverIdx];
+        var ep = srv && srv.episodes && srv.episodes[state.epIndex];
+        if (!ep || !ep.m3u8) {
+          showLiveFailure();
+          return;
+        }
+        startAvplay(ep.m3u8, 0);
+      }, delay);
+      return;
+    }
+    showLiveFailure();
   }
 
   function playEpisode(serverIdx, epIndex, resumeSec) {
@@ -721,6 +766,8 @@ var WGT_PLAYER = (function () {
 
     var isLiveEp = (state.detail.live === true) || (ep.live === true);
     liveMode = isLiveEp;
+    clearLiveRetryTimer();
+    liveRetryCount = 0;
     if (liveMode) resumeSec = 0;
 
     state.serverIdx = sIdx;
@@ -795,10 +842,7 @@ var WGT_PLAYER = (function () {
     hideNextPrompt(false);
     if (osdTimer) clearTimeout(osdTimer);
     if (seekBadgeTimer) clearTimeout(seekBadgeTimer);
-    if (liveRetryTimer) {
-      clearTimeout(liveRetryTimer);
-      liveRetryTimer = null;
-    }
+    clearLiveRetryTimer();
     liveRetryCount = 0;
     liveMode = false;
 
@@ -930,6 +974,9 @@ var WGT_PLAYER = (function () {
     var gridBox = el('nf-drawer-grid');
     if (!drawer || !srvBox || !gridBox) return;
 
+    var drawerTitle = el('nf-drawer-title');
+    if (drawerTitle) drawerTitle.textContent = liveMode ? 'Ch\u1ecdn BLV' : 'Ch\u1ecdn t\u1eadp & Server';
+
     srvBox.innerHTML = '';
     for (var s = 0; s < state.detail.servers.length; s++) {
       (function (sIdx) {
@@ -938,11 +985,27 @@ var WGT_PLAYER = (function () {
         btn.className = 'nf-osd-btn nf-focusable' + (sIdx === state.serverIdx ? ' nf-btn-active' : '');
         btn.textContent = state.detail.servers[sIdx].name;
         btn.addEventListener('click', function () {
-          playEpisode(sIdx, state.epIndex, Math.floor(currentMs / 1000));
+          if (liveMode) {
+            playEpisode(sIdx, 0, 0);
+          } else {
+            playEpisode(sIdx, state.epIndex, Math.floor(currentMs / 1000));
+          }
         });
         srvBox.appendChild(btn);
       })(s);
     }
+
+    if (liveMode) {
+      if (tabsBox) tabsBox.style.display = 'none';
+      gridBox.innerHTML = '';
+      gridBox.style.display = 'none';
+      drawer.style.display = 'block';
+      if (state.onFocusRequest) {
+        state.onFocusRequest('#nf-drawer-servers .nf-btn-active, #nf-drawer-servers .nf-focusable');
+      }
+      return;
+    }
+    gridBox.style.display = '';
 
     var curSrv = state.detail.servers[state.serverIdx];
     var eps = curSrv ? curSrv.episodes : [];
@@ -1020,7 +1083,11 @@ var WGT_PLAYER = (function () {
       return;
     }
     var nextSrv = (state.serverIdx + 1) % state.detail.servers.length;
-    playEpisode(nextSrv, state.epIndex, Math.floor(currentMs / 1000));
+    if (liveMode) {
+      playEpisode(nextSrv, 0, 0);
+    } else {
+      playEpisode(nextSrv, state.epIndex, Math.floor(currentMs / 1000));
+    }
   }
 
   function bindControls() {
@@ -1070,6 +1137,19 @@ var WGT_PLAYER = (function () {
 
     var bCancelNext = el('nf-btn-cancel-next');
     if (bCancelNext) bCancelNext.addEventListener('click', dismissNextPrompt);
+
+    var bErrRetry = el('nf-err-retry');
+    if (bErrRetry) {
+      bErrRetry.addEventListener('click', function () {
+        if (liveMode) {
+          clearLiveRetryTimer();
+          liveRetryCount = 0;
+          playEpisode(state.serverIdx, state.epIndex, 0);
+        } else {
+          playEpisode(state.serverIdx, state.epIndex, Math.floor(currentMs / 1000));
+        }
+      });
+    }
 
     var bErrSwitch = el('nf-err-switch-srv');
     if (bErrSwitch) bErrSwitch.addEventListener('click', cycleServer);
