@@ -1,17 +1,17 @@
 /*
- * AnimeTV v2.2 - Franchise / Seasons Auto-Grouper (Strict ES5)
+ * AnimeTV v2.3.0 - Franchise / Seasons Auto-Grouper (Strict ES5)
  * Features:
- *   - extractFranchiseQuery(originTitle, title, opts): strips season/part/movie/ova/special/sub suffixes,
- *     normalizes diacritics + lowercase; Roman numerals II/III/IV only treated as season for multi-episode series
- *   - Anti-false-positive guard: blocks short (<4 chars) or generic single-word keys; prefix-strict matching
- *   - Metadata-first classification (type/episodeCount/category) with title-marker fallback
- *   - 3-source deduplication (prefer current source, else higher episodeCount), max 12 items
- *   - Parallel async 3-source lookup (4s timeout/source), RAM cache by franchiseKey & cancellation tokens
+ *   - LRU-bounded RAM cache by franchiseKey (max 40 entries)
+ *   - Real cancellation via token + XHR handle abort()
+ *   - Year-tolerant main-season deduplication (merges missing/±2yr drift, splits reboots >=3yr apart)
+ *   - Tightened R-season regex (\br([1-4])\b) & deterministic ASCII comparison
  */
 
 var WGT_FRANCHISE = (function () {
   var ramCache = {};
+  var ramCacheOrder = [];
   var activeToken = 0;
+  var activeHandle = null;
   var MAX_ITEMS = 12;
 
   var GENERIC_SINGLE_WORDS = {
@@ -26,7 +26,34 @@ var WGT_FRANCHISE = (function () {
     game: 1, girl: 1, girls: 1, boys: 1, summer: 1, winter: 1, spring: 1
   };
 
+  function getCacheMax() {
+    return (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.limits && WGT_CONFIG.limits.franchiseCacheMax) || 40;
+  }
+
+  function cacheGet(key) {
+    if (!Object.prototype.hasOwnProperty.call(ramCache, key)) return null;
+    var idx = ramCacheOrder.indexOf(key);
+    if (idx !== -1) ramCacheOrder.splice(idx, 1);
+    ramCacheOrder.push(key);
+    return ramCache[key];
+  }
+
+  function cacheSet(key, value) {
+    ramCache[key] = value;
+    var idx = ramCacheOrder.indexOf(key);
+    if (idx !== -1) ramCacheOrder.splice(idx, 1);
+    ramCacheOrder.push(key);
+    var max = getCacheMax();
+    while (ramCacheOrder.length > max) {
+      var oldest = ramCacheOrder.shift();
+      delete ramCache[oldest];
+    }
+  }
+
   function stripDiacritics(str) {
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.stripDiacritics) {
+      return WGT_UTILS.stripDiacritics(str);
+    }
     var s = String(str || '');
     s = s.replace(/[\u00e0\u00e1\u1ea1\u1ea3\u00e3\u00e2\u1ea7\u1ea5\u1ead\u1ea9\u1eab\u0103\u1eb1\u1eaf\u1eb7\u1eb3\u1eb5]/g, 'a');
     s = s.replace(/[\u00c0\u00c1\u1ea0\u1ea2\u00c3\u00c2\u1ea6\u1ea4\u1eac\u1ea8\u1eaa\u0102\u1eb0\u1eae\u1eb6\u1eb2\u1eb4]/g, 'a');
@@ -42,6 +69,17 @@ var WGT_FRANCHISE = (function () {
     s = s.replace(/[\u1ef2\u00dd\u1ef4\u1ef6\u1ef8]/g, 'y');
     s = s.replace(/[\u0111\u0110]/g, 'd');
     return s;
+  }
+
+  function compareAscii(a, b) {
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.compareAscii) {
+      return WGT_UTILS.compareAscii(a, b);
+    }
+    var sa = String(a || '');
+    var sb = String(b || '');
+    if (sa < sb) return -1;
+    if (sa > sb) return 1;
+    return 0;
   }
 
   function normalizeText(str) {
@@ -64,9 +102,7 @@ var WGT_FRANCHISE = (function () {
   function isGenericKey(normKey) {
     if (!normKey || normKey.length < 4) return true;
     var parts = normKey.split(' ');
-    if (parts.length === 1) {
-      if (GENERIC_SINGLE_WORDS[parts[0]]) return true;
-    }
+    if (parts.length === 1 && GENERIC_SINGLE_WORDS[parts[0]]) return true;
     return false;
   }
 
@@ -74,8 +110,6 @@ var WGT_FRANCHISE = (function () {
     var s = normalizeText(raw);
     if (!s) return '';
 
-    // If there is a franchise prefix before ": " (e.g. "code geass: hangyaku no lelouch"),
-    // prefer the franchise head when it is specific enough (>=5 chars & not generic)
     var colonIdx = s.indexOf(': ');
     if (colonIdx >= 5) {
       var head = normalizeWordsOnly(s.slice(0, colonIdx));
@@ -84,17 +118,15 @@ var WGT_FRANCHISE = (function () {
       }
     }
 
-    // Remove trailing subtitle after " - " if it contains movie/ova/special/season/part markers
     s = s.replace(/\s+[\-\u2013\u2014]\s+(?:phan|season|ss|mua|part|cour|ova|oad|special|tap dac biet|movie|gekijouban|film|final|r2|nunnally|koudou|handou|oudou).*$/i, ' ');
 
-    // Strip known season/part/movie/ova/special suffixes iteratively
     var patterns = [
       /\b(?:phan|season|mua|part|cour)\s*\d+\b.*$/i,
       /\bss\s*\d+\b.*$/i,
       /\bs\d+\b.*$/i,
       /\b(?:\d+(?:st|nd|rd|th))\s+season\b.*$/i,
       /\bfinal\s+season\b.*$/i,
-      /\br2\b.*$/i,
+      /\br[2-4]\b.*$/i,
       /\b(?:movie|gekijouban|film|the\s+movie|phim\s+chieu\s+rap)\b.*$/i,
       /\b(?:ova|oad|specials?|tap\s+dac\s+biet|recap)\b.*$/i
     ];
@@ -102,7 +134,6 @@ var WGT_FRANCHISE = (function () {
       s = s.replace(patterns[i], ' ');
     }
 
-    // Roman numerals II/III/IV only treated as season suffix for multi-episode series
     if (isSeries) {
       s = s.replace(/\b(?:ii|iii|iv|v|vi)\s*$/i, ' ');
     }
@@ -120,13 +151,9 @@ var WGT_FRANCHISE = (function () {
     }
 
     var primary = stripSuffixesFromBase(originTitle, isSeries);
-    if (!isGenericKey(primary)) {
-      return primary;
-    }
+    if (!isGenericKey(primary)) return primary;
     var secondary = stripSuffixesFromBase(title, isSeries);
-    if (!isGenericKey(secondary)) {
-      return secondary;
-    }
+    if (!isGenericKey(secondary)) return secondary;
     return '';
   }
 
@@ -178,17 +205,15 @@ var WGT_FRANCHISE = (function () {
     var typeLower = String(item.type || '').toLowerCase();
     var epCount = parseEpCount(item);
 
-    // 1. Metadata priority
     var isSingleMeta = (typeLower === 'single' || typeLower === 'movie' || typeLower === 'phim-le');
     var isSeriesMeta = (typeLower === 'series' || typeLower === 'tv' || epCount > 1);
     var isOvaMeta = (/\b(ova|oad)\b/.test(catNorm) || typeLower === 'ova');
     var isSpecialMeta = (/\bspecial\b/.test(catNorm) || typeLower === 'special');
 
-    // 2. Title marker fallback
     var isOvaMarker = isOvaMeta || /\b(?:ova|oad)\b/.test(combined);
     var isSpecialMarker = isSpecialMeta || /\b(?:specials?|tap\s+dac\s+biet|picture\s+drama|omake|recap)\b/.test(combined);
     var isMovieMarker = /\b(?:movie|gekijouban|film|the\s+movie|phim\s+chieu\s+rap|ban\s+dien\s+anh)\b/.test(combined);
-    var hasExplicitSeason = /\b(?:phan|season|mua|ss)\s*\d+\b|\bs\d+\b|\br2\b|\bfinal\s+season\b|\b(?:2nd|3rd|4th|5th)\s+season\b/.test(combined);
+    var hasExplicitSeason = /\b(?:phan|season|mua|ss)\s*\d+\b|\bs\d+\b|\br[1-4]\b|\bfinal\s+season\b|\b(?:2nd|3rd|4th|5th)\s+season\b/.test(combined);
 
     var kind = 'main';
     if (isOvaMarker) {
@@ -197,8 +222,6 @@ var WGT_FRANCHISE = (function () {
       kind = 'special';
     } else if (isSingleMeta || isMovieMarker || (!isSeriesMeta && epCount === 1 && !hasExplicitSeason)) {
       kind = 'movie';
-    } else {
-      kind = 'main';
     }
 
     var seqNum = 0;
@@ -208,17 +231,14 @@ var WGT_FRANCHISE = (function () {
           combined.match(/\bss\s*(\d+)\b/) ||
           combined.match(/\bs(\d+)\b/) ||
           combined.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b/) ||
-          combined.match(/\br(\d+)\b/);
+          combined.match(/\br([1-4])\b/);
       if (m) {
         seqNum = parseInt(m[1], 10) || 0;
       } else if (/\bfinal\s+season\b/.test(combined)) {
         seqNum = 99;
       } else if (isSeriesMeta) {
-        // Roman numeral II/III/IV only treated as season number when item is a multi-episode series
         var rm = combined.match(/\b(ii|iii|iv|v|vi)\b/);
-        if (rm) {
-          seqNum = romanToInt(rm[1]);
-        }
+        if (rm) seqNum = romanToInt(rm[1]);
       }
     } else if (kind === 'movie') {
       m = combined.match(/\b(?:movie|film|phan|part)\s*(\d+)\b/);
@@ -226,9 +246,7 @@ var WGT_FRANCHISE = (function () {
         seqNum = parseInt(m[1], 10) || 0;
       } else {
         var rmm = combined.match(/\b(i|ii|iii|iv|v|vi)\b/);
-        if (rmm) {
-          seqNum = romanToInt(rmm[1]);
-        }
+        if (rmm) seqNum = romanToInt(rmm[1]);
       }
     } else if (kind === 'ova') {
       m = combined.match(/\b(?:ova|oad)\s*(\d+)\b/);
@@ -246,15 +264,21 @@ var WGT_FRANCHISE = (function () {
     };
   }
 
-  function makeDedupKey(item, cls) {
-    var normOrigin = normalizeWordsOnly(item.originTitle || '');
-    var normTitle = normalizeWordsOnly(item.title || '');
-    var baseName = normOrigin || normTitle || String(item.slug || '');
-    // Canonicalize common R2/Season 2 variations for main series deduplication
-    if (cls.kind === 'main' && cls.seqNum > 0) {
-      return 'main#' + cls.seqNum + '|' + (cls.year || '');
+  function findDedupMatchIndex(dedupList, entry) {
+    for (var i = 0; i < dedupList.length; i++) {
+      var ex = dedupList[i];
+      if (ex.kind !== entry.kind) continue;
+      if (entry.kind === 'main' && entry.seqNum > 0 && ex.seqNum === entry.seqNum) {
+        if (!entry.yearNum || !ex.yearNum || Math.abs(entry.yearNum - ex.yearNum) <= 2) {
+          return i;
+        }
+        continue;
+      }
+      if (ex.dedupBase === entry.dedupBase) {
+        return i;
+      }
     }
-    return cls.kind + '|' + baseName;
+    return -1;
   }
 
   function compareWithinGroup(a, b) {
@@ -262,23 +286,21 @@ var WGT_FRANCHISE = (function () {
       var aNum = a.seqNum > 0 ? a.seqNum : 1;
       var bNum = b.seqNum > 0 ? b.seqNum : 1;
       if (aNum !== bNum) return aNum - bNum;
-    } else {
-      if (a.seqNum > 0 && b.seqNum > 0 && a.seqNum !== b.seqNum) {
-        return a.seqNum - b.seqNum;
-      }
+    } else if (a.seqNum > 0 && b.seqNum > 0 && a.seqNum !== b.seqNum) {
+      return a.seqNum - b.seqNum;
     }
-    if (a.year > 0 && b.year > 0 && a.year !== b.year) {
-      return a.year - b.year;
+    if (a.yearNum > 0 && b.yearNum > 0 && a.yearNum !== b.yearNum) {
+      return a.yearNum - b.yearNum;
     }
     if (a.seqNum !== b.seqNum) {
       if (a.seqNum > 0 && b.seqNum === 0) return -1;
       if (b.seqNum > 0 && a.seqNum === 0) return 1;
       return a.seqNum - b.seqNum;
     }
-    if (a.year !== b.year) {
-      return a.year > 0 ? -1 : 1;
+    if (a.yearNum !== b.yearNum) {
+      return a.yearNum > 0 ? -1 : 1;
     }
-    return String(a.slug || '').localeCompare(String(b.slug || ''));
+    return compareAscii(a.slug, b.slug);
   }
 
   function buildFranchiseList(currentDetail, rawCandidates, franchiseKey) {
@@ -287,7 +309,6 @@ var WGT_FRANCHISE = (function () {
     var curSource = currentDetail.providerId || '';
     var curSlug = currentDetail.slug || '';
 
-    // Include current detail in pool so it is always represented
     var pool = [{
       slug: curSlug,
       providerId: curSource,
@@ -310,15 +331,12 @@ var WGT_FRANCHISE = (function () {
       pool.push(cand);
     }
 
-    // Classify and deduplicate across the 3 sources
-    var dedupMap = {};
     var dedupList = [];
-
     for (var p = 0; p < pool.length; p++) {
       var it = pool[p];
       var cls = classifyItem(it);
-      var dKey = makeDedupKey(it, cls);
       var isCurrent = !!(it.__isCurrentExact || (it.slug === curSlug && it.providerId === curSource));
+      var normBase = normalizeWordsOnly(it.originTitle || '') || normalizeWordsOnly(it.title || '') || String(it.slug || '');
 
       var entry = {
         source: it.providerId || curSource,
@@ -331,14 +349,15 @@ var WGT_FRANCHISE = (function () {
         originTitle: it.originTitle || '',
         kind: cls.kind,
         seqNum: cls.seqNum,
+        dedupBase: normBase,
         isCurrent: isCurrent
       };
 
-      if (!dedupMap[dKey]) {
-        dedupMap[dKey] = entry;
+      var matchIdx = findDedupMatchIndex(dedupList, entry);
+      if (matchIdx === -1) {
         dedupList.push(entry);
       } else {
-        var existing = dedupMap[dKey];
+        var existing = dedupList[matchIdx];
         var replace = false;
         if (entry.isCurrent && !existing.isCurrent) {
           replace = true;
@@ -352,14 +371,11 @@ var WGT_FRANCHISE = (function () {
           }
         }
         if (replace) {
-          // Carry over year if replacement lacks year
           if (!entry.year && existing.year) {
             entry.year = existing.year;
             entry.yearNum = existing.yearNum;
           }
-          var idx = dedupList.indexOf(existing);
-          if (idx !== -1) dedupList[idx] = entry;
-          dedupMap[dKey] = entry;
+          dedupList[matchIdx] = entry;
         } else if (!existing.year && entry.year) {
           existing.year = entry.year;
           existing.yearNum = entry.yearNum;
@@ -369,7 +385,6 @@ var WGT_FRANCHISE = (function () {
 
     if (dedupList.length <= 1) return [];
 
-    // Group & sort: main -> special -> ova -> movie
     var groups = { main: [], special: [], ova: [], movie: [] };
     for (var g = 0; g < dedupList.length; g++) {
       groups[dedupList[g].kind].push(dedupList[g]);
@@ -380,7 +395,6 @@ var WGT_FRANCHISE = (function () {
       groups[groupOrder[go]].sort(compareWithinGroup);
     }
 
-    // Assign short AnimeVietsub-style labels
     for (var mIdx = 0; mIdx < groups.main.length; mIdx++) {
       groups.main[mIdx].label = 'Ph\u1ea7n ' + (mIdx + 1);
     }
@@ -399,7 +413,6 @@ var WGT_FRANCHISE = (function () {
       .concat(groups.ova)
       .concat(groups.movie);
 
-    // Cap to MAX_ITEMS while guaranteeing current item is preserved
     if (ordered.length > MAX_ITEMS) {
       var curPos = -1;
       for (var c = 0; c < ordered.length; c++) {
@@ -432,12 +445,11 @@ var WGT_FRANCHISE = (function () {
   function sortFranchiseList(list, sortMode) {
     if (!list || !list.length) return [];
     var mode = (sortMode === 'year_asc' || sortMode === 'year_desc') ? sortMode : 'default';
+    if (mode === 'default') return list.slice(0);
+
     var copy = [];
     for (var i = 0; i < list.length; i++) {
       copy.push({ item: list[i], idx: i, yr: parseYear(list[i] && list[i].year) });
-    }
-    if (mode === 'default') {
-      return list.slice(0);
     }
     copy.sort(function (a, b) {
       var aHas = a.yr > 0;
@@ -452,6 +464,7 @@ var WGT_FRANCHISE = (function () {
       if (!aHas && bHas) return 1;
       return a.idx - b.idx;
     });
+
     var sorted = [];
     for (var j = 0; j < copy.length; j++) {
       sorted.push(copy[j].item);
@@ -461,14 +474,20 @@ var WGT_FRANCHISE = (function () {
 
   function cancelActive() {
     activeToken++;
+    if (activeHandle && activeHandle.abort) {
+      try { activeHandle.abort(); } catch (e) {}
+    }
+    activeHandle = null;
   }
 
   function clearCache() {
     ramCache = {};
+    ramCacheOrder = [];
   }
 
   function loadForDetail(detail, onResult) {
-    var myToken = ++activeToken;
+    cancelActive();
+    var myToken = activeToken;
 
     if (!detail) {
       if (onResult) onResult([]);
@@ -485,8 +504,9 @@ var WGT_FRANCHISE = (function () {
       return myToken;
     }
 
-    if (ramCache[query]) {
-      var fromCache = buildFranchiseList(detail, ramCache[query], query);
+    var cached = cacheGet(query);
+    if (cached) {
+      var fromCache = buildFranchiseList(detail, cached, query);
       if (myToken === activeToken && onResult) {
         onResult(fromCache);
       }
@@ -498,21 +518,25 @@ var WGT_FRANCHISE = (function () {
       return myToken;
     }
 
-    WGT_API.searchAnime(
+    var timeoutMs = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.franchiseTimeoutMs) || 4000;
+    var req = WGT_API.searchAnime(
       query,
       function (res) {
-        if (myToken !== activeToken) return; // Cancelled / navigated away
+        if (myToken !== activeToken) return;
+        activeHandle = null;
         var rawItems = (res && res.items) ? res.items : [];
-        ramCache[query] = rawItems;
+        cacheSet(query, rawItems);
         var list = buildFranchiseList(detail, rawItems, query);
         if (onResult) onResult(list);
       },
       function () {
         if (myToken !== activeToken) return;
+        activeHandle = null;
         if (onResult) onResult([]);
       },
-      { timeoutMs: 4000 }
+      { timeoutMs: timeoutMs }
     );
+    activeHandle = req || null;
 
     return myToken;
   }

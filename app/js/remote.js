@@ -20,6 +20,8 @@ var WGT_REMOTE = (function () {
   var homeCurCol = 0;
   var homeRememberedCol = 0;
   var activeGpuRowEl = null;
+  var lastRowsY = -1;
+  var cachedRowCount = 0;
 
   // Cached Left Rail buttons for zero-layout-read rail navigation
   var railButtons = [];
@@ -169,6 +171,8 @@ var WGT_REMOTE = (function () {
     homeCurCol = 0;
     homeRememberedCol = 0;
     activeGpuRowEl = null;
+    lastRowsY = -1;
+    cachedRowCount = 0;
   }
 
   function clearHomeGrid() {
@@ -177,6 +181,8 @@ var WGT_REMOTE = (function () {
     homeCurRow = 0;
     homeCurCol = 0;
     homeRememberedCol = 0;
+    lastRowsY = -1;
+    cachedRowCount = 0;
   }
 
   function focusHomeCell(r, c) {
@@ -206,20 +212,28 @@ var WGT_REMOTE = (function () {
     // Promote GPU layer ONLY for the active row's horizontal track
     setActiveGpuRow(rowObj.innerEl || null);
 
-    // GPU Horizontal translate3d for active shelf
+    // GPU Horizontal translate3d with 1-card look-ahead (Netflix-style context)
     if (rowObj.innerEl) {
-      var tx = Math.min(rowObj.maxScrollX || 0, Math.max(0, colIdx * (rowObj.cardStep || 232)));
+      var step = rowObj.cardStep || 232;
+      var rawTx = colIdx <= 0 ? 0 : (colIdx - 1) * step;
+      var tx = Math.min(rowObj.maxScrollX || 0, Math.max(0, rawTx));
       var hTr = 'translate3d(-' + Math.round(tx) + 'px, 0, 0)';
-      rowObj.innerEl.style.webkitTransform = hTr;
-      rowObj.innerEl.style.transform = hTr;
+      if (rowObj.innerEl.__nfTx !== hTr) {
+        rowObj.innerEl.__nfTx = hTr;
+        rowObj.innerEl.style.webkitTransform = hTr;
+        rowObj.innerEl.style.transform = hTr;
+      }
     }
 
-    // GPU Vertical translate3d for Home rows container
+    // GPU Vertical translate3d for Home rows container (only when the row changes)
     if (homeGrid.rowsInnerEl) {
-      var ty = rowObj.topOffset || 0;
-      var vTr = 'translate3d(0, -' + Math.round(ty) + 'px, 0)';
-      homeGrid.rowsInnerEl.style.webkitTransform = vTr;
-      homeGrid.rowsInnerEl.style.transform = vTr;
+      var ty = Math.round(rowObj.topOffset || 0);
+      if (lastRowsY !== ty) {
+        lastRowsY = ty;
+        var vTr = 'translate3d(0, -' + ty + 'px, 0)';
+        homeGrid.rowsInnerEl.style.webkitTransform = vTr;
+        homeGrid.rowsInnerEl.style.transform = vTr;
+      }
     }
 
     if (callbacks.onFocusChange) {
@@ -348,6 +362,36 @@ var WGT_REMOTE = (function () {
       }
     }
     return out;
+  }
+
+  // Single-pass candidate measurement: 1 getBoundingClientRect + 1 getComputedStyle per node,
+  // scroll offsets read exactly once (instead of twice per candidate).
+  function collectCandidates() {
+    var scope = getScopeRoot();
+    if (!scope || !scope.querySelectorAll) return { els: [], rects: [] };
+    var raw = scope.querySelectorAll('.nf-focusable');
+    var sx = getScrollX();
+    var sy = getScrollY();
+    var inPlayer = WGT_PLAYER.isActive();
+    var els = [];
+    var rects = [];
+
+    for (var i = 0; i < raw.length; i++) {
+      var el = raw[i];
+      if (!el || !el.getBoundingClientRect || !isInDocument(el)) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) continue;
+
+      var absolute = inPlayer || findAncestorById(el, 'nf-rail') || findAncestorById(el, 'nf-modal');
+      els.push(el);
+      rects.push(absolute
+        ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+        : { left: r.left + sx, top: r.top + sy, right: r.right + sx, bottom: r.bottom + sy, width: r.width, height: r.height });
+    }
+
+    return { els: els, rects: rects };
   }
 
   function toAbsRect(el) {
@@ -544,7 +588,8 @@ var WGT_REMOTE = (function () {
       if (moveHomeFast(direction)) return;
     }
 
-    var candidates = getCandidates();
+    var measured = collectCandidates();
+    var candidates = measured.els;
     if (!candidates.length) return;
 
     if (!currentEl || !isVisible(currentEl)) {
@@ -634,7 +679,8 @@ var WGT_REMOTE = (function () {
         if (!isNaN(gIdx) && gIdx >= 0) {
           var epBtns = epGridEl.querySelectorAll('.nf-ep-btn');
           var epTotal = epBtns.length;
-          var COLS = 8;
+          var colsAttr = epGridEl.getAttribute ? epGridEl.getAttribute('data-cols') : null;
+          var COLS = parseInt(colsAttr, 10) || 8;
           if (direction === 'left') {
             if (gIdx % COLS > 0) {
               setFocus(epBtns[gIdx - 1]);
@@ -683,7 +729,7 @@ var WGT_REMOTE = (function () {
         continue;
       }
       filtered.push(cand);
-      rects.push(toAbsRect(cand));
+      rects.push(measured.rects[i]);
     }
 
     var nextIdx = WGT_SPATIAL.findNextIndex(curRect, rects, direction);

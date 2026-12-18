@@ -1,24 +1,36 @@
 /*
- * AnimeVietsub TV v2.0 - Unified JSON API Normalizer (Strict ES5)
+ * AnimeTV v2.3.0 - Unified JSON API Normalizer (Strict ES5)
  * Normalizes KKPhim (phimapi.com), OPhim (ophim1.com), and NguonC (phim.nguonc.com)
  */
 
 var WGT_PARSER = (function () {
   function trim(s) {
-    return String(s || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.collapseSpace) {
+      return WGT_UTILS.collapseSpace(s);
+    }
+    return String(s === null || typeof s === 'undefined' ? '' : s)
+      .replace(/\s+/g, ' ')
+      .replace(/^\s+|\s+$/g, '');
   }
 
   function stripHtml(html) {
-    var s = String(html || '')
+    var s = String(html === null || typeof html === 'undefined' ? '' : html)
       .replace(/<br\s*\/?>/gi, ' ')
       .replace(/<\/p>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#039;/gi, "'")
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>');
+      .replace(/<\/div>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ');
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.decodeHtmlEntities) {
+      s = WGT_UTILS.decodeHtmlEntities(s);
+    } else {
+      s = s
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0*39;/gi, "'")
+        .replace(/&apos;/gi, "'")
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>');
+    }
     return trim(s);
   }
 
@@ -46,7 +58,10 @@ var WGT_PARSER = (function () {
     if (!arr || Object.prototype.toString.call(arr) !== '[object Array]') return '';
     var out = [];
     for (var i = 0; i < arr.length; i++) {
-      if (arr[i] && arr[i].name) out.push(trim(arr[i].name));
+      if (arr[i] && arr[i].name) {
+        var name = trim(arr[i].name);
+        if (name) out.push(name);
+      }
     }
     return out.join(', ');
   }
@@ -74,10 +89,10 @@ var WGT_PARSER = (function () {
   function normalizeCard(item, providerId, cdnHost) {
     if (!item) return null;
     var slug = trim(item.slug || '');
-    var title = trim(item.name || item.title || '');
+    var title = stripHtml(item.name || item.title || '');
     if (!slug || !title) return null;
 
-    var originTitle = trim(item.origin_name || item.original_name || '');
+    var originTitle = stripHtml(item.origin_name || item.original_name || '');
     var posterRaw = item.poster_url || item.thumb_url || '';
     var backdropRaw = item.thumb_url || item.poster_url || '';
 
@@ -87,7 +102,7 @@ var WGT_PARSER = (function () {
     var epTotal = trim(item.episode_total || item.total_episodes || '');
     var quality = trim(item.quality || 'HD');
     var lang = trim(item.lang || item.language || 'Vietsub');
-    var year = item.year ? String(item.year) : '';
+    var year = item.year ? trim(String(item.year)) : '';
     var type = trim(item.type || '');
     var categories = joinNames(item.category);
     var epCount = parseEpisodeCount(epCur, epTotal, type);
@@ -133,7 +148,7 @@ var WGT_PARSER = (function () {
 
     var title = fallbackTitle || 'Danh s\u00e1ch Anime';
     if (dataNode && dataNode.titlePage) {
-      title = trim(dataNode.titlePage);
+      title = stripHtml(dataNode.titlePage);
     }
 
     var currentPage = 1;
@@ -171,12 +186,12 @@ var WGT_PARSER = (function () {
       ? json.data.APP_DOMAIN_CDN_IMAGE
       : def.defaultImgHost;
 
-    var title = trim(movie.name || movie.title || '');
-    var originTitle = trim(movie.origin_name || movie.original_name || '');
+    var title = stripHtml(movie.name || movie.title || '');
+    var originTitle = stripHtml(movie.origin_name || movie.original_name || '');
     var poster = resolveImage(movie.poster_url || movie.thumb_url || '', cdnHost);
     var backdrop = resolveImage(movie.thumb_url || movie.poster_url || '', cdnHost) || poster;
     var description = stripHtml(movie.content || movie.description || '');
-    var year = movie.year ? String(movie.year) : '';
+    var year = movie.year ? trim(String(movie.year)) : '';
     var time = trim(movie.time || '');
     var quality = trim(movie.quality || 'HD');
     var lang = trim(movie.lang || movie.language || 'Vietsub');
@@ -196,7 +211,7 @@ var WGT_PARSER = (function () {
     for (var s = 0; s < rawServers.length; s++) {
       var srv = rawServers[s];
       if (!srv) continue;
-      var sName = trim(srv.server_name || ('Server #' + (s + 1)));
+      var sName = stripHtml(srv.server_name || ('Server #' + (s + 1)));
       var rawList = srv.server_data || srv.items || [];
       if (Object.prototype.toString.call(rawList) !== '[object Array]') continue;
 
@@ -207,11 +222,11 @@ var WGT_PARSER = (function () {
         var m3u8 = trim(ep.link_m3u8 || ep.m3u8 || '');
         var embed = trim(ep.link_embed || ep.embed || '');
         if (!m3u8 && !embed) continue;
-        var epName = trim(ep.name || String(e + 1));
+        var epName = stripHtml(ep.name || String(e + 1));
         episodes.push({
-          index: e,
+          index: episodes.length,
           name: epName,
-          slug: trim(ep.slug || ('tap-' + (e + 1))),
+          slug: trim(ep.slug || ('tap-' + (episodes.length + 1))),
           m3u8: m3u8,
           embed: embed
         });
@@ -259,6 +274,7 @@ var WGT_PARSER = (function () {
   return {
     getProviderDef: getProviderDef,
     parseList: parseList,
-    parseDetail: parseDetail
+    parseDetail: parseDetail,
+    stripHtml: stripHtml
   };
 })();

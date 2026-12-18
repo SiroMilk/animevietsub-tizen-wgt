@@ -11,8 +11,12 @@
   <!-- Overlay backdrop when Left Rail expands (opacity-only, never shifts layout) -->
   <div id="nf-rail-backdrop"></div>
 
-  <!-- Collapsible Left Icon Rail (84px idle -> 240px overlay on focus) -->
+  <!-- Subtle 10-foot Clock (top-right safe area, hidden during playback) -->
+  <div id="nf-clock" aria-hidden="true"></div>
+
+  <!-- Collapsible Left Icon Rail (84px idle -> 240px GPU slide overlay on focus) -->
   <aside id="nf-rail">
+    <div class="nf-rail-panel" id="nf-rail-panel"></div>
     <div class="nf-rail-head">
       <div class="nf-logo" id="nf-logo">A<span>V</span></div>
       <div class="nf-logo-full">Anime<span>TV</span></div>
@@ -73,8 +77,12 @@
     </div>
 
     <div id="nf-player-buffering" class="nf-player-buffering" style="display:none;">
-      <div class="nf-spinner"></div>
+      <div class="nf-spinner" id="nf-buffer-spinner"></div>
       <div class="nf-state-text" id="nf-buffer-text">&#272;ang k&#7871;t n&#7889;i lu&#7891;ng video...</div>
+      <div class="nf-player-err-actions" id="nf-player-err-actions" style="display:none;">
+        <button type="button" class="nf-btn nf-btn-white nf-focusable" id="nf-err-switch-srv">&#272;&#7893;i Server kh&aacute;c</button>
+        <button type="button" class="nf-btn nf-btn-glass nf-focusable" id="nf-err-back">Quay l&#7841;i</button>
+      </div>
     </div>
 
     <div id="nf-seek-badge" class="nf-seek-badge" style="display:none;">+10s</div>
@@ -109,7 +117,10 @@
           <div class="nf-osd-title" id="nf-osd-title">Anime Title</div>
           <div class="nf-osd-sub" id="nf-osd-sub">T&#7853;p 01 &bull; Vietsub</div>
         </div>
-        <div class="nf-osd-engine" id="nf-osd-engine">AVPlay HW</div>
+        <div class="nf-osd-top-right">
+          <div class="nf-osd-end-time" id="nf-osd-end-time" style="display:none;"></div>
+          <div class="nf-osd-engine" id="nf-osd-engine">AVPlay HW</div>
+        </div>
       </div>
 
       <div class="nf-osd-bottom">
@@ -157,13 +168,14 @@
       </div>
     </div>
 
-    <!-- Slide-up Episode & Server Drawer inside Player -->
+    <!-- Slide-up Episode & Server Drawer inside Player (24-ep chunk tabs for large series) -->
     <div id="nf-ep-drawer" class="nf-ep-drawer" style="display:none;">
       <div class="nf-drawer-head">
         <div class="nf-drawer-title" id="nf-drawer-title">Ch&#7885;n t&#7853;p &amp; Server</div>
         <button type="button" class="nf-osd-btn nf-focusable" id="nf-drawer-close">&#272;&oacute;ng</button>
       </div>
       <div class="nf-drawer-servers" id="nf-drawer-servers"></div>
+      <div class="nf-drawer-tabs" id="nf-drawer-tabs" style="display:none;"></div>
       <div class="nf-drawer-grid" id="nf-drawer-grid"></div>
     </div>
   </section>
@@ -183,6 +195,7 @@
   <!-- Non-blocking Toast -->
   <div id="nf-toast" style="display:none;"></div>
 
+  <script type="text/javascript" src="js/utils.js"></script>
   <script type="text/javascript" src="js/config.js"></script>
   <script type="text/javascript" src="js/storage.js"></script>
   <script type="text/javascript" src="js/spatial.js"></script>

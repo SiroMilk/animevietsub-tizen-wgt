@@ -1,10 +1,10 @@
 /*
- * AnimeVietsub TV v2.1 - Configuration, Clean JSON Providers & Key Codes (Strict ES5)
+ * AnimeTV v2.3.0 - Configuration, Clean JSON Providers, Themes & Key Codes (Strict ES5)
  * Target: Samsung Tizen 3.0 (Chromium 47) & Tizen 4.0+ (Chromium 56+)
  */
 
 var WGT_CONFIG = {
-  version: '2.2.1',
+  version: '2.3.0',
   debugPerf: false,
 
   providers: [
@@ -43,7 +43,37 @@ var WGT_CONFIG = {
     }
   ],
 
-  requestTimeoutMs: 14000,
+  popularSearches: [
+    'One Piece',
+    'Frieren',
+    'Naruto',
+    'Conan',
+    'Solo Leveling',
+    'Jujutsu Kaisen',
+    'Attack on Titan',
+    'Code Geass'
+  ],
+
+  requestTimeoutMs: 9000,
+  searchTimeoutMs: 6500,
+  franchiseTimeoutMs: 4000,
+
+  cacheTtl: {
+    home: 300000,
+    catalog: 300000,
+    detail: 600000,
+    search: 180000
+  },
+
+  limits: {
+    historyMax: 24,
+    myListMax: 80,
+    recentSearchMax: 10,
+    watchedMaxShows: 100,
+    apiCacheMax: 48,
+    franchiseCacheMax: 40,
+    heroPreloadMax: 24
+  },
 
   storageKeys: {
     provider: 'avswgt_v2_provider',
@@ -53,6 +83,7 @@ var WGT_CONFIG = {
     myList: 'avswgt_v2_mylist',
     watched: 'avswgt_v2_watched',
     franchiseSort: 'avswgt_v2_franchise_sort',
+    prefs: 'avswgt_v2_prefs',
     schemaVersion: 'avswgt_v2_schema'
   },
 

@@ -7,6 +7,27 @@
   var currentRoute = null;
   var toastTimer = null;
   var homeCache = null;
+  var clockTimer = null;
+  var HOME_CACHE_TTL_MS = (WGT_CONFIG.cacheTtl && WGT_CONFIG.cacheTtl.home) || 300000;
+
+  function updateClock() {
+    var el = document.getElementById('nf-clock');
+    if (!el) return;
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.formatClock) {
+      el.textContent = WGT_UTILS.formatClock();
+    } else {
+      var d = new Date();
+      var hh = d.getHours();
+      var mm = d.getMinutes();
+      el.textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+  }
+
+  function startClock() {
+    updateClock();
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(updateClock, 30000);
+  }
 
   function showToast(msg, durationMs) {
     var el = document.getElementById('nf-toast');
@@ -156,7 +177,7 @@
       WGT_STORAGE.getMyList(),
       {
         onQuickPlay: function (card) {
-          var prog = WGT_STORAGE.getSavedProgress(card.slug);
+          var prog = WGT_STORAGE.getSavedProgress(card.slug, card.providerId);
           quickPlayCard(card, prog);
         },
         onResumeItem: function (item) {
@@ -186,7 +207,8 @@
 
     if (route.type === 'home') {
       setActiveRail('home');
-      if (homeCache && homeCache.providerId === WGT_API.getProviderId()) {
+      var homeFresh = homeCache && homeCache.fetchedAt && (Date.now() - homeCache.fetchedAt) < HOME_CACHE_TTL_MS;
+      if (homeCache && homeFresh && homeCache.providerId === WGT_API.getProviderId()) {
         paintHome(homeCache, !!restoring, route.savedFocus);
         return;
       }
@@ -291,6 +313,11 @@
         },
         onOpenDetail: function (card) {
           pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
+        },
+        onClearRecent: function () {
+          WGT_STORAGE.clearRecentSearches();
+          showToast('\u0110\u00e3 x\u00f3a l\u1ecbch s\u1eed t\u00ecm ki\u1ebfm');
+          renderRoute(route, false);
         }
       };
 
@@ -299,7 +326,6 @@
         WGT_REMOTE.focusSelector('#nf-search-input');
         return;
       }
-
       WGT_VIEWS.renderLoading('\u0110ang t\u00ecm "' + q + '" tr\u00ean c\u1ea3 3 ngu\u1ed3n...');
       WGT_API.searchAnime(
         q,
@@ -334,7 +360,7 @@
             return;
           }
           updateProviderBadge(detail.providerId);
-          var savedProg = WGT_STORAGE.getSavedProgress(detail.slug);
+          var savedProg = WGT_STORAGE.getSavedProgress(detail.slug, detail.providerId);
           var sIdx = typeof route.serverIdx === 'number'
             ? route.serverIdx
             : (savedProg ? (savedProg.serverIdx || 0) : 0);
@@ -439,6 +465,12 @@
         onClearMyList: function () {
           WGT_STORAGE.clearMyList();
           showToast('\u0110\u00e3 x\u00f3a Danh s\u00e1ch c\u1ee7a t\u00f4i');
+        },
+        onTogglePref: function (key, value) {
+          WGT_STORAGE.setPref(key, value);
+          showToast(value ? 'B\u1eadt: ' + (key === 'autoNextEp' ? 'T\u1ef1 chuy\u1ec3n t\u1eadp' : 'T\u1ef1 b\u1ecf qua Intro') : 'T\u1eaft: ' + (key === 'autoNextEp' ? 'T\u1ef1 chuy\u1ec3n t\u1eadp' : 'T\u1ef1 b\u1ecf qua Intro'));
+          renderRoute(route, false);
+          WGT_REMOTE.focusSelector('#nf-pref-' + (key === 'autoNextEp' ? 'autonext' : 'autointro'));
         }
       });
       WGT_REMOTE.focusSelector('#nf-theme-' + WGT_STORAGE.getTheme() + ', #nf-main .nf-btn');
@@ -476,6 +508,14 @@
     WGT_STORAGE.migrate();
     WGT_STORAGE.applyTheme(WGT_STORAGE.getTheme());
     updateProviderBadge(WGT_API.getProviderId());
+    startClock();
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && typeof WGT_STORAGE.flush === 'function') {
+          WGT_STORAGE.flush();
+        }
+      }, false);
+    }
     WGT_PLAYER.bindControls();
     bindRailAndModal();
     WGT_REMOTE.init({

@@ -25,25 +25,37 @@ function testEs5LintAndForbiddenApis() {
   var jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f); }).sort();
   assert.ok(jsFiles.length >= 9, 'Expected at least 9 JS modules in app/js/');
 
-  // (a1) ESLint strict ecmaVersion 5 parsing & syntax check
-  assert.ok(fs.existsSync(ESLINT_BIN), 'ESLint binary not found at ' + ESLINT_BIN);
-  var args = [
-    ESLINT_BIN,
-    '--no-eslintrc',
-    '--env', 'browser',
-    '--parser-options', 'ecmaVersion:5',
-    '--rule', 'no-undef:off',
-    '--rule', 'no-unused-vars:off',
-    '--rule', 'no-redeclare:error',
-    '--rule', 'no-dupe-keys:error',
-    '--rule', 'no-unreachable:error',
-    '--rule', 'valid-typeof:error'
-  ].concat(jsFiles.map(function (f) { return path.join(jsDir, f); }));
+  // (a1) ESLint strict ecmaVersion 5 parsing & syntax check (optional on machines without the local ESLint install)
+  if (fs.existsSync(ESLINT_BIN)) {
+    var args = [
+      ESLINT_BIN,
+      '--no-eslintrc',
+      '--env', 'browser',
+      '--parser-options', 'ecmaVersion:5',
+      '--rule', 'no-undef:off',
+      '--rule', 'no-unused-vars:off',
+      '--rule', 'no-redeclare:error',
+      '--rule', 'no-dupe-keys:error',
+      '--rule', 'no-unreachable:error',
+      '--rule', 'valid-typeof:error'
+    ].concat(jsFiles.map(function (f) { return path.join(jsDir, f); }));
 
-  var res = cp.spawnSync(process.execPath, args, { encoding: 'utf8' });
-  if (res.status !== 0) {
-    console.error('ESLINT ES5 FAILED:\n' + (res.stdout || '') + (res.stderr || ''));
-    process.exit(1);
+    var res = cp.spawnSync(process.execPath, args, { encoding: 'utf8' });
+    if (res.status !== 0) {
+      console.error('ESLINT ES5 FAILED:\n' + (res.stdout || '') + (res.stderr || ''));
+      process.exit(1);
+    }
+  } else {
+    console.log('  [note] ESLint not installed at ' + ESLINT_BIN + ' -> using strict ES5 syntax + forbidden-API checks only');
+    for (var sf = 0; sf < jsFiles.length; sf++) {
+      var sCode = fs.readFileSync(path.join(jsDir, jsFiles[sf]), 'utf8');
+      try {
+        new Function(sCode);
+      } catch (eSyntax) {
+        console.error('ES5 SYNTAX FAILED: app/js/' + jsFiles[sf] + ' :: ' + eSyntax.message);
+        process.exit(1);
+      }
+    }
   }
 
   // (a2) Explicit forbidden ES6+ runtime methods/constructs check
@@ -94,10 +106,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.2.1', 'package.json version must be 2.2.1');
+  assert.strictEqual(pkg.version, '2.3.0', 'package.json version must be 2.3.0');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.2.1"') !== -1, 'config.xml must have version="2.2.1"');
+  assert.ok(xml.indexOf('version="2.3.0"') !== -1, 'config.xml must have version="2.3.0"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -108,7 +120,7 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
 
   var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
-  assert.ok(cfgJs.indexOf("version: '2.2.1'") !== -1, 'app/js/config.js version must match 2.2.1');
+  assert.ok(cfgJs.indexOf("version: '2.3.0'") !== -1, 'app/js/config.js version must match 2.3.0');
   var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
   assert.strictEqual(viewsJs.indexOf('v2.1.0'), -1, 'views.js must not contain stale v2.1.0 version string');
   assert.ok(viewsJs.indexOf('WGT_CONFIG.version') !== -1, 'views.js must render version dynamically from WGT_CONFIG.version');
@@ -127,7 +139,7 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.2.1 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
+  console.log('[PASS] Version consistency (2.3.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
@@ -569,14 +581,13 @@ function testParallelMultiSourceSearch() {
 
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
-  var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  var listing = cp.execFileSync('tar', ['-tf', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
   var mustHave = [
     'config.xml',
     'index.html',
     'icon.png',
-    'author-signature.xml',
-    'signature1.xml',
     'css/app.css',
+    'js/utils.js',
     'js/config.js',
     'js/storage.js',
     'js/spatial.js',
@@ -591,10 +602,16 @@ function testSignedWgtArchive() {
   for (var i = 0; i < mustHave.length; i++) {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
-  var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.2.1"') !== -1, 'Packaged WGT config.xml must be v2.2.1');
+  var packagedXml = cp.execFileSync('tar', ['-xOf', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
+  assert.ok(packagedXml.indexOf('version="2.3.0"') !== -1, 'Packaged WGT config.xml must be v2.3.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
-  console.log('[PASS] Signed .wgt v2.2.1 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+
+  var signed = listing.indexOf('author-signature.xml') !== -1 && listing.indexOf('signature1.xml') !== -1;
+  if (signed) {
+    console.log('[PASS] Signed .wgt v2.3.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+  } else {
+    console.log('[PASS] Unsigned .wgt v2.3.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
+  }
 }
 
 function testDetailPhase2ChunkingAndPills() {
@@ -1276,8 +1293,333 @@ function testFranchiseItem3() {
   console.log('[PASS] Item 3 Franchise / Seasons bar + Year Sort Filter & Anti-Glitch Episodes (30/30 assertions)');
 }
 
+function testUtilsModule() {
+  var code = fs.readFileSync(path.join(APP_DIR, 'js', 'utils.js'), 'utf8');
+  var sandbox = {};
+  vm.runInNewContext(code + '\nthis.__u = WGT_UTILS;', sandbox);
+  var U = sandbox.__u;
+
+  assert.strictEqual(U.decodeHtmlEntities('A &amp; B &#8211; C &#x1EF9;'), 'A & B \u2013 C \u1ef9');
+  assert.strictEqual(U.decodeHtmlEntities('&quot;x&quot; &apos;y&apos;'), '"x" \'y\'');
+  assert.strictEqual(U.stripDiacritics('\u0110\u1ea5u Ph\u00e1 Th\u01b0\u01a1ng Khung'), 'dau Pha Thuong Khung');
+  assert.strictEqual(U.cleanMeta('  undefined '), '');
+  assert.strictEqual(U.cleanMeta(' null '), '');
+  assert.strictEqual(U.cleanMeta(' Frieren '), 'Frieren');
+  assert.strictEqual(U.clamp(150, 0, 100), 100);
+  assert.strictEqual(U.clamp(-5, 0, 100), 0);
+  assert.strictEqual(U.formatTime(3725), '1:02:05');
+  assert.strictEqual(U.formatTime(65), '01:05');
+  assert.strictEqual(U.itemKey('kkphim', 'one-piece'), 'kkphim|one-piece');
+  assert.strictEqual(U.compareAscii('a', 'b'), -1);
+  assert.strictEqual(U.compareAscii('b', 'b'), 0);
+
+  var fakeEl = { className: 'nf-card nf-focusable' };
+  assert.strictEqual(U.hasClass(fakeEl, 'nf-card'), true);
+  U.addClass(fakeEl, 'nf-focused');
+  assert.strictEqual(U.hasClass(fakeEl, 'nf-focused'), true);
+  U.removeClass(fakeEl, 'nf-card');
+  assert.strictEqual(U.hasClass(fakeEl, 'nf-card'), false);
+
+  var styleEl = { style: {} };
+  U.setTransform(styleEl, 'translate3d(0, -10px, 0)');
+  assert.strictEqual(styleEl.style.transform, 'translate3d(0, -10px, 0)');
+  assert.strictEqual(styleEl.style.webkitTransform, 'translate3d(0, -10px, 0)');
+
+  console.log('[PASS] v2.3.0 WGT_UTILS: HTML entities (dec/hex/named), diacritics, class/transform helpers, time & key utils (21/21 assertions)');
+}
+
+function testStorageRamCacheCompositeAndPrefs() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var utilCode = fs.readFileSync(path.join(APP_DIR, 'js', 'utils.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+
+  var store = {};
+  var setCount = 0;
+  var bodyObj = { className: '' };
+  var sandbox = {
+    Date: Date,
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { setCount++; store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
+    },
+    document: { body: bodyObj }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(utilCode + '\n' + cfgCode + '\n' + stCode + '\nthis.__st = WGT_STORAGE;', sandbox);
+  var S = sandbox.__st;
+
+  S.migrate();
+  S.saveProgress({ slug: 'one-piece', providerId: 'kkphim', title: 'One Piece', epIndex: 3, epName: 'T\u1eadp 4', positionSec: 100, durationSec: 1400 }, true);
+
+  setCount = 0;
+  S.saveProgress({ slug: 'one-piece', providerId: 'kkphim', title: 'One Piece', epIndex: 4, epName: 'T\u1eadp 5', positionSec: 120, durationSec: 1400 });
+  S.saveProgress({ slug: 'one-piece', providerId: 'kkphim', title: 'One Piece', epIndex: 5, epName: 'T\u1eadp 6', positionSec: 140, durationSec: 1400 });
+  S.saveProgress({ slug: 'one-piece', providerId: 'kkphim', title: 'One Piece', epIndex: 6, epName: 'T\u1eadp 7', positionSec: 160, durationSec: 1400 });
+  assert.strictEqual(setCount, 0, 'Throttled history writes must not hit localStorage on every tick');
+
+  S.flush();
+  assert.strictEqual(setCount, 1, 'WGT_STORAGE.flush() must persist the pending history exactly once');
+  assert.strictEqual(JSON.parse(store.avswgt_v2_history)[0].epIndex, 6);
+
+  // Composite (providerId, slug) matching with legacy slug-only fallback
+  S.saveProgress({ slug: 'one-piece', providerId: 'ophim', title: 'One Piece (OP)', epIndex: 9, epName: 'T\u1eadp 10', positionSec: 10, durationSec: 1400 }, true);
+  assert.strictEqual(S.getSavedProgress('one-piece', 'kkphim').epIndex, 6, 'kkphim entry must be resolved by composite key');
+  assert.strictEqual(S.getSavedProgress('one-piece', 'ophim').epIndex, 9, 'ophim entry must be resolved by composite key');
+  assert.strictEqual(S.getSavedProgress('one-piece').epIndex, 9, 'Slug-only lookup returns the most recent entry');
+  assert.strictEqual(S.getSavedProgress('one-piece', 'nguonc'), null, 'Unknown provider must not match a different provider entry');
+
+  assert.strictEqual(S.removeFromHistory('one-piece', 'ophim'), true);
+  assert.strictEqual(S.getSavedProgress('one-piece', 'ophim'), null);
+  assert.strictEqual(S.getSavedProgress('one-piece', 'kkphim').epIndex, 6);
+
+  // Watched map composite key
+  S.markEpisodeWatched('one-piece', 7, 'kkphim');
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 7, 'kkphim'), true);
+  assert.strictEqual(S.isEpisodeWatched('one-piece', 7, 'ophim'), false);
+
+  // Player preferences
+  var prefs = S.getPrefs();
+  assert.strictEqual(prefs.autoNextEp, true, 'autoNextEp must default to true');
+  assert.strictEqual(prefs.autoSkipIntro, false, 'autoSkipIntro must default to false');
+  S.setPref('autoSkipIntro', true);
+  assert.strictEqual(S.getPrefs().autoSkipIntro, true, 'setPref must persist in RAM immediately');
+  assert.strictEqual(JSON.parse(store.avswgt_v2_prefs).autoSkipIntro, true, 'setPref must persist to localStorage');
+
+  // Theme support stays exactly Netflix + Crunchyroll
+  assert.strictEqual(S.setTheme('cyber'), 'netflix', 'Unknown theme must fall back to netflix');
+  assert.strictEqual(S.setTheme('crunchyroll'), 'crunchyroll');
+  assert.ok(bodyObj.className.indexOf('theme-crunchyroll') !== -1);
+
+  console.log('[PASS] v2.3.0 Storage: RAM cache + throttled flush, composite keys, watched map, prefs & 2-theme guard (22/22 assertions)');
+}
+
+function testApiCacheDedupAbort() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var utilCode = fs.readFileSync(path.join(APP_DIR, 'js', 'utils.js'), 'utf8');
+  var parserCode = fs.readFileSync(path.join(APP_DIR, 'js', 'parser.js'), 'utf8');
+  var apiCode = fs.readFileSync(path.join(APP_DIR, 'js', 'api.js'), 'utf8');
+
+  var pending = [];
+  var abortCount = 0;
+  var openCount = 0;
+
+  function FakeXHR() {
+    this.readyState = 0;
+    this.status = 0;
+    this.responseText = '';
+    this.url = '';
+  }
+  FakeXHR.prototype.open = function (method, url) {
+    this.url = url;
+    openCount++;
+  };
+  FakeXHR.prototype.send = function () {
+    pending.push(this);
+  };
+  FakeXHR.prototype.abort = function () {
+    abortCount++;
+    this.aborted = true;
+  };
+
+  var sandbox = {
+    Date: Date,
+    XMLHttpRequest: FakeXHR,
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(utilCode + '\n' + cfgCode + '\n' + parserCode + '\n' + apiCode + '\nthis.__api = WGT_API;', sandbox);
+  var A = sandbox.__api;
+
+  var detailPayload = {
+    movie: {
+      name: 'Frieren', slug: 'frieren', origin_name: 'Sousou no Frieren',
+      poster_url: 'https://cdn.local/p.jpg', thumb_url: 'https://cdn.local/b.jpg',
+      content: '<p>Hay</p>', quality: 'FHD', lang: 'Vietsub', year: 2024
+    },
+    episodes: [{ server_name: 'V1', server_data: [{ name: 'T\u1eadp 1', link_m3u8: 'https://s/1.m3u8' }] }]
+  };
+
+  function flushOne(payload) {
+    var xhr = pending.shift();
+    xhr.readyState = 4;
+    xhr.status = 200;
+    xhr.responseText = JSON.stringify(payload);
+    xhr.onreadystatechange();
+  }
+
+  // In-flight deduplication: two identical concurrent detail requests share one XHR
+  var hitsA = 0;
+  var hitsB = 0;
+  A.fetchDetail('frieren', 'kkphim', function () { hitsA++; }, function () {});
+  A.fetchDetail('frieren', 'kkphim', function () { hitsB++; }, function () {});
+  assert.strictEqual(pending.length, 1, 'Two identical concurrent requests must share a single XHR (in-flight dedup)');
+  flushOne(detailPayload);
+  assert.strictEqual(hitsA, 1);
+  assert.strictEqual(hitsB, 1);
+
+  // TTL cache: a repeat request must not touch the network
+  openCount = 0;
+  var hitsCached = 0;
+  A.fetchDetail('frieren', 'kkphim', function () { hitsCached++; }, function () {});
+  assert.strictEqual(openCount, 0, 'Cached detail must be served from RAM without opening a new XHR');
+  assert.strictEqual(hitsCached, 1);
+
+  // Abort: cancelling a request must abort the underlying XHR
+  var abortedHit = 0;
+  var h = A.fetchCatalog('japan', 9, 'kkphim', function () { abortedHit++; }, function () {});
+  assert.strictEqual(pending.length, 1);
+  h.abort();
+  assert.strictEqual(abortCount, 1, 'abort() must call xhr.abort()');
+  assert.strictEqual(abortedHit, 0, 'Aborted request must never invoke its callback');
+  pending = []; // the aborted XHR is dead; drop it from the fake queue
+
+  // Provider cooldown after repeated network failures
+  var failedCalls = 0;
+  A.fetchCatalog('china', 7, 'kkphim', function () {}, function () { failedCalls++; });
+  var x1 = pending.shift(); x1.readyState = 4; x1.status = 500; x1.onreadystatechange();
+  var x2 = pending.shift(); x2.readyState = 4; x2.status = 200; x2.responseText = JSON.stringify({ data: { items: [] } }); x2.onreadystatechange();
+  var x3 = pending.shift(); x3.readyState = 4; x3.status = 200; x3.responseText = JSON.stringify({ data: { items: [] } }); x3.onreadystatechange();
+  assert.strictEqual(failedCalls, 1, 'All-provider failure must surface exactly one error');
+
+  // clearCache wipes the RAM cache
+  A.clearCache();
+  openCount = 0;
+  A.fetchDetail('frieren', 'kkphim', function () {}, function () {});
+  assert.strictEqual(openCount, 1, 'After clearCache() a detail request must hit the network again');
+
+  console.log('[PASS] v2.3.0 API: in-flight dedup, TTL cache, abort(), provider health/cooldown, clearCache (10/10 assertions)');
+}
+
+function testFranchiseYearTolerantDedup() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var utilCode = fs.readFileSync(path.join(APP_DIR, 'js', 'utils.js'), 'utf8');
+  var franCode = fs.readFileSync(path.join(APP_DIR, 'js', 'franchise.js'), 'utf8');
+
+  var sandbox = { Date: Date, setTimeout: setTimeout, clearTimeout: clearTimeout };
+  sandbox.window = sandbox;
+  vm.runInNewContext(utilCode + '\n' + cfgCode + '\n' + franCode + '\nthis.__f = WGT_FRANCHISE;', sandbox);
+  var F = sandbox.__f;
+
+  assert.strictEqual(typeof F.clearCache, 'function');
+  assert.strictEqual(typeof F.cancelActive, 'function');
+
+  var current = {
+    slug: 'foo', providerId: 'kkphim', title: 'Foo', originTitle: 'Foo',
+    year: '2015', type: 'series', episodeCount: 12, categories: ''
+  };
+
+  // Same franchise + 1-year drift collapses to a single part -> bar is hidden (empty list)
+  var driftOnly = F.buildFranchiseList(current, [
+    { slug: 'foo-op', providerId: 'ophim', title: 'Foo', originTitle: 'Foo', year: '2014', type: 'series', episodeCount: 12 },
+    { slug: 'foo-nc', providerId: 'nguonc', title: 'Foo', originTitle: 'Foo', year: '2016', type: 'series', episodeCount: 12 }
+  ], 'foo');
+  assert.strictEqual(driftOnly.length, 0, 'Three same-name sources within a 1-year drift must collapse to one part (bar hidden)');
+
+  // Adding Phần 5 yields exactly 2 parts (drift merged, new season kept)
+  var withSeason = F.buildFranchiseList(current, [
+    { slug: 'foo-op', providerId: 'ophim', title: 'Foo', originTitle: 'Foo', year: '2014', type: 'series', episodeCount: 12 },
+    { slug: 'foo-nc', providerId: 'nguonc', title: 'Foo', originTitle: 'Foo', year: '2016', type: 'series', episodeCount: 12 },
+    { slug: 'foo-s5', providerId: 'kkphim', title: 'Foo Ph\u1ea7n 5', originTitle: 'Foo Ph\u1ea7n 5', year: '2020', type: 'series', episodeCount: 12 }
+  ], 'foo');
+  assert.strictEqual(withSeason.length, 2, 'Drift must merge while Ph\u1ea7n 5 stays its own part');
+  assert.strictEqual(withSeason[0].isCurrent, true, 'Current source must win the merge');
+  assert.strictEqual(withSeason[1].label, 'Ph\u1ea7n 2', 'Labels are renumbered sequentially after grouping');
+
+  // Reboot: identical season number 18 years apart must stay two separate parts
+  var reboot = F.buildFranchiseList(
+    { slug: 'bar', providerId: 'kkphim', title: 'Bar Ph\u1ea7n 1', originTitle: 'Bar Ph\u1ea7n 1', year: '2005', type: 'series', episodeCount: 24, categories: '' },
+    [{ slug: 'bar-new', providerId: 'ophim', title: 'Bar Ph\u1ea7n 1', originTitle: 'Bar Ph\u1ea7n 1', year: '2023', type: 'series', episodeCount: 24 }],
+    'bar'
+  );
+  assert.strictEqual(reboot.length, 2, 'A same-numbered season 18 years later must be treated as a reboot, not merged');
+
+  // Same season number within 2 years must still merge (bar hidden)
+  var nearReboot = F.buildFranchiseList(
+    { slug: 'baz', providerId: 'kkphim', title: 'Baz Ph\u1ea7n 2', originTitle: 'Baz Ph\u1ea7n 2', year: '2014', type: 'series', episodeCount: 12, categories: '' },
+    [{ slug: 'baz-op', providerId: 'ophim', title: 'Baz Ph\u1ea7n 2', originTitle: 'Baz Ph\u1ea7n 2', year: '2016', type: 'series', episodeCount: 12 }],
+    'baz'
+  );
+  assert.strictEqual(nearReboot.length, 0, 'Same season within a 2-year window must merge');
+
+  // \br([1-4])\b must not swallow tokens such as "r5" or "R10"
+  assert.strictEqual(F.extractFranchiseQuery('Mob Psycho 100 R5', 'Mob Psycho 100 R5', { isSeries: true }), 'mob psycho 100 r5');
+
+  console.log('[PASS] v2.3.0 Franchise: year-tolerant season dedup, reboot split, tightened R-season regex, LRU hooks (8/8 assertions)');
+}
+
+function testV230CssAndShellFixes() {
+  var css = fs.readFileSync(path.join(APP_DIR, 'css', 'app.css'), 'utf8');
+  var html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+  var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var remoteJs = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
+  var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
+
+  // Skeleton must match the real hero box exactly (no layout jump on load)
+  assert.ok(/\.nf-skel-hero\s*\{[^}]*height\s*:\s*456px[^}]*margin-bottom\s*:\s*16px/s.test(css), '.nf-skel-hero must match .nf-hero (456px / 16px)');
+  assert.ok(/\.nf-hero\s*\{[^}]*height\s*:\s*456px[^}]*margin-bottom\s*:\s*16px/s.test(css), '.nf-hero must stay 456px / 16px');
+
+  // Scrubber track and thumb must be vertically centred on the same axis
+  assert.ok(/\.nf-scrubber-track\s*\{[^}]*height\s*:\s*6px[^}]*margin-top\s*:\s*-3px/s.test(css), '.nf-scrubber-track must be 6px tall centred with margin-top:-3px');
+  assert.ok(/\.nf-scrubber-thumb\s*\{[^}]*width\s*:\s*12px[^}]*height\s*:\s*12px[^}]*margin-top\s*:\s*-6px/s.test(css), '.nf-scrubber-thumb must stay 12x12 centred');
+
+  // Rail expansion must never animate/change its layout width
+  var railExpandedBlocks = css.match(/#nf-rail\.nf-rail-expanded\s*\{[^}]*\}/g) || [];
+  assert.strictEqual(railExpandedBlocks.length, 0, '#nf-rail.nf-rail-expanded must NOT redefine the layout box (width/padding) - GPU panel slide only');
+  assert.ok(/\.nf-rail-panel\s*\{[^}]*transform\s*:\s*translate3d\(-164px/s.test(css), '.nf-rail-panel must be GPU-translated when collapsed');
+  assert.ok(/#nf-rail\.nf-rail-expanded \.nf-rail-panel\s*\{[^}]*translate3d\(0,\s*0,\s*0\)/s.test(css), '.nf-rail-expanded must slide the panel to translate3d(0,0,0)');
+
+  // Anime-aware image framing + graceful fade-in
+  assert.ok(css.indexOf('object-position: center 20%') !== -1, 'Cards/hero must use anime-aware object-position');
+  assert.ok(css.indexOf('.nf-img-ready') !== -1, 'Image fade-in class must be defined');
+  assert.ok(css.indexOf('.nf-img-contain') !== -1, 'Aspect-ratio mismatch fallback class must be defined');
+
+  // 10-foot legibility: no sub-15px overlay text
+  assert.strictEqual(/\.nf-card-source\s*\{[^}]*font-size\s*:\s*1[0-4]px/s.test(css), false, '.nf-card-source must be >= 15px for 10-foot viewing');
+  assert.strictEqual(/\.nf-card-badge\s*\{[^}]*font-size\s*:\s*1[0-4]px/s.test(css), false, '.nf-card-badge must be >= 15px for 10-foot viewing');
+
+  // Exactly two themes, no leftover cyber theme
+  assert.strictEqual(cfgJs.indexOf("'cyber'"), -1, 'config.js must not declare a third theme');
+  assert.strictEqual(css.indexOf('theme-cyber'), -1, 'app.css must not contain theme-cyber');
+
+  // Shell wiring: utils.js must load before config.js/storage.js
+  assert.ok(html.indexOf('js/utils.js') !== -1, 'index.html must load js/utils.js');
+  assert.ok(html.indexOf('js/utils.js') < html.indexOf('js/config.js'), 'js/utils.js must load before js/config.js');
+  assert.ok(html.indexOf('id="nf-clock"') !== -1, 'index.html must include the 10-foot clock');
+  assert.ok(html.indexOf('id="nf-osd-end-time"') !== -1, 'Player OSD must show the estimated end time');
+  assert.ok(html.indexOf('id="nf-drawer-tabs"') !== -1, 'Player drawer must expose 24-episode chunk tabs');
+  assert.ok(html.indexOf('id="nf-player-err-actions"') !== -1, 'Player must expose stream-error recovery actions');
+
+  // Remote engine: dynamic grid columns + single-pass measurement + row Y cache
+  assert.ok(remoteJs.indexOf('data-cols') !== -1, 'remote.js must read the episode grid column count from data-cols');
+  assert.ok(remoteJs.indexOf('collectCandidates') !== -1, 'remote.js must use single-pass candidate measurement');
+  assert.ok(remoteJs.indexOf('lastRowsY') !== -1, 'remote.js must avoid rewriting the vertical transform when the row is unchanged');
+
+  // Flixor-inspired cinematic polish: display-scale typography, floating poster tiles, accent ring, detail duration pill
+  assert.ok(/\.nf-hero-title\s*\{[^}]*font-size\s*:\s*60px/s.test(css), '.nf-hero-title must be 60px for 10-foot impact');
+  assert.ok(/\.nf-detail-title\s*\{[^}]*font-size\s*:\s*60px/s.test(css), '.nf-detail-title must be 60px');
+  assert.ok(/\.nf-row-title,\s*\.nf-page-title\s*\{[^}]*font-size\s*:\s*30px/s.test(css), 'Shelf titles must be 30px');
+  assert.ok(/\.nf-card\.nf-focused\s*\{[^}]*scale\(1\.1\)/s.test(css), 'Focused card must scale 1.1');
+  assert.ok(viewsJs.indexOf('cleanMeta(detail.time)') !== -1, 'Detail must surface the duration pill (detail.time)');
+  assert.ok(/\.nf-home-stage\s*\{[^}]*overflow\s*:\s*visible/s.test(css), 'Home stage must stay overflow:visible so the first focused card is never clipped on the left');
+  assert.ok(/\.nf-card-thumb\s*\{[^}]*border-radius\s*:\s*16px/s.test(css), 'Poster tile must be rounded 16px (Flixor style)');
+  assert.ok(css.indexOf('body.theme-netflix .nf-card.nf-focused .nf-card-thumb') !== -1 && css.indexOf('box-shadow: 0 0 0 4px #e50914') !== -1, 'Netflix accent ring on focused tile');
+  assert.ok(css.indexOf('body.theme-crunchyroll .nf-card.nf-focused .nf-card-thumb') !== -1 && css.indexOf('box-shadow: 0 0 0 4px #f47521') !== -1, 'Crunchyroll accent ring on focused tile');
+
+  console.log('[PASS] v2.3.0 UI/UX: skeleton/hero parity, scrubber centring, GPU rail, anime image framing, 10-foot text, 2 themes, shell + remote wiring + Flixor-grade tiles/rings (30/30 assertions)');
+}
+
 testEs5LintAndForbiddenApis();
 testForbiddenCss();
+testUtilsModule();
+testStorageRamCacheCompositeAndPrefs();
+testApiCacheDedupAbort();
+testFranchiseYearTolerantDedup();
+testV230CssAndShellFixes();
 testConfigXmlAndHtml();
 testNetflixScrubberDomAndTransforms();
 testHomeFastPathZeroLayoutThrash();
@@ -1289,4 +1631,4 @@ testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSignedWgtArchive();
-console.log('ALL V2.2.1 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');

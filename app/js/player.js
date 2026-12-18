@@ -83,9 +83,9 @@ var WGT_PLAYER = (function () {
     }
   }
 
-  function getSavedProgress(slug) {
+  function getSavedProgress(slug, providerId) {
     if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.getSavedProgress) {
-      return WGT_STORAGE.getSavedProgress(slug);
+      return WGT_STORAGE.getSavedProgress(slug, providerId);
     }
     if (!slug) return null;
     var list = getHistory();
@@ -97,7 +97,7 @@ var WGT_PLAYER = (function () {
     return null;
   }
 
-  function saveProgress() {
+  function saveProgress(forceFlush) {
     if (!state.detail || !state.detail.slug) return;
     var srv = state.detail.servers[state.serverIdx];
     var ep = srv && srv.episodes[state.epIndex];
@@ -121,7 +121,7 @@ var WGT_PLAYER = (function () {
     };
 
     if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.saveProgress) {
-      WGT_STORAGE.saveProgress(entry);
+      WGT_STORAGE.saveProgress(entry, !!forceFlush);
     } else {
       var list = getHistory();
       var out = [entry];
@@ -140,7 +140,7 @@ var WGT_PLAYER = (function () {
     if (!watchedMarkedForEp && durSec > 30 && (posSec / durSec) >= 0.85) {
       watchedMarkedForEp = true;
       if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.markEpisodeWatched) {
-        WGT_STORAGE.markEpisodeWatched(state.detail.slug, state.epIndex);
+        WGT_STORAGE.markEpisodeWatched(state.detail.slug, state.epIndex, state.detail.providerId);
       }
     }
   }
@@ -155,10 +155,14 @@ var WGT_PLAYER = (function () {
     } catch (e) {}
   }
 
-  function setBuffering(show, text) {
+  function setBuffering(show, text, isError) {
     var box = el('nf-player-buffering');
     var txt = el('nf-buffer-text');
+    var spin = el('nf-buffer-spinner');
+    var errAct = el('nf-player-err-actions');
     if (txt && text) txt.textContent = text;
+    if (spin) spin.style.display = isError ? 'none' : 'block';
+    if (errAct) errAct.style.display = isError ? 'flex' : 'none';
     if (box) {
       box.style.display = show ? 'block' : 'none';
     }
@@ -206,14 +210,30 @@ var WGT_PLAYER = (function () {
     seekBy(85);
   }
 
+  function maybeAutoSkipIntro() {
+    if (typeof WGT_STORAGE === 'undefined' || !WGT_STORAGE.getPrefs) return false;
+    if (!WGT_STORAGE.getPrefs().autoSkipIntro) return false;
+    if (introSkippedOrPassed || introPromptShown) return false;
+    var curSec = currentMs / 1000;
+    if (curSec >= 15 && curSec <= 210) {
+      triggerSkipIntro();
+      return true;
+    }
+    return false;
+  }
+
   // ---- Auto Next Episode Card (10s scaleX Countdown) ----
   function setCountdownScale(ratio) {
     var fill = el('nf-next-countdown-fill');
     if (!fill) return;
     var clamped = Math.max(0, Math.min(1, ratio));
-    var tr = 'scaleX(' + clamped.toFixed(3) + ')';
-    fill.style.webkitTransform = tr;
-    fill.style.transform = tr;
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.setTransform) {
+      WGT_UTILS.setTransform(fill, 'scaleX(' + ratio.toFixed(4) + ')');
+    } else {
+      var sx = 'scaleX(' + ratio.toFixed(4) + ')';
+      fill.style.webkitTransform = sx;
+      fill.style.transform = sx;
+    }
   }
 
   function stopNextCountdown() {
@@ -290,6 +310,23 @@ var WGT_PLAYER = (function () {
     return cachedTrackWidth;
   }
 
+  function updateEndTimeLabel() {
+    var endEl = el('nf-osd-end-time');
+    if (!endEl) return;
+    if (durationMs > 60000 && currentMs < durationMs && typeof Date === 'function') {
+      try {
+        var finishDate = new Date(Date.now() + (durationMs - currentMs));
+        var hhmm = (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.formatClock)
+          ? WGT_UTILS.formatClock(finishDate)
+          : ((finishDate.getHours() < 10 ? '0' : '') + finishDate.getHours() + ':' + (finishDate.getMinutes() < 10 ? '0' : '') + finishDate.getMinutes());
+        endEl.textContent = 'K\u1ebft th\u00fac l\u00fac ' + hhmm;
+        endEl.style.display = 'block';
+        return;
+      } catch (e) {}
+    }
+    endEl.style.display = 'none';
+  }
+
   function updateTimelineUI() {
     var curEl = el('nf-time-cur');
     var durEl = el('nf-time-dur');
@@ -318,17 +355,27 @@ var WGT_PLAYER = (function () {
       thumb.style.transform = tx;
     }
 
+    if (osdVisible) {
+      updateEndTimeLabel();
+    }
+
     // Floating Skip Intro check: 00:15 - 03:30 (15s..210s), once per episode, skip if already passed
     if (curSec > 210) {
       introSkippedOrPassed = true;
       if (introVisible) hideSkipIntro();
     } else if (!introPromptShown && !introSkippedOrPassed && curSec >= 15 && curSec <= 210) {
-      showSkipIntro();
+      if (!maybeAutoSkipIntro()) {
+        showSkipIntro();
+      }
     }
 
     // Auto Next Episode prompt when <= 10s remaining
     var nextEp = getAdjacentEpisode(1);
-    if (nextEp && !nextPromptDismissed && !nextCardOpen && durSec > 60 && (durSec - curSec) <= 10 && (durSec - curSec) >= 0) {
+    var autoNextOn = true;
+    if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.getPrefs) {
+      autoNextOn = !!WGT_STORAGE.getPrefs().autoNextEp;
+    }
+    if (autoNextOn && nextEp && !nextPromptDismissed && !nextCardOpen && durSec > 60 && (durSec - curSec) <= 10 && (durSec - curSec) >= 0) {
       showNextPrompt(nextEp, 10);
     }
   }
@@ -403,14 +450,18 @@ var WGT_PLAYER = (function () {
     isPlaying = false;
   }
 
+  function markEpisodeWatchedFromPlayer() {
+    if (state.detail && state.detail.slug && typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.markEpisodeWatched) {
+      watchedMarkedForEp = true;
+      WGT_STORAGE.markEpisodeWatched(state.detail.slug, state.epIndex, state.detail.providerId);
+    }
+  }
+
   function handleStreamEnded() {
     isPlaying = false;
     updatePlayPauseLabel();
-    if (state.detail && state.detail.slug && typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.markEpisodeWatched) {
-      watchedMarkedForEp = true;
-      WGT_STORAGE.markEpisodeWatched(state.detail.slug, state.epIndex);
-    }
-    saveProgress();
+    markEpisodeWatchedFromPlayer();
+    saveProgress(true);
 
     var nextEp = getAdjacentEpisode(1);
     if (nextEp && !nextPromptDismissed) {
@@ -455,7 +506,7 @@ var WGT_PLAYER = (function () {
     vid.onpause = function () {
       isPlaying = false;
       updatePlayPauseLabel();
-      saveProgress();
+      saveProgress(true);
       showOsd(true);
     };
 
@@ -481,7 +532,7 @@ var WGT_PLAYER = (function () {
     };
 
     vid.onerror = function () {
-      setBuffering(true, 'L\u1ed7i lu\u1ed3ng ph\u00e1t. H\u00e3y b\u1ea5m Server kh\u00e1c b\u00ean d\u01b0\u1edbi.');
+      setBuffering(true, 'L\u1ed7i lu\u1ed3ng ph\u00e1t. H\u00e3y b\u1ea5m \u0110\u1ed5i Server kh\u00e1c b\u00ean d\u01b0\u1edbi.', true);
       showOsd(true);
     };
 
@@ -590,7 +641,7 @@ var WGT_PLAYER = (function () {
       if (!active || engine !== 'avplay' || !window.webapis || !window.webapis.avplay) return;
       try {
         if (document.hidden) {
-          saveProgress();
+          saveProgress(true);
           if (typeof window.webapis.avplay.suspend === 'function') {
             window.webapis.avplay.suspend();
           }
@@ -636,13 +687,19 @@ var WGT_PLAYER = (function () {
     setBuffering(true, '\u0110ang m\u1edf ' + ep.name + '...');
     showOsd(true);
 
-    var streamUrl = ep.m3u8 || ep.embed;
-    saveProgress();
+    var streamUrl = ep.m3u8 || '';
+    saveProgress(true);
 
-    if (ep.m3u8) {
-      startAvplay(ep.m3u8, resumeSec || 0);
+    if (streamUrl) {
+      startAvplay(streamUrl, resumeSec || 0);
+    } else if (ep.embed) {
+      stopEngines();
+      setBuffering(true, 'T\u1eadp n\u00e0y ch\u1ec9 c\u00f3 link nh\u00fang (kh\u00f4ng h\u1ed7 tr\u1ee3 HLS tr\u1ef1c ti\u1ebfp tr\u00ean TV). H\u00e3y b\u1ea5m \u0110\u1ed5i Server kh\u00e1c.', true);
+      showOsd(true);
     } else {
-      startHtml5Fallback(streamUrl, resumeSec || 0);
+      stopEngines();
+      setBuffering(true, 'T\u1eadp n\u00e0y ch\u01b0a c\u00f3 ngu\u1ed3n ph\u00e1t. H\u00e3y b\u1ea5m \u0110\u1ed5i Server kh\u00e1c.', true);
+      showOsd(true);
     }
   }
 
@@ -665,7 +722,7 @@ var WGT_PLAYER = (function () {
   }
 
   function close() {
-    saveProgress();
+    saveProgress(true);
     stopEngines();
     closeDrawer();
     hideSkipIntro();
@@ -694,7 +751,7 @@ var WGT_PLAYER = (function () {
         if (st === 'PLAYING') {
           window.webapis.avplay.pause();
           isPlaying = false;
-          saveProgress();
+          saveProgress(true);
           showOsd(true);
         } else {
           window.webapis.avplay.play();
@@ -795,6 +852,7 @@ var WGT_PLAYER = (function () {
 
     var drawer = el('nf-ep-drawer');
     var srvBox = el('nf-drawer-servers');
+    var tabsBox = el('nf-drawer-tabs');
     var gridBox = el('nf-drawer-grid');
     if (!drawer || !srvBox || !gridBox) return;
 
@@ -812,22 +870,61 @@ var WGT_PLAYER = (function () {
       })(s);
     }
 
-    gridBox.innerHTML = '';
     var curSrv = state.detail.servers[state.serverIdx];
     var eps = curSrv ? curSrv.episodes : [];
-    for (var e = 0; e < eps.length; e++) {
-      (function (ep) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'nf-drawer-ep nf-focusable' + (ep.index === state.epIndex ? ' nf-btn-active' : '');
-        btn.textContent = ep.name;
-        btn.addEventListener('click', function () {
-          playEpisode(state.serverIdx, ep.index, 0);
-        });
-        gridBox.appendChild(btn);
-      })(eps[e]);
+    var CHUNK = 24;
+    var numTabs = Math.max(1, Math.ceil(eps.length / CHUNK));
+    var curTab = Math.min(Math.floor(state.epIndex / CHUNK), numTabs - 1);
+    var tabBtns = [];
+
+    function renderDrawerChunk(tIdx) {
+      curTab = tIdx;
+      for (var tb = 0; tb < tabBtns.length; tb++) {
+        var activeCls = tb === curTab ? ' nf-btn-active' : '';
+        tabBtns[tb].className = 'nf-range-tab nf-focusable' + activeCls;
+      }
+      gridBox.innerHTML = '';
+      var start = curTab * CHUNK;
+      var end = Math.min(eps.length, start + CHUNK);
+      for (var e = start; e < end; e++) {
+        (function (ep) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'nf-drawer-ep nf-focusable' + (ep.index === state.epIndex ? ' nf-btn-active' : '');
+          btn.textContent = ep.name;
+          btn.addEventListener('click', function () {
+            playEpisode(state.serverIdx, ep.index, 0);
+          });
+          gridBox.appendChild(btn);
+        })(eps[e]);
+      }
     }
 
+    if (tabsBox) {
+      tabsBox.innerHTML = '';
+      if (eps.length > CHUNK) {
+        tabsBox.style.display = 'flex';
+        for (var t = 0; t < numTabs; t++) {
+          (function (tIdx) {
+            var fromNum = tIdx * CHUNK + 1;
+            var toNum = Math.min(eps.length, (tIdx + 1) * CHUNK);
+            var tBtn = document.createElement('button');
+            tBtn.type = 'button';
+            tBtn.className = 'nf-range-tab nf-focusable' + (tIdx === curTab ? ' nf-btn-active' : '');
+            tBtn.textContent = fromNum + '\u2013' + toNum;
+            tBtn.addEventListener('click', function () {
+              renderDrawerChunk(tIdx);
+            });
+            tabBtns.push(tBtn);
+            tabsBox.appendChild(tBtn);
+          })(t);
+        }
+      } else {
+        tabsBox.style.display = 'none';
+      }
+    }
+
+    renderDrawerChunk(curTab);
     drawer.style.display = 'block';
     if (state.onFocusRequest) {
       state.onFocusRequest('#nf-drawer-grid .nf-btn-active, #nf-drawer-grid .nf-focusable');
@@ -899,6 +996,12 @@ var WGT_PLAYER = (function () {
 
     var bCancelNext = el('nf-btn-cancel-next');
     if (bCancelNext) bCancelNext.addEventListener('click', dismissNextPrompt);
+
+    var bErrSwitch = el('nf-err-switch-srv');
+    if (bErrSwitch) bErrSwitch.addEventListener('click', cycleServer);
+
+    var bErrBack = el('nf-err-back');
+    if (bErrBack) bErrBack.addEventListener('click', close);
   }
 
   return {

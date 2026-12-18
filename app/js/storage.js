@@ -1,10 +1,47 @@
 /*
- * AnimeVietsub TV v2.1 - Safe Storage, Theme, My List & Watched Tracker (Strict ES5)
- * Preserves all v2.0.x localStorage schemas (provider, history, recentSearches).
- * Adds theme ('netflix' | 'crunchyroll'), myList, and watched episode map with safe migration.
+ * AnimeTV v2.3.0 - RAM-Cached Storage, Composite Keys & Prefs (Strict ES5)
+ * Preserves all v2.0.x - v2.2.1 localStorage schemas non-destructively.
+ * Improvements:
+ *   - In-memory RAM cache (eliminates repeated JSON.parse on render/tick/focus)
+ *   - Throttled history flush during playback (force flush on pause/close/episode change)
+ *   - Composite (providerId, slug) matching with legacy slug-only fallback
+ *   - Supports 2 themes ('netflix' | 'crunchyroll') and player prefs
  */
 
 var WGT_STORAGE = (function () {
+  var HISTORY_MAX = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.limits && WGT_CONFIG.limits.historyMax) || 24;
+  var MYLIST_MAX = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.limits && WGT_CONFIG.limits.myListMax) || 80;
+  var RECENT_MAX = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.limits && WGT_CONFIG.limits.recentSearchMax) || 10;
+  var WATCHED_MAX_SHOWS = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.limits && WGT_CONFIG.limits.watchedMaxShows) || 100;
+  var PROGRESS_FLUSH_MS = 5000;
+
+  var cache = {
+    history: null,
+    myList: null,
+    watched: null,
+    recentSearches: null,
+    theme: null,
+    franchiseSort: null,
+    prefs: null
+  };
+  var historyDirty = false;
+  var lastHistoryFlushAt = 0;
+
+  function isArray(v) {
+    if (typeof WGT_UTILS !== 'undefined' && WGT_UTILS.isArray) {
+      return WGT_UTILS.isArray(v);
+    }
+    return Object.prototype.toString.call(v) === '[object Array]';
+  }
+
+  function trim(s) {
+    return String(s === null || typeof s === 'undefined' ? '' : s).replace(/^\s+|\s+$/g, '');
+  }
+
+  function nowMs() {
+    return (typeof Date !== 'undefined' && Date.now) ? Date.now() : 0;
+  }
+
   function readJson(key, fallback) {
     try {
       var raw = localStorage.getItem(key);
@@ -21,55 +58,134 @@ var WGT_STORAGE = (function () {
     } catch (e) {}
   }
 
-  function isArray(v) {
-    return Object.prototype.toString.call(v) === '[object Array]';
+  function validThemeId(themeId) {
+    var t = String(themeId || '');
+    if (t === 'crunchyroll' || t === 'netflix') return t;
+    return 'netflix';
   }
 
+  function sameEntry(entry, slug, providerId) {
+    if (!entry || !slug || entry.slug !== slug) return false;
+    if (providerId && entry.providerId) {
+      return entry.providerId === providerId;
+    }
+    return true;
+  }
+
+  function watchedKey(slug, providerId) {
+    return providerId ? (providerId + '|' + slug) : slug;
+  }
+
+  function resetCache() {
+    cache.history = null;
+    cache.myList = null;
+    cache.watched = null;
+    cache.recentSearches = null;
+    cache.theme = null;
+    cache.franchiseSort = null;
+    cache.prefs = null;
+    historyDirty = false;
+    lastHistoryFlushAt = 0;
+  }
+
+  // ---- History / Continue Watching ----
   function getHistory() {
-    var arr = readJson(WGT_CONFIG.storageKeys.history, []);
-    return isArray(arr) ? arr : [];
+    if (cache.history === null) {
+      var arr = readJson(WGT_CONFIG.storageKeys.history, []);
+      cache.history = isArray(arr) ? arr : [];
+    }
+    return cache.history;
   }
 
-  function getSavedProgress(slug) {
+  function getSavedProgress(slug, providerId) {
     if (!slug) return null;
     var list = getHistory();
+    var legacyMatch = null;
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].slug === slug) {
-        return list[i];
+      var it = list[i];
+      if (!it || it.slug !== slug) continue;
+      if (providerId) {
+        if (it.providerId === providerId) return it;
+        if (!it.providerId && !legacyMatch) legacyMatch = it;
+      } else {
+        return it;
       }
     }
-    return null;
+    return legacyMatch;
   }
 
-  function saveProgress(entry) {
+  function flushHistory() {
+    if (!historyDirty || cache.history === null) return;
+    historyDirty = false;
+    lastHistoryFlushAt = nowMs();
+    writeJson(WGT_CONFIG.storageKeys.history, cache.history);
+  }
+
+  function saveProgress(entry, forceFlush) {
     if (!entry || !entry.slug) return;
     var list = getHistory();
     var out = [entry];
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].slug !== entry.slug) {
+      var cur = list[i];
+      if (!cur || !cur.slug) continue;
+      if (!sameEntry(cur, entry.slug, entry.providerId)) {
+        out.push(cur);
+      }
+    }
+    if (out.length > HISTORY_MAX) out = out.slice(0, HISTORY_MAX);
+    cache.history = out;
+    historyDirty = true;
+
+    var ts = nowMs();
+    if (forceFlush || lastHistoryFlushAt === 0 || (ts - lastHistoryFlushAt) >= PROGRESS_FLUSH_MS) {
+      flushHistory();
+    }
+  }
+
+  function removeFromHistory(slug, providerId) {
+    if (!slug) return false;
+    var list = getHistory();
+    var out = [];
+    var removed = false;
+    for (var i = 0; i < list.length; i++) {
+      if (sameEntry(list[i], slug, providerId)) {
+        removed = true;
+      } else if (list[i]) {
         out.push(list[i]);
       }
     }
-    if (out.length > 15) out = out.slice(0, 15);
-    writeJson(WGT_CONFIG.storageKeys.history, out);
+    if (removed) {
+      cache.history = out;
+      historyDirty = false;
+      lastHistoryFlushAt = nowMs();
+      writeJson(WGT_CONFIG.storageKeys.history, out);
+    }
+    return removed;
   }
 
   function clearHistory() {
+    cache.history = [];
+    historyDirty = false;
+    lastHistoryFlushAt = nowMs();
     try {
       localStorage.removeItem(WGT_CONFIG.storageKeys.history);
     } catch (e) {}
   }
 
+  // ---- Theme Switcher ----
   function getTheme() {
-    try {
-      var saved = localStorage.getItem(WGT_CONFIG.storageKeys.theme) || '';
-      if (saved === 'crunchyroll' || saved === 'netflix') return saved;
-    } catch (e) {}
-    return 'netflix';
+    if (cache.theme === null) {
+      var saved = '';
+      try {
+        saved = localStorage.getItem(WGT_CONFIG.storageKeys.theme) || '';
+      } catch (e) {}
+      cache.theme = validThemeId(saved);
+    }
+    return cache.theme;
   }
 
   function applyTheme(themeId) {
-    var id = themeId === 'crunchyroll' ? 'crunchyroll' : 'netflix';
+    var id = validThemeId(themeId);
     var body = document.body;
     if (body) {
       var cls = String(body.className || '')
@@ -83,23 +199,28 @@ var WGT_STORAGE = (function () {
   }
 
   function setTheme(themeId) {
-    var id = themeId === 'crunchyroll' ? 'crunchyroll' : 'netflix';
+    var id = validThemeId(themeId);
+    cache.theme = id;
     try {
       localStorage.setItem(WGT_CONFIG.storageKeys.theme, id);
     } catch (e) {}
     return applyTheme(id);
   }
 
+  // ---- My List ----
   function getMyList() {
-    var arr = readJson(WGT_CONFIG.storageKeys.myList, []);
-    return isArray(arr) ? arr : [];
+    if (cache.myList === null) {
+      var arr = readJson(WGT_CONFIG.storageKeys.myList, []);
+      cache.myList = isArray(arr) ? arr : [];
+    }
+    return cache.myList;
   }
 
-  function isInMyList(slug) {
+  function isInMyList(slug, providerId) {
     if (!slug) return false;
     var list = getMyList();
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].slug === slug) return true;
+      if (sameEntry(list[i], slug, providerId)) return true;
     }
     return false;
   }
@@ -107,10 +228,11 @@ var WGT_STORAGE = (function () {
   function toggleMyList(item) {
     if (!item || !item.slug) return false;
     var list = getMyList();
+    var pId = item.providerId || 'kkphim';
     var exists = false;
     var out = [];
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].slug === item.slug) {
+      if (sameEntry(list[i], item.slug, pId)) {
         exists = true;
       } else if (list[i]) {
         out.push(list[i]);
@@ -120,7 +242,7 @@ var WGT_STORAGE = (function () {
     if (!exists) {
       out.unshift({
         slug: item.slug,
-        providerId: item.providerId || 'kkphim',
+        providerId: pId,
         title: item.title || '',
         originTitle: item.originTitle || '',
         poster: item.poster || '',
@@ -129,44 +251,68 @@ var WGT_STORAGE = (function () {
         quality: item.quality || '',
         lang: item.lang || '',
         year: item.year ? String(item.year) : '',
-        addedAt: Date.now()
+        addedAt: nowMs()
       });
-      if (out.length > 50) out = out.slice(0, 50);
+      if (out.length > MYLIST_MAX) out = out.slice(0, MYLIST_MAX);
     }
 
+    cache.myList = out;
     writeJson(WGT_CONFIG.storageKeys.myList, out);
     return !exists;
   }
 
   function clearMyList() {
+    cache.myList = [];
     writeJson(WGT_CONFIG.storageKeys.myList, []);
   }
 
+  // ---- Watched Episode Map (supports legacy slug keys & new providerId|slug keys) ----
   function getWatchedMap() {
-    var obj = readJson(WGT_CONFIG.storageKeys.watched, {});
-    if (!obj || typeof obj !== 'object' || isArray(obj)) return {};
-    return obj;
+    if (cache.watched === null) {
+      var obj = readJson(WGT_CONFIG.storageKeys.watched, {});
+      cache.watched = (obj && typeof obj === 'object' && !isArray(obj)) ? obj : {};
+    }
+    return cache.watched;
   }
 
-  function getWatchedEpisodes(slug) {
+  function getWatchedEpisodes(slug, providerId) {
     if (!slug) return [];
     var map = getWatchedMap();
+    if (providerId) {
+      var compKey = watchedKey(slug, providerId);
+      if (isArray(map[compKey])) return map[compKey];
+    }
     var arr = map[slug];
     return isArray(arr) ? arr : [];
   }
 
-  function isEpisodeWatched(slug, epIndex) {
-    var arr = getWatchedEpisodes(slug);
+  function isEpisodeWatched(slug, epIndex, providerId) {
+    var arr = getWatchedEpisodes(slug, providerId);
     for (var i = 0; i < arr.length; i++) {
       if (arr[i] === epIndex) return true;
     }
     return false;
   }
 
-  function markEpisodeWatched(slug, epIndex) {
+  function pruneWatchedMap(map) {
+    var keys = [];
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k)) {
+        keys.push(k);
+      }
+    }
+    if (keys.length <= WATCHED_MAX_SHOWS) return;
+    var removeCount = keys.length - WATCHED_MAX_SHOWS;
+    for (var r = 0; r < removeCount; r++) {
+      delete map[keys[r]];
+    }
+  }
+
+  function markEpisodeWatched(slug, epIndex, providerId) {
     if (!slug || typeof epIndex !== 'number' || epIndex < 0) return;
     var map = getWatchedMap();
-    var arr = isArray(map[slug]) ? map[slug] : [];
+    var targetKey = providerId ? watchedKey(slug, providerId) : slug;
+    var arr = isArray(map[targetKey]) ? map[targetKey] : (providerId && isArray(map[slug]) ? map[slug].slice(0) : []);
     var found = false;
     for (var i = 0; i < arr.length; i++) {
       if (arr[i] === epIndex) {
@@ -176,18 +322,24 @@ var WGT_STORAGE = (function () {
     }
     if (!found) {
       arr.push(epIndex);
-      map[slug] = arr;
+      map[targetKey] = arr;
+      pruneWatchedMap(map);
+      cache.watched = map;
       writeJson(WGT_CONFIG.storageKeys.watched, map);
     }
   }
 
+  // ---- Recent Searches ----
   function getRecentSearches() {
-    var arr = readJson(WGT_CONFIG.storageKeys.recentSearches, []);
-    return isArray(arr) ? arr : [];
+    if (cache.recentSearches === null) {
+      var arr = readJson(WGT_CONFIG.storageKeys.recentSearches, []);
+      cache.recentSearches = isArray(arr) ? arr : [];
+    }
+    return cache.recentSearches;
   }
 
   function saveRecentSearch(term) {
-    var clean = String(term || '').replace(/^\s+|\s+$/g, '');
+    var clean = trim(term);
     if (!clean) return;
     var list = getRecentSearches();
     var out = [clean];
@@ -196,12 +348,61 @@ var WGT_STORAGE = (function () {
         out.push(list[i]);
       }
     }
-    if (out.length > 8) out = out.slice(0, 8);
+    if (out.length > RECENT_MAX) out = out.slice(0, RECENT_MAX);
+    cache.recentSearches = out;
     writeJson(WGT_CONFIG.storageKeys.recentSearches, out);
   }
 
-  // Safe non-destructive migration from v2.0.x -> v2.1.0
+  function clearRecentSearches() {
+    cache.recentSearches = [];
+    writeJson(WGT_CONFIG.storageKeys.recentSearches, []);
+  }
+
+  // ---- Franchise Sort ----
+  function getFranchiseSort() {
+    if (cache.franchiseSort === null) {
+      var saved = '';
+      try {
+        saved = localStorage.getItem(WGT_CONFIG.storageKeys.franchiseSort) || '';
+      } catch (e) {}
+      cache.franchiseSort = (saved === 'year_asc' || saved === 'year_desc' || saved === 'default') ? saved : 'default';
+    }
+    return cache.franchiseSort;
+  }
+
+  function setFranchiseSort(mode) {
+    var m = (mode === 'year_asc' || mode === 'year_desc') ? mode : 'default';
+    cache.franchiseSort = m;
+    try {
+      localStorage.setItem(WGT_CONFIG.storageKeys.franchiseSort, m);
+    } catch (e) {}
+    return m;
+  }
+
+  // ---- Player & UX Preferences ----
+  function getPrefs() {
+    if (cache.prefs === null) {
+      var raw = readJson(WGT_CONFIG.storageKeys.prefs, null);
+      cache.prefs = {
+        autoNextEp: (raw && typeof raw.autoNextEp === 'boolean') ? raw.autoNextEp : true,
+        autoSkipIntro: (raw && typeof raw.autoSkipIntro === 'boolean') ? raw.autoSkipIntro : false,
+        epSortDesc: (raw && typeof raw.epSortDesc === 'boolean') ? raw.epSortDesc : false
+      };
+    }
+    return cache.prefs;
+  }
+
+  function setPref(key, value) {
+    var prefs = getPrefs();
+    prefs[key] = !!value;
+    cache.prefs = prefs;
+    writeJson(WGT_CONFIG.storageKeys.prefs, prefs);
+    return prefs;
+  }
+
+  // ---- Safe Non-Destructive Migration (v2.0.x -> v2.3.0) ----
   function migrate() {
+    resetCache();
     try {
       // 1. Validate theme without overwriting user choice
       var t = localStorage.getItem(WGT_CONFIG.storageKeys.theme);
@@ -243,38 +444,33 @@ var WGT_STORAGE = (function () {
           }
         }
         writeJson(WGT_CONFIG.storageKeys.watched, seed);
+        cache.watched = seed;
       }
 
-      localStorage.setItem(WGT_CONFIG.storageKeys.schemaVersion, '2.1.0');
-    } catch (e) {}
-  }
+      // 4. Ensure prefs exists
+      if (!localStorage.getItem(WGT_CONFIG.storageKeys.prefs)) {
+        writeJson(WGT_CONFIG.storageKeys.prefs, getPrefs());
+      }
 
-  function getFranchiseSort() {
-    try {
-      var saved = localStorage.getItem(WGT_CONFIG.storageKeys.franchiseSort) || '';
-      if (saved === 'year_asc' || saved === 'year_desc' || saved === 'default') return saved;
+      localStorage.setItem(WGT_CONFIG.storageKeys.schemaVersion, WGT_CONFIG.version || '2.3.0');
     } catch (e) {}
-    return 'default';
-  }
-
-  function setFranchiseSort(mode) {
-    var m = (mode === 'year_asc' || mode === 'year_desc') ? mode : 'default';
-    try {
-      localStorage.setItem(WGT_CONFIG.storageKeys.franchiseSort, m);
-    } catch (e) {}
-    return m;
   }
 
   return {
     migrate: migrate,
+    flush: flushHistory,
+    resetCache: resetCache,
     getTheme: getTheme,
     setTheme: setTheme,
     applyTheme: applyTheme,
     getFranchiseSort: getFranchiseSort,
     setFranchiseSort: setFranchiseSort,
+    getPrefs: getPrefs,
+    setPref: setPref,
     getHistory: getHistory,
     getSavedProgress: getSavedProgress,
     saveProgress: saveProgress,
+    removeFromHistory: removeFromHistory,
     clearHistory: clearHistory,
     getMyList: getMyList,
     isInMyList: isInMyList,
@@ -285,6 +481,7 @@ var WGT_STORAGE = (function () {
     isEpisodeWatched: isEpisodeWatched,
     markEpisodeWatched: markEpisodeWatched,
     getRecentSearches: getRecentSearches,
-    saveRecentSearch: saveRecentSearch
+    saveRecentSearch: saveRecentSearch,
+    clearRecentSearches: clearRecentSearches
   };
 })();

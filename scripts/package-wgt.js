@@ -122,8 +122,46 @@ function main() {
   if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
   if (fs.existsSync(latestPath)) fs.unlinkSync(latestPath);
 
-  // Create W3C Widget archive with config.xml at archive root
-  cp.execFileSync('zip', ['-r', '-9', outPath, '.'], { cwd: APP_DIR, stdio: 'pipe' });
+  // Create W3C Widget archive with config.xml at archive root (cross-platform)
+  var entries = ['config.xml', 'index.html', 'icon.png'];
+  var topLevel = fs.readdirSync(APP_DIR).sort();
+  for (var t = 0; t < topLevel.length; t++) {
+    if (entries.indexOf(topLevel[t]) === -1) entries.push(topLevel[t]);
+  }
+
+  var built = false;
+  var attempts = [
+    ['tar', ['--format', 'zip', '-c', '-f', outPath, '-C', APP_DIR].concat(entries)],
+    ['tar', ['-a', '-c', '-f', outPath, '-C', APP_DIR].concat(entries)],
+    ['zip', ['-r', '-9', outPath].concat(entries), APP_DIR]
+  ];
+  var lastErr = null;
+  for (var a = 0; a < attempts.length && !built; a++) {
+    var cmd = attempts[a][0];
+    var cmdArgs = attempts[a][1];
+    var cwd = attempts[a][2] || ROOT;
+    try {
+      cp.execFileSync(cmd, cmdArgs, { cwd: cwd, stdio: 'pipe' });
+      built = true;
+    } catch (eCmd) {
+      lastErr = eCmd;
+      try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch (eDel) {}
+    }
+  }
+  if (!built) {
+    throw new Error('No ZIP writer available (tar --format zip / tar -a / zip all failed): ' + (lastErr && lastErr.message));
+  }
+
+  // Sanity check: must be a real ZIP (PK magic) with config.xml at the archive root
+  var head = fs.readFileSync(outPath).slice(0, 2).toString('latin1');
+  if (head !== 'PK') {
+    throw new Error('WGT archive is not a ZIP file (magic=' + JSON.stringify(head) + ')');
+  }
+  var listing = cp.execFileSync('tar', ['-tf', outPath], { encoding: 'utf8' });
+  if (listing.indexOf('config.xml') === -1) {
+    throw new Error('WGT archive is missing config.xml at root');
+  }
+
   fs.copyFileSync(outPath, latestPath);
 
   var stat = fs.statSync(outPath);
