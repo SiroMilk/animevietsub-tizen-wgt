@@ -515,6 +515,7 @@ var WGT_PLAYER = (function () {
 
     vid.onplaying = function () {
       isPlaying = true;
+      if (liveMode && liveRetryCount > 0) liveRetryCount = 0;
       setBuffering(false);
       updatePlayPauseLabel();
       showOsd(false);
@@ -533,6 +534,7 @@ var WGT_PLAYER = (function () {
 
     vid.ontimeupdate = function () {
       currentMs = (vid.currentTime || 0) * 1000;
+      if (liveMode && liveRetryCount > 0 && currentMs > 0) liveRetryCount = 0;
       if (vid.duration && !isNaN(vid.duration)) {
         durationMs = vid.duration * 1000;
       }
@@ -608,6 +610,10 @@ var WGT_PLAYER = (function () {
         },
         oncurrentplaytime: function (ms) {
           currentMs = ms || 0;
+          if (liveMode && liveRetryCount > 0 && currentMs > 0) {
+            // Playback has recovered and is advancing: give the next incident a fresh 3-retry budget.
+            liveRetryCount = 0;
+          }
           if (!liveMode) {
             try {
               var d = av.getDuration();

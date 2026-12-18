@@ -1833,7 +1833,33 @@ function testLivePlayerReconnectV240() {
   assert.strictEqual(PL.isActive(), false);
   assert.strictEqual(PL.isLive(), false);
 
-  console.log('[PASS] v2.4.0 Live Player Reconnect: 1500/3000ms retries 1-3, failure actions Thử lại/Đổi BLV, drawer Chọn BLV, engine switch order & close cleanup (38/38 assertions)');
+  // 9. Retry budget resets after stable live playback recovery
+  PL.open(livePayload, 0, 0, 0, { onFocusRequest: function () {} });
+  avListener.onerror();
+  var rec1 = lastTimer();
+  assert.ok(rec1 && rec1.ms === 1500 && elements['nf-buffer-text'].textContent.indexOf('(1/3)') !== -1, 'Incident #1 starts retry counter at 1/3');
+  rec1.cleared = true; rec1.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live1.m3u8', 'Incident #1 retry reopens live stream');
+  avListener.oncurrentplaytime(1500); // stable playback progress after recovery
+  avListener.onerror();
+  var rec2 = lastTimer();
+  assert.ok(rec2 && rec2 !== rec1 && rec2.ms === 1500, 'After stable playback recovery a new incident must start at 1500ms');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Mất tín hiệu — đang kết nối lại (1/3)...', 'Retry counter must reset to 0 after live playback recovers');
+  rec2.cleared = true; rec2.fn();
+  avListener.onerror();
+  var rec3 = lastTimer();
+  assert.ok(rec3 && rec3 !== rec2 && rec3.ms === 3000 && elements['nf-buffer-text'].textContent.indexOf('(2/3)') !== -1, 'New incident continues retries 2/3');
+  rec3.cleared = true; rec3.fn();
+  avListener.onerror();
+  var rec4 = lastTimer();
+  assert.ok(rec4 && rec4 !== rec3 && rec4.ms === 3000 && elements['nf-buffer-text'].textContent.indexOf('(3/3)') !== -1, 'New incident continues retries 3/3');
+  rec4.cleared = true; rec4.fn();
+  avListener.onerror();
+  assert.strictEqual(elements['nf-player-err-actions'].style.display, 'flex', 'New incident still fails permanently after 3 retries');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Không thể phát luồng trực tiếp');
+  PL.close();
+
+  console.log('[PASS] v2.4.0 Live Player Reconnect: 1500/3000ms retries 1-3, failure actions Thử lại/Đổi BLV, drawer Chọn BLV, engine switch order, recovery reset & close cleanup (47/47 assertions)');
 }
 
 function testSignedWgtArchive() {
