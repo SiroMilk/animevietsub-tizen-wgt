@@ -9,20 +9,26 @@
 - Repo: `/storage/emulated/0/projects/animevietsub-tizen-wgt` — **v2.4.0** (`package.json`, `app/config.xml`, `app/js/config.js`); app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`; Tizen 3.0+ Chromium 47/56, strict ES5.
 - Tính năng: Anime Vietsub 3 nguồn (KKPhim/OPhim/NguonC) + Netflix UI, AVPlay hardware, franchise bar, player OSD; **Siêu Thể Thao (mới)**: rail **Thể Thao** (nút thứ 8), hub 2 tab EPL/La Liga + 3 khối trận, trang trận + chọn BLV, player live (reconnect 3 lần, Thử lại/Đổi BLV, drawer Chọn BLV), polling 30s có kiểm soát.
 - Kiểm thử: `npm test` → **24/24 suite PASS**, rc=0, dòng cuối `ALL V2.4.0 VERIFICATION CHECKS PASSED` (18 suite cũ + `testSportsParserV240`, `testSportsApiV240`, `testSportsViewsV240`, `testSportsRoutesV240`, `testLivePlayerModeV240`, `testLivePlayerReconnectV240`).
-- Build/sign mới nhất (2026-12-18 22:46):
-  - `dist/AnimeVietsubTV-2.4.0.wgt` — 96,370 bytes (unsigned, chưa ký).
-  - `dist/AnimeVietsubTV.wgt` — 102,723 bytes (signed; author-signature.xml refs=19 + signature1.xml refs=20, CRYPTO PASS).
-  - `dist/AnimeVietsubTV-Tizen7Plus.wgt` — 103,382 bytes (signed, CRYPTO PASS).
-  - Bản copy Download: `/storage/emulated/0/Download/AnimeTV2.wgt` và `AnimeTV2-v2.4.0.wgt` (102,723 bytes).
+- Build/sign mới nhất (2026-12-18 23:53, sau review-fix):
+  - `dist/AnimeVietsubTV-2.4.0.wgt` — 97,022 bytes (unsigned), sha256 `a4d80a734a194659c4258f4e4faf98b995e532af35a408161475c9d79bd6ab93`.
+  - `dist/AnimeVietsubTV.wgt` — 103,369 bytes (signed; author-signature.xml refs=19 + signature1.xml refs=20, CRYPTO PASS), sha256 `4c827043ee4ea4e84424bab41e5ed762d8b7c719e748f5597b856d256c23b585`.
+  - `dist/AnimeVietsubTV-Tizen7Plus.wgt` — 104,029 bytes (signed, CRYPTO PASS), sha256 `805551a2e26e3ef5593595fc4df3889e10f3442d124d554c2c9398385a49376d`.
+  - Bản copy Download: `/storage/emulated/0/Download/AnimeTV2.wgt` và `AnimeTV2-v2.4.0.wgt` (103,369 bytes, cùng sha256 `4c827043…c23b585`).
 
 ## Quyết định / kết quả Pha 0–4
 - **Pha 0 (đã duyệt):** nguồn chính Keovip (`live-api.keovip88.net`, mirror `live-api.keonhacaitp.one`); list `all.json`+`live.json`, detail `api/fixtures/{id}`; CORS đạt curl-level (`ACAO:*`/reflect, `.m3u8`/`.ts` `ACAO:*`); fixtures + `docs/sports/SOURCE_RESEARCH.md`.
 - **Task 0.0:** baseline commit `7237d7e`; sửa `verify.js` dùng `unzip` (`c1e57bb`); Pha 0 docs/fixtures commit `c86e1f8`.
-- **Pha 1–4 commit:** `d52e6b4` config sports/version 2.4.0 → `50f9338` sports_parser → `52e0f8b` sports_api → `0bd2ef2` rail entry/scripts → `f50a347` hub+match views → `72e1797` routes/polling/focus/storage league → `546b693` live player core → `b227391` reconnect/BLV switch → `3a0f1d0` remote live keys → `bbb7423` build ZIP validation + v2.4.0 archive test.
+- **Pha 1–4 commit:** `d52e6b4` config sports/version 2.4.0 → `50f9338` sports_parser → `52e0f8b` sports_api → `0bd2ef2` rail entry/scripts → `f50a347` hub+match views → `72e1797` routes/polling/focus/storage league → `546b693` live player core → `b227391` reconnect/BLV switch → `3a0f1d0` remote live keys → `bbb7423` build ZIP validation + v2.4.0 archive test → `13c0fa1` docs.
+- **Master review fixes (2026-12-18 23:xx, TDD):**
+  - `af47705` **HIGH** — `sports_views.js` `clearNode` gọi `WGT_REMOTE.clearHomeGrid()` (guard) ở mọi render entry loading/error/hub/match/loading match/error match → hết bị `moveHomeFast` nuốt D-pad khi vào Thể Thao từ Home; test thêm 7 assert `clearHomeGrid` (37/37).
+  - `1e65e0d` **MEDIUM** — `player.js` live reset `liveRetryCount = 0` khi playback tiến triển ổn định (`oncurrentplaytime`/`ontimeupdate` ms>0, `onplaying` HTML5) → mỗi sự cố mới đủ 3 retry (1.5s/3s), không reset ngay lúc prepare nên chuỗi lỗi nhanh vẫn đủ 3 lần rồi failure UI; test mới scenario recovery reset (47/47).
+  - `e22fc36` **MEDIUM** — `sports_parser.js` thêm `dayKeyGmt7(ms)`/`isSameGmt7Day(ms, nowMs)`; `sports_views.js` lọc `finished` chỉ cùng ngày GMT+7 với `state.nowMs` (mặc định `Date.now()`), bỏ FT ngày cũ khỏi "Kết thúc hôm nay" (parser 27/27, views 40/40).
+  - `6408e66` **LOW** — focus ưu tiên active tab `#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card`; match detail ưu tiên `#nf-main .nf-stream-item-active, #nf-match-play` (fallback `#nf-match-retry, #nf-match-back` khi không có stream); match error chỉ `#nf-match-retry`; player live open focus `#nf-osd-playpause, #nf-osd-back` (VOD giữ `#nf-scrubber`) (routes 32/32, live player 44/44).
 - **Lỗi môi trường đã xử lý:** `scripts/package-wgt.js` trước đây chấp nhận output `tar --format zip` (GNU tar 1.35 không tạo ZIP, magic `"co"`); đã sửa kiểm magic `PK` sau từng attempt để fallback sang `zip` Info-ZIP. `scripts/verify.js` `testSignedWgtArchive` đã cập nhật version 2.4.0 + sports modules + kiểm `dist/AnimeVietsubTV-2.4.0.wgt`.
 - **Quyết định triển khai:** Socolive JSONP (`json.vnres.co`) và Cloudflare Worker proxy **chưa nối** (ghi rõ trong `docs/sports/SOURCE_RESEARCH.md` mục 8 + `README.md`); giữ làm phương án lùi nếu TV chặn CORS/AVPlay. Không dùng `fetch`, không `innerHTML` dữ liệu nguồn; dữ liệu fixtures giữ sanitize `STREAM_TOKEN`.
 
 ## Findings / rủi ro còn lại
+- **Đã sửa theo Master review (4 phát hiện):** (1) clear `homeGrid` khi render mọi sports view; (2) reset retry budget sau khi live phát lại ổn định; (3) lọc FT cùng ngày GMT+7 cho "Kết thúc hôm nay"; (4) focus active tab/match CTA/stream và live OSD visible. Chi tiết commit ở trên. **Vẫn chưa test TV.**
 - **Chưa test trên TV Tizen thật:** Tizen WebView XHR tới `live-api.keovip88.net` và `webapis.avplay` phát `.m3u8` live **chưa được kiểm chứng** (không có TV trong phiên); CORS chỉ đo curl. Không tuyên bố PASS TV/AVPlay.
 - **URL `.m3u8` trận EPL/La Liga chưa đá** trả 404 lúc khảo sát Pha 0; cần xác nhận khi live (20-12 00:30/03:00 GMT+7) — player live sẽ tự reconnect/Thử lại/Đổi BLV nhưng nếu detail không trả stream sẽ hiện "Chưa có luồng BLV, thử lại sau".
 - List Keovip chỉ có mảng key `blv`; parser giữ đúng fixture Pha 0 (không thêm field lạ) nên pill "N BLV" trên hub chỉ xuất hiện khi match đã có streams; tên/URL BLV lấy ở trang trận từ detail.

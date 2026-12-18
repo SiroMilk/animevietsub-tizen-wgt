@@ -16,7 +16,7 @@
   * `GET /storage/livestream/all.json` — lịch & kết quả (lọc `Ngoại hạng Anh` / `ENG PR` và `La Liga` / `SPA D1`).
   * `GET /storage/livestream/live.json` — các trận đang trực tiếp (gộp, ưu tiên trạng thái live, dedupe theo id).
   * `GET /api/fixtures/{id}` — chi tiết trận + danh sách BLV (`blv_name`, `pc_stream_url`/`mobile_stream_url` HLS `.m3u8`).
-* **Hub Thể Thao:** 2 tab giải EPL / La Liga, 3 khối **Đang trực tiếp / Sắp diễn ra / Kết thúc hôm nay**; thẻ trận có badge `LIVE` + phút + tỷ số, giờ kickoff theo **GMT+7** (không lệch ngày với trận 00:00–05:00), logo đội fallback chữ cái khi thiếu ảnh.
+* **Hub Thể Thao:** 2 tab giải EPL / La Liga, 3 khối **Đang trực tiếp / Sắp diễn ra / Kết thúc hôm nay** (chỉ lọc trận FT cùng ngày GMT+7); thẻ trận có badge `LIVE` + phút + tỷ số, giờ kickoff theo **GMT+7** (không lệch ngày với trận 00:00–05:00), logo đội fallback chữ cái khi thiếu ảnh.
 * **Polling thông minh:** tự cập nhật mỗi 30s (`WGT_CONFIG.sports.refreshMs`) khi đang mở route Thể Thao, không tăng ca khi ẩn app hoặc đang phát player; bỏ qua repaint nếu dữ liệu không đổi, giữ focus/scroll; đổi tab/rời route/Back sẽ hủy request cũ + dừng timer.
 * **Trang trận đấu:** scoreboard, trạng thái/phút/tỷ số, danh sách BLV tiếng Việt (HD/SD), CTA **Xem trực tiếp** mở đúng BLV đang chọn.
 * **Chế độ phát Live:** OSD hiển thị `TRỰC TIẾP`, ẩn thanh tua / nút tập tiếp theo / Skip Intro; không tua, không lưu lịch sử hay Tiếp tục xem; tự kết nối lại tối đa 3 lần (sau 1.5s / 3s) rồi hiện **Thử lại** + **Đổi BLV**; ngăn kéo live hiển thị **Chọn BLV**; đổi BLV đóng/mở AVPlay đúng thứ tự; phím media/Back/Play-Pause hoạt động an toàn (LEFT/RIGHT/GREEN/CH_UP/CH_DOWN bị bỏ qua khi live).
