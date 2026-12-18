@@ -1344,6 +1344,192 @@ function testSportsRoutesV240() {
   console.log('[PASS] v2.4.0 Sports Routes: storage league, sports/sportsMatch routes, polling/unchanged skip/focus restore, abort/clear timer & live player launch (28/28 assertions)');
 }
 
+
+function testLivePlayerModeV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  var expEpl = JSON.parse(fs.readFileSync(path.join(fxDir, 'expected_epl.json'), 'utf8'));
+
+  var storage = {};
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      elements[id] = {
+        id: id,
+        textContent: '',
+        innerHTML: '',
+        className: '',
+        style: { display: 'none', width: '0%', left: '0%', transform: '', webkitTransform: '' },
+        children: [],
+        listeners: {},
+        appendChild: function (c) { this.children.push(c); },
+        addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+        setAttribute: function () {}
+      };
+    }
+    return elements[id];
+  }
+
+  var avListener = null;
+  var avState = 'NONE';
+  var avLog = [];
+  var fakeNow = 10000;
+  var timers = [];
+
+  var sandbox = {
+    Date: { now: function () { return fakeNow; } },
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem: function (k, v) { storage[k] = String(v); },
+      removeItem: function (k) { delete storage[k]; }
+    },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      hidden: false,
+      addEventListener: function () {},
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) {
+        var n = makeEl(tag + '_' + Math.random());
+        n.children = [];
+        n.addEventListener = function (ev, fn) { this.listeners[ev] = fn; };
+        return n;
+      }
+    },
+    webapis: {
+      avplay: {
+        open: function (url) { avState = 'IDLE'; avLog.push(['open', url]); },
+        setDisplayRect: function () {},
+        setDisplayMethod: function () {},
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { avState = 'READY'; if (ok) ok(); },
+        getDuration: function () { avLog.push(['getDuration']); return 1440000; },
+        seekTo: function (ms) { avState = 'PLAYING'; avLog.push(['seekTo', ms]); },
+        play: function () { avState = 'PLAYING'; avLog.push(['play']); },
+        pause: function () { avState = 'PAUSED'; avLog.push(['pause']); },
+        stop: function () { avState = 'IDLE'; avLog.push(['stop']); },
+        close: function () { avState = 'NONE'; avLog.push(['close']); },
+        getState: function () { return avState; }
+      }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timers.length + 1;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    setInterval: function (fn, ms) {
+      var id = timers.length + 100;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false, interval: true });
+      return id;
+    },
+    clearInterval: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + spCode + '\n' + playerCode + '\nthis.__pl = WGT_PLAYER; this.__sp = WGT_SPORTS_PARSER; this.__st = WGT_STORAGE;', sandbox);
+  var PL = sandbox.__pl;
+  var SP = sandbox.__sp;
+  var ST = sandbox.__st;
+
+  var detailLive = JSON.parse(JSON.stringify(expEpl.detail));
+  detailLive.streams.push({ id: 'blv-second', label: 'BLV Hai', url: 'https://cdn.local/second.m3u8', format: 'hls', quality: 'HD', isVi: true });
+  var livePayload = SP.toPlayerDetail(detailLive, 0);
+  var focusReq = [];
+  var closeCalls = 0;
+
+  // ---- LIVE mode core ----
+  PL.open(livePayload, 0, 0, 0, {
+    onFocusRequest: function (sel) { focusReq.push(sel); },
+    onClose: function () { closeCalls++; }
+  });
+  assert.strictEqual(PL.isLive(), true, 'Sports payload must open in live mode');
+  assert.ok(avLog.some(function (c) { return c[0] === 'open' && c[1] === detailLive.streams[0].url; }), 'AVPlay must open live m3u8 URL');
+  assert.ok(avLog.some(function (c) { return c[0] === 'play'; }), 'AVPlay play must be called');
+  assert.strictEqual(elements['nf-osd-title'].textContent, 'Liverpool vs Tottenham Hotspur', 'Live OSD title must be match title');
+  assert.ok(elements['nf-osd-sub'].textContent.indexOf(detailLive.streams[0].label) !== -1 && elements['nf-osd-sub'].textContent.indexOf('TRỰC TIẾP') !== -1, 'Live OSD sub must show BLV name + TRỰC TIẾP');
+  assert.strictEqual(elements['nf-osd-server-label'].textContent, detailLive.streams[0].label, 'Live OSD server label must show BLV name');
+  assert.strictEqual(elements['nf-time-cur'].textContent, 'LIVE', 'Live time label must show LIVE');
+  assert.strictEqual(elements['nf-time-dur'].style.display, 'none', 'Live duration label must be hidden');
+  assert.strictEqual(elements['nf-scrubber'].style.display, 'none', 'Live scrubber must be hidden');
+  assert.strictEqual(elements['nf-osd-next'].style.display, 'none', 'Live Next Episode button must be hidden');
+
+  // No Skip Intro / Next card in live
+  avListener.oncurrentplaytime(20000);
+  assert.strictEqual(PL.isSkipIntroVisible(), false, 'Live must never show Skip Intro');
+  assert.strictEqual(elements['nf-skip-intro-float'].style.display, 'none', 'Skip Intro float must stay hidden in live');
+  PL.dismissNextPrompt();
+  avListener.oncurrentplaytime(1432000);
+  assert.strictEqual(PL.isNextCardOpen(), false, 'Live must never open Next Episode card');
+  assert.strictEqual(elements['nf-next-card'].style.display, 'none', 'Next card must stay hidden in live');
+
+  // Seek no-op in live, no getDuration dependence
+  var seeksBefore = avLog.filter(function (c) { return c[0] === 'seekTo'; }).length;
+  PL.seekBy(10);
+  var stepRet = PL.seekStep(1);
+  assert.strictEqual(stepRet, 0, 'seekStep in live must return 0 (no-op)');
+  assert.strictEqual(avLog.filter(function (c) { return c[0] === 'seekTo'; }).length, seeksBefore, 'Live seekBy/seekStep must not call avplay.seekTo');
+
+  // Live never saves progress / history / watched
+  avListener.oncurrentplaytime(60000);
+  assert.strictEqual(PL.getSavedProgress('sports', 'sports'), null, 'Live getSavedProgress must return null');
+  assert.strictEqual((ST.getHistory() || []).length, 0, 'Live playback must not write history');
+  assert.strictEqual(storage['avswgt_v2_history'], undefined, 'Live playback must not write history storage key');
+
+  // Stream completed live: no next prompt, no history
+  avListener.onstreamcompleted();
+  assert.strictEqual(PL.isNextCardOpen(), false, 'Live stream completion must not open Next Episode card');
+  assert.strictEqual((ST.getHistory() || []).length, 0, 'Live completion must not save progress');
+
+  // Close live: stops engines, calls onClose, keeps history empty
+  PL.close();
+  assert.strictEqual(PL.isLive(), false, 'close() must reset live flag');
+  assert.strictEqual(PL.isActive(), false, 'close() must deactivate player');
+  assert.strictEqual(closeCalls, 1, 'close() must invoke onClose callback');
+  assert.strictEqual(elements['nf-player-screen'].style.display, 'none', 'Player screen must hide on close');
+  assert.strictEqual((ST.getHistory() || []).length, 0, 'Closing live must not save history');
+
+  // ---- VOD regression unchanged ----
+  var vodDetail = {
+    slug: 'frieren',
+    providerId: 'kkphim',
+    title: 'Frieren',
+    lang: 'Vietsub',
+    servers: [{
+      name: 'Vietsub #1',
+      episodes: [
+        { index: 0, name: 'Tập 01', m3u8: 'https://cdn.local/1.m3u8' },
+        { index: 1, name: 'Tập 02', m3u8: 'https://cdn.local/2.m3u8' }
+      ]
+    }]
+  };
+  avLog = [];
+  PL.open(vodDetail, 0, 0, 120, {});
+  assert.strictEqual(PL.isLive(), false, 'VOD must not be live');
+  assert.ok(avLog.some(function (c) { return c[0] === 'open' && c[1] === 'https://cdn.local/1.m3u8'; }), 'VOD must open episode URL');
+  assert.ok(avLog.some(function (c) { return c[0] === 'seekTo' && c[1] === 120000; }), 'VOD must resume seek to 120s');
+  assert.notStrictEqual(elements['nf-scrubber'].style.display, 'none', 'VOD scrubber must be visible again');
+  assert.notStrictEqual(elements['nf-time-dur'].style.display, 'none', 'VOD duration label must be visible again');
+  assert.notStrictEqual(elements['nf-osd-next'].style.display, 'none', 'VOD Next Episode button must be visible again');
+  assert.strictEqual(elements['nf-osd-server-label'].textContent, 'Server: Vietsub #1', 'VOD server label unchanged');
+  avListener.oncurrentplaytime(20000);
+  assert.strictEqual(PL.isSkipIntroVisible(), true, 'VOD Skip Intro must still appear at 20s');
+  avListener.oncurrentplaytime(1432000);
+  assert.strictEqual(PL.isNextCardOpen(), true, 'VOD Next Episode card must still open near end');
+  PL.close();
+  assert.strictEqual((ST.getHistory() || []).length, 1, 'VOD close must save history');
+  assert.strictEqual(ST.getHistory()[0].epName, 'Tập 01', 'VOD history episode name must be saved');
+
+  console.log('[PASS] v2.4.0 Live Player Mode: live flag/OSD/LIVE label, no Skip Intro/Next/seek/history, stream end safe, close clean & VOD regression (32/32 assertions)');
+}
+
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -2399,5 +2585,6 @@ testSportsParserV240();
 testSportsApiV240();
 testSportsViewsV240();
 testSportsRoutesV240();
+testLivePlayerModeV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');
