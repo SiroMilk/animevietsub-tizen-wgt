@@ -157,7 +157,7 @@ function main() {
   if (head !== 'PK') {
     throw new Error('WGT archive is not a ZIP file (magic=' + JSON.stringify(head) + ')');
   }
-  var listing = cp.execFileSync('tar', ['-tf', outPath], { encoding: 'utf8' });
+  var listing = cp.execFileSync('unzip', ['-Z1', outPath], { encoding: 'utf8' });
   if (listing.indexOf('config.xml') === -1) {
     throw new Error('WGT archive is missing config.xml at root');
   }

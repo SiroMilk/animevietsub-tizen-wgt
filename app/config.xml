@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://siromilk.local/AnimeTV2" version="2.3.0" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://siromilk.local/AnimeTV2" version="2.4.0" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:application id="avstv20001.AnimeVietsubTV" package="avstv20001" required_version="3.0"/>
     <author>SiroMilk</author>
     <content src="index.html"/>
-    <description>AnimeTV v2.3 - Netflix-grade 10-foot Smart TV App with 60fps UI, Clean HLS APIs and Hardware AVPlay</description>
+    <description>AnimeTV v2.4 - Netflix-grade 10-foot Smart TV App with 60fps UI, Clean HLS APIs, Hardware AVPlay and Siêu Thể Thao sports hub</description>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <icon src="icon.png"/>
     <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>

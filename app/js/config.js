@@ -1,10 +1,10 @@
 /*
- * AnimeTV v2.3.0 - Configuration, Clean JSON Providers, Themes & Key Codes (Strict ES5)
+ * AnimeTV v2.4.0 - Configuration, Clean JSON Providers, Themes & Key Codes (Strict ES5)
  * Target: Samsung Tizen 3.0 (Chromium 47) & Tizen 4.0+ (Chromium 56+)
  */
 
 var WGT_CONFIG = {
-  version: '2.3.0',
+  version: '2.4.0',
   debugPerf: false,
 
   providers: [
@@ -84,6 +84,7 @@ var WGT_CONFIG = {
     watched: 'avswgt_v2_watched',
     franchiseSort: 'avswgt_v2_franchise_sort',
     prefs: 'avswgt_v2_prefs',
+    sportsLeague: 'avswgt_v2_sports_league',
     schemaVersion: 'avswgt_v2_schema'
   },
 
@@ -110,6 +111,26 @@ var WGT_CONFIG = {
     BLUE: 406,
     CH_UP: 427,
     CH_DOWN: 428
+  },
+
+  sports: {
+    brand: 'Siêu Thể Thao',
+    railLabel: 'Thể Thao',
+    refreshMs: 30000,
+    timeoutMs: 8000,
+    cacheTtl: {
+      schedule: 120000,
+      detail: 20000,
+      staleMax: 1800000
+    },
+    leagues: [
+      { id: 'epl', name: 'Ngoại hạng Anh', aliases: ['Ngoại hạng Anh', 'Premier League', 'ENG PR'], rawIds: ['97'] },
+      { id: 'laliga', name: 'La Liga', aliases: ['La Liga', 'LaLiga', 'SPA D1'], rawIds: ['140'] }
+    ],
+    sources: [
+      { id: 'keovip', name: 'Keovip', baseUrl: 'https://live-api.keovip88.net' },
+      { id: 'keovip', name: 'Keonhacai', baseUrl: 'https://live-api.keonhacaitp.one' }
+    ]
   },
 
   tizenKeyNames: [

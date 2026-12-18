@@ -106,10 +106,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.3.0', 'package.json version must be 2.3.0');
+  assert.strictEqual(pkg.version, '2.4.0', 'package.json version must be 2.4.0');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.3.0"') !== -1, 'config.xml must have version="2.3.0"');
+  assert.ok(xml.indexOf('version="2.4.0"') !== -1, 'config.xml must have version="2.4.0"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -120,7 +120,11 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
 
   var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
-  assert.ok(cfgJs.indexOf("version: '2.3.0'") !== -1, 'app/js/config.js version must match 2.3.0');
+  assert.ok(cfgJs.indexOf("version: '2.4.0'") !== -1, 'app/js/config.js version must match 2.4.0');
+  assert.ok(cfgJs.indexOf("brand: 'Si\u00eau Th\u1ec3 Thao'") !== -1, 'sports.brand must be Siêu Thể Thao');
+  assert.ok(cfgJs.indexOf("railLabel: 'Th\u1ec3 Thao'") !== -1, 'sports.railLabel must be Thể Thao');
+  assert.ok(cfgJs.indexOf("id: 'epl'") !== -1 && cfgJs.indexOf("id: 'laliga'") !== -1, 'sports.leagues must include epl and laliga');
+  assert.ok(cfgJs.indexOf("sportsLeague: 'avswgt_v2_sports_league'") !== -1, 'storageKeys.sportsLeague required');
   var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
   assert.strictEqual(viewsJs.indexOf('v2.1.0'), -1, 'views.js must not contain stale v2.1.0 version string');
   assert.ok(viewsJs.indexOf('WGT_CONFIG.version') !== -1, 'views.js must render version dynamically from WGT_CONFIG.version');
@@ -139,7 +143,7 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.3.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
+  console.log('[PASS] Version consistency (2.4.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
