@@ -681,6 +681,158 @@ function testSportsParserV240() {
   console.log('[PASS] v2.4.0 Sports Parser: list/detail normalize, GMT+7 kickoff, HLS stream filter, live status/minute & player payload (20/20 assertions)');
 }
 
+
+function testSportsApiV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var apiPath = path.join(APP_DIR, 'js', 'sports_api.js');
+  assert.ok(fs.existsSync(apiPath), 'app/js/sports_api.js must exist');
+  var apiCode = fs.readFileSync(apiPath, 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
+  var listEpl = readFx('keovip_list_epl.json');
+  var listLaliga = readFx('keovip_list_laliga.json');
+  var detailEpl = readFx('keovip_detail_epl.json');
+  var expEpl = readFx('expected_epl.json');
+
+  var pending = [];
+  var abortCount = 0;
+  var openCount = 0;
+  var openedUrls = [];
+  function FakeXHR() { this.readyState = 0; this.status = 0; this.responseText = ''; this.url = ''; }
+  FakeXHR.prototype.open = function (method, url) { this.method = method; this.url = url; openCount++; openedUrls.push(url); };
+  FakeXHR.prototype.send = function () { pending.push(this); };
+  FakeXHR.prototype.abort = function () { abortCount++; this.aborted = true; };
+
+  var fakeNow = 1797604000000;
+  var sandbox = {
+    Date: { now: function () { return fakeNow; } },
+    XMLHttpRequest: FakeXHR,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + apiCode + '\nthis.__sa = WGT_SPORTS_API;', sandbox);
+  var SA = sandbox.__sa;
+
+  function flushOk(payload) {
+    assert.ok(pending.length > 0, 'expected a pending XHR');
+    var xhr = pending.shift();
+    xhr.readyState = 4; xhr.status = 200; xhr.responseText = JSON.stringify(payload);
+    xhr.onreadystatechange();
+  }
+  function flushStatus(code) {
+    assert.ok(pending.length > 0, 'expected a pending XHR');
+    var xhr = pending.shift();
+    xhr.readyState = 4; xhr.status = code; xhr.responseText = '';
+    xhr.onreadystatechange();
+  }
+
+  // 1. Schedule fetch (all.json then live.json)
+  var got = null;
+  SA.fetchSchedule('epl', function (res) { got = res; }, function (e) { throw new Error('unexpected err: ' + e); });
+  assert.strictEqual(pending.length, 1);
+  assert.ok(pending[0].url.indexOf('/storage/livestream/all.json') !== -1, 'First schedule request must hit all.json');
+  flushOk(listEpl);
+  assert.strictEqual(pending.length, 1);
+  assert.ok(pending[0].url.indexOf('/storage/livestream/live.json') !== -1, 'Second schedule request must hit live.json');
+  flushOk({ code: 0, message: '', response: [] });
+  assert.ok(got && got.items && got.items.length === 1, 'Schedule result must contain 1 EPL match');
+  assert.strictEqual(got.sourceId, 'keovip');
+  assert.strictEqual(got.stale, false);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(got.items[0])), expEpl.items[0]);
+  assert.strictEqual(pending.length, 0);
+  assert.strictEqual(openCount, 2);
+
+  // 2. TTL cache: second call must not open new XHR
+  var cachedHits = 0;
+  SA.fetchSchedule('epl', function (res) { cachedHits++; assert.strictEqual(res.items.length, 1); }, function () {});
+  assert.strictEqual(openCount, 2, 'Fresh cached schedule must not touch network');
+  assert.strictEqual(cachedHits, 1);
+
+  // 3. Concurrent identical schedule calls share in-flight XHRs (dedupe)
+  SA.clearCache();
+  openCount = 0; openedUrls = []; pending = [];
+  var concA = 0, concB = 0;
+  SA.fetchSchedule('laliga', function () { concA++; }, function () {});
+  SA.fetchSchedule('laliga', function () { concB++; }, function () {});
+  assert.strictEqual(pending.length, 1, 'Concurrent identical all.json requests must share 1 XHR');
+  flushOk(listLaliga);
+  assert.strictEqual(pending.length, 1, 'Concurrent identical live.json requests must share 1 XHR');
+  flushOk({ code: 0, message: '', response: [] });
+  assert.strictEqual(concA, 1); assert.strictEqual(concB, 1);
+  assert.strictEqual(openCount, 2, 'Two concurrent schedule calls must open only 2 XHRs total');
+
+  // 4. Abort cancels underlying XHR and never calls callbacks
+  SA.clearCache();
+  pending = []; abortCount = 0;
+  var abortedCb = 0;
+  var hAbort = SA.fetchSchedule('epl', function () { abortedCb++; }, function () { abortedCb++; });
+  assert.strictEqual(pending.length, 1);
+  hAbort.abort();
+  assert.strictEqual(abortCount, 1, 'abort() must abort underlying XHR');
+  assert.strictEqual(abortedCb, 0, 'Aborted schedule must not fire callbacks');
+  pending = [];
+
+  // 5. Failover: source 1 fails -> mirror source 2 succeeds; sourceId kept 'keovip'
+  SA.clearCache();
+  pending = []; openCount = 0; openedUrls = [];
+  var foRes = null, foErr = null;
+  SA.fetchSchedule('epl', function (res) { foRes = res; }, function (e) { foErr = e; });
+  assert.ok(pending[0].url.indexOf('live-api.keovip88.net') !== -1);
+  flushStatus(500);
+  assert.strictEqual(pending.length, 1, 'After first source fails, mirror source must be attempted');
+  assert.ok(pending[0].url.indexOf('live-api.keonhacaitp.one') !== -1, 'Mirror base URL must be used for failover');
+  flushOk(listEpl);
+  flushOk({ code: 0, message: '', response: [] });
+  assert.strictEqual(foErr, null);
+  assert.ok(foRes && foRes.items.length === 1, 'Failover source must deliver schedule');
+  assert.strictEqual(foRes.sourceId, 'keovip');
+
+  // 6. All sources fail + cache within staleMax -> stale:true; beyond staleMax -> onErr
+  fakeNow += 120001; // expire schedule TTL (120s) but within staleMax (30m)
+  pending = [];
+  var staleRes = null, staleErr = null;
+  SA.fetchSchedule('epl', function (res) { staleRes = res; }, function (e) { staleErr = e; });
+  flushStatus(500);
+  flushStatus(500);
+  assert.strictEqual(staleErr, null, 'Stale cache fallback must not call onErr');
+  assert.ok(staleRes && staleRes.stale === true, 'Stale result must flag stale:true');
+  assert.strictEqual(staleRes.items.length, 1, 'Stale result must keep cached items');
+
+  fakeNow += 2000000; // now beyond staleMax
+  pending = [];
+  var errRes = null, errMsg = null;
+  SA.fetchSchedule('epl', function (res) { errRes = res; }, function (e) { errMsg = e; });
+  flushStatus(500);
+  flushStatus(500);
+  assert.strictEqual(errRes, null, 'Beyond staleMax must not return stale data');
+  assert.ok(errMsg, 'Beyond staleMax with all sources failing must call onErr');
+
+  // 7. Detail fetch uses /api/fixtures/<rawId>, parses streams, caches
+  SA.clearCache();
+  pending = []; openCount = 0;
+  var detailRes = null, detailErr = null;
+  var detailMatch = expEpl.detail;
+  SA.fetchMatchDetail(detailMatch, function (d) { detailRes = d; }, function (e) { detailErr = e; });
+  assert.ok(pending[0].url.indexOf('/api/fixtures/6b1c8eb165527268f9cd0ac1') !== -1, 'Detail URL must use raw fixture id');
+  flushOk(detailEpl);
+  assert.strictEqual(detailErr, null);
+  assert.ok(detailRes && detailRes.streams && detailRes.streams.length === 1, 'Detail must expose 1 HLS stream');
+  assert.strictEqual(detailRes.streams[0].id, 'blv-daucauliver');
+  assert.strictEqual(detailRes.streams[0].format, 'hls');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(detailRes)), expEpl.detail);
+
+  openCount = 0;
+  var detailCached = 0;
+  SA.fetchMatchDetail(detailMatch, function (d) { detailCached++; assert.strictEqual(d.streams.length, 1); }, function () {});
+  assert.strictEqual(openCount, 0, 'Fresh cached detail must not touch network');
+  assert.strictEqual(detailCached, 1);
+
+  SA.clearCache();
+  console.log('[PASS] v2.4.0 Sports API: all+live merge, TTL cache, in-flight dedupe, abort, mirror failover, stale fallback & detail streams (22/22 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -1733,5 +1885,6 @@ testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSportsParserV240();
+testSportsApiV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');
