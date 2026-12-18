@@ -842,6 +842,202 @@ function testSportsApiV240() {
   console.log('[PASS] v2.4.0 Sports API: all+live merge, TTL cache, in-flight dedupe, abort, mirror failover, stale fallback & detail streams (22/22 assertions)');
 }
 
+
+function testSportsViewsV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_views.js'), 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
+  var expEpl = readFx('expected_epl.json');
+
+  var byId = {};
+  function makeNode(tag) {
+    var node = {
+      tagName: String(tag || '').toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      style: {},
+      listeners: {},
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      click: function () { if (this.listeners.click) this.listeners.click(); },
+      appendChild: function (c) { this.children.push(c); if (c.id) byId[c.id] = c; return c; },
+      removeChild: function (c) {
+        var idx = this.children.indexOf(c);
+        if (idx !== -1) this.children.splice(idx, 1);
+      }
+    };
+    Object.defineProperty(node, 'firstChild', { get: function () { return this.children[0] || null; } });
+    return node;
+  }
+  var mainStage = makeNode('MAIN');
+  mainStage.id = 'nf-main';
+  byId['nf-main'] = mainStage;
+
+  var sandbox = {
+    Date: Date,
+    document: {
+      body: { className: '' },
+      getElementById: function (id) { return byId[id] || null; },
+      createElement: function (tag) { return makeNode(tag); },
+      createTextNode: function (t) { var n = makeNode('#TEXT'); n.textContent = String(t); return n; }
+    },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + viewsCode + '\nthis.__sv = WGT_SPORTS_VIEWS;', sandbox);
+  var SV = sandbox.__sv;
+
+  function collect(root, pred, out) {
+    out = out || [];
+    if (!root) return out;
+    if (pred(root)) out.push(root);
+    for (var i = 0; i < (root.children || []).length; i++) collect(root.children[i], pred, out);
+    return out;
+  }
+  function byClass(root, cls) { return collect(root, function (n) { return (' ' + String(n.className || '') + ' ').indexOf(' ' + cls + ' ') !== -1; }); }
+  function byAttr(root, k, v) { return collect(root, function (n) { return n.getAttribute && n.getAttribute(k) === v; }); }
+  function textOf(node) {
+    if (!node) return '';
+    var s = node.textContent || '';
+    for (var i = 0; i < (node.children || []).length; i++) s += textOf(node.children[i]);
+    return s;
+  }
+
+  // ---- Hub loading ----
+  SV.renderSportsLoading('epl');
+  assert.ok(textOf(mainStage).indexOf('Siêu Thể Thao') !== -1, 'Loading hub must expose brand');
+
+  // ---- Hub render with stale + live + scheduled + finished ----
+  var baseItem = JSON.parse(JSON.stringify(expEpl.items[0]));
+  var liveItem = JSON.parse(JSON.stringify(baseItem));
+  liveItem.id = 'stt_keovip_live1';
+  liveItem.status = 'live'; liveItem.minute = 67; liveItem.score = { home: 2, away: 1 };
+  liveItem.streams = [{ id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true }];
+  var noLogoItem = JSON.parse(JSON.stringify(baseItem));
+  noLogoItem.id = 'stt_keovip_nologo';
+  noLogoItem.home = { name: 'Arsenal', short: 'ARS', logo: '' };
+  noLogoItem.away = { name: 'Chelsea', short: 'CHE', logo: '' };
+  noLogoItem.startTimeMs = 1797705000000; // 01:30 GMT+7 20/12
+  var finishedItem = JSON.parse(JSON.stringify(baseItem));
+  finishedItem.id = 'stt_keovip_ft1';
+  finishedItem.status = 'finished'; finishedItem.minute = null; finishedItem.score = { home: 1, away: 0 };
+
+  var selectedLeague = null;
+  var openedMatch = null;
+  var retryCount = 0;
+  SV.renderSportsHub(
+    { leagueId: 'epl', items: [liveItem, baseItem, noLogoItem, finishedItem], stale: true },
+    { leagueId: 'epl', activeTab: 'epl' },
+    {
+      onSelectLeague: function (id) { selectedLeague = id; },
+      onOpenMatch: function (m) { openedMatch = m; },
+      onRetry: function () { retryCount++; }
+    }
+  );
+
+  var tabs = byClass(mainStage, 'nf-sports-tab');
+  assert.strictEqual(tabs.length, 2, 'Hub must render 2 league tabs');
+  assert.ok(tabs[0].getAttribute('data-sports-league') === 'epl' && tabs[0].className.indexOf('nf-sports-tab-active') !== -1, 'EPL tab must be active');
+  assert.strictEqual(tabs[1].getAttribute('data-sports-league'), 'laliga');
+  tabs[1].click();
+  assert.strictEqual(selectedLeague, 'laliga', 'Clicking La Liga tab must call onSelectLeague');
+
+  var sections = byClass(mainStage, 'nf-sports-section');
+  assert.strictEqual(sections.length, 3, 'Hub must render 3 sections');
+  assert.ok(byAttr(mainStage, 'data-section', 'live').length === 1);
+  assert.ok(byAttr(mainStage, 'data-section', 'upcoming').length === 1);
+  assert.ok(byAttr(mainStage, 'data-section', 'finished').length === 1);
+  assert.ok(textOf(mainStage).indexOf('Dữ liệu lưu tạm') !== -1, 'Stale hub must show stale label');
+
+  var liveCards = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_live1'; });
+  assert.strictEqual(liveCards.length, 1, 'Live match card must exist');
+  var liveText = textOf(liveCards[0]);
+  assert.ok(liveText.indexOf('LIVE') !== -1, 'Live card must show LIVE badge');
+  assert.ok(liveText.indexOf("LIVE 67'") !== -1, 'Live card must show minute');
+  assert.ok(liveText.indexOf('2 - 1') !== -1, 'Live card must show score');
+  assert.ok(byClass(liveCards[0], 'nf-sports-live-badge').length === 1, 'Live badge class required');
+  assert.ok(byClass(liveCards[0], 'nf-sports-blv-pill').length === 1, 'BLV pill required when streams exist');
+
+  var scheduledCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_6b1c8eb165527268f9cd0ac1'; })[0];
+  assert.ok(scheduledCard, 'Scheduled card from fixture must exist');
+  assert.ok(textOf(scheduledCard).indexOf('00:30') !== -1, 'Scheduled card must show HH:mm kickoff');
+  assert.ok(byClass(scheduledCard, 'nf-sports-blv-pill').length === 0, 'No BLV pill when list item has no streams/hasStreams');
+
+  var noLogoCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_nologo'; })[0];
+  assert.ok(textOf(noLogoCard).indexOf('01:30') !== -1, 'Scheduled card must show GMT+7 01:30');
+  var fallbacks = byClass(noLogoCard, 'nf-sports-crest-fallback');
+  assert.strictEqual(fallbacks.length, 2, 'Missing logos must use crest letter fallback (2 teams)');
+  assert.strictEqual(fallbacks[0].textContent, 'ARS');
+  assert.strictEqual(fallbacks[1].textContent, 'CHE');
+
+  var finishedCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_ft1'; })[0];
+  assert.ok(textOf(finishedCard).indexOf('FT') !== -1 && textOf(finishedCard).indexOf('1 - 0') !== -1, 'Finished card must show FT + score');
+
+  liveCards[0].click();
+  assert.ok(openedMatch && openedMatch.id === 'stt_keovip_live1', 'Clicking card must call onOpenMatch(match)');
+
+  // ---- Error view + retry ----
+  SV.renderSportsError('epl', 'Lỗi mạng', { onRetry: function () { retryCount++; } });
+  assert.ok(textOf(mainStage).indexOf('Lỗi mạng') !== -1, 'Error view must display error message');
+  var retryBtn = byId['nf-sports-retry'];
+  assert.ok(retryBtn && retryBtn.className.indexOf('nf-focusable') !== -1, 'Error retry button must be focusable');
+  retryBtn.click();
+  assert.strictEqual(retryCount, 1, 'Clicking retry must call onRetry');
+
+  // ---- Match page with 2 BLV streams ----
+  var detail2 = JSON.parse(JSON.stringify(expEpl.detail));
+  detail2.streams = [
+    { id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true },
+    { id: 'blv-b', label: 'BLV B', url: 'https://x/b.m3u8', format: 'hls', quality: 'SD', isVi: true }
+  ];
+  var playedIdx = -1;
+  var backCalls = 0;
+  SV.renderSportsMatch(detail2, {
+    onPlay: function (idx) { playedIdx = idx; },
+    onRetry: function () {},
+    onBack: function () { backCalls++; }
+  });
+  var streamItems = byClass(mainStage, 'nf-stream-item');
+  assert.strictEqual(streamItems.length, 2, 'Match page must render 2 BLV stream items');
+  assert.ok(streamItems[0].getAttribute('data-stream-id') === 'blv-a' && streamItems[1].getAttribute('data-stream-idx') === '1');
+  assert.ok(textOf(streamItems[0]).indexOf('BLV A') !== -1 && textOf(streamItems[0]).indexOf('HD') !== -1 && textOf(streamItems[0]).indexOf('Tiếng Việt') !== -1);
+  assert.ok(textOf(mainStage).indexOf('Liverpool') !== -1 && textOf(mainStage).indexOf('Tottenham Hotspur') !== -1);
+  var cta = byId['nf-match-play'];
+  assert.ok(cta && cta.className.indexOf('nf-focusable') !== -1, 'Match CTA must exist and be focusable');
+  cta.click();
+  assert.strictEqual(playedIdx, 0, 'Default CTA must play selected BLV idx 0');
+  streamItems[1].click();
+  assert.ok(streamItems[1].className.indexOf('nf-stream-item-active') !== -1, 'Selected BLV must get active class');
+  cta.click();
+  assert.strictEqual(playedIdx, 1, 'CTA after selecting BLV 2 must call onPlay(1)');
+  var backBtn = byId['nf-match-back'];
+  assert.ok(backBtn, 'Match page must expose back button');
+  backBtn.click();
+  assert.strictEqual(backCalls, 1, 'Back button must call onBack');
+
+  // ---- Match page with no streams ----
+  var detailEmpty = JSON.parse(JSON.stringify(expEpl.detail));
+  detailEmpty.streams = [];
+  var matchRetry = 0;
+  SV.renderSportsMatch(detailEmpty, { onPlay: function () {}, onRetry: function () { matchRetry++; }, onBack: function () {} });
+  assert.ok(textOf(mainStage).indexOf('Chưa có luồng BLV, thử lại sau') !== -1, 'No-stream detail must show retry message');
+  assert.strictEqual(byClass(mainStage, 'nf-stream-item').length, 0);
+  byId['nf-match-retry'].click();
+  assert.strictEqual(matchRetry, 1, 'No-stream retry must call onRetry');
+
+  SV.renderSportsMatchError('Lỗi trận', { onRetry: function () {} });
+  assert.ok(textOf(mainStage).indexOf('Lỗi trận') !== -1, 'Match error view must display message');
+
+  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/crest fallback, error retry & match page BLV selection/CTA (30/30 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -1895,5 +2091,6 @@ testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSportsParserV240();
 testSportsApiV240();
+testSportsViewsV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');
