@@ -138,12 +138,21 @@ function testConfigXmlAndHtml() {
   // Verify 7 SVG icons inside #nf-rail-menu
   var railMatch = html.match(/<nav[^>]+id="nf-rail-menu"[\s\S]*?<\/nav>/);
   assert.ok(railMatch, 'index.html must contain #nf-rail-menu');
-  assert.strictEqual((railMatch[0].match(/<svg /g) || []).length, 7, 'Left rail must render 7 crisp inline SVG icons');
+  assert.strictEqual((railMatch[0].match(/<svg /g) || []).length, 8, 'Left rail must render 8 crisp inline SVG icons (sports added)');
+  assert.ok(html.indexOf('data-route="sports"') !== -1, 'index.html must include sports rail button');
+  assert.ok(html.indexOf('Th\u1ec3 Thao') !== -1, 'index.html must include Thể Thao rail label');
+  assert.ok(html.indexOf('js/sports_parser.js') !== -1 && html.indexOf('js/sports_api.js') !== -1 && html.indexOf('js/sports_views.js') !== -1, 'index.html must load all sports modules');
+  var iApi = html.indexOf('js/api.js');
+  var iSpParse = html.indexOf('js/sports_parser.js');
+  var iSpApi = html.indexOf('js/sports_api.js');
+  var iSpViews = html.indexOf('js/sports_views.js');
+  var iApp = html.indexOf('js/app.js');
+  assert.ok(iApi !== -1 && iApi < iSpParse && iSpParse < iSpApi && iSpApi < iSpViews && iSpViews < iApp, 'Sports scripts must load after api.js and before app.js in parser -> api -> views order');
 
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.4.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV & 7 rail SVGs valid');
+  console.log('[PASS] Version consistency (2.4.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV, 8 rail SVGs & sports script order valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
