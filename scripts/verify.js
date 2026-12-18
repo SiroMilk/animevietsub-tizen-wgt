@@ -1819,6 +1819,8 @@ function testLivePlayerReconnectV240() {
 
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
+  var versionedWgt = path.join(ROOT, 'dist', 'AnimeVietsubTV-2.4.0.wgt');
+  assert.ok(fs.existsSync(versionedWgt), 'dist/AnimeVietsubTV-2.4.0.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
   var mustHave = [
     'config.xml',
@@ -1831,6 +1833,9 @@ function testSignedWgtArchive() {
     'js/spatial.js',
     'js/parser.js',
     'js/api.js',
+    'js/sports_parser.js',
+    'js/sports_api.js',
+    'js/sports_views.js',
     'js/franchise.js',
     'js/player.js',
     'js/views.js',
@@ -1841,14 +1846,14 @@ function testSignedWgtArchive() {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
   var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.3.0"') !== -1, 'Packaged WGT config.xml must be v2.3.0');
+  assert.ok(packagedXml.indexOf('version="2.4.0"') !== -1, 'Packaged WGT config.xml must be v2.4.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
 
   var signed = listing.indexOf('author-signature.xml') !== -1 && listing.indexOf('signature1.xml') !== -1;
   if (signed) {
-    console.log('[PASS] Signed .wgt v2.3.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+    console.log('[PASS] Signed .wgt v2.4.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
   } else {
-    console.log('[PASS] Unsigned .wgt v2.3.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
+    console.log('[PASS] Unsigned .wgt v2.4.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
   }
 }
 
@@ -2875,4 +2880,4 @@ testSportsRoutesV240();
 testLivePlayerModeV240();
 testLivePlayerReconnectV240();
 testSignedWgtArchive();
-console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.4.0 VERIFICATION CHECKS PASSED');

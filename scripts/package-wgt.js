@@ -142,7 +142,13 @@ function main() {
     var cwd = attempts[a][2] || ROOT;
     try {
       cp.execFileSync(cmd, cmdArgs, { cwd: cwd, stdio: 'pipe' });
-      built = true;
+      var magic = fs.existsSync(outPath) ? fs.readFileSync(outPath).slice(0, 2).toString('latin1') : '';
+      if (magic === 'PK') {
+        built = true;
+      } else {
+        lastErr = new Error(cmd + ' output is not a ZIP (magic=' + JSON.stringify(magic) + ')');
+        try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch (eDel) {}
+      }
     } catch (eCmd) {
       lastErr = eCmd;
       try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch (eDel) {}
