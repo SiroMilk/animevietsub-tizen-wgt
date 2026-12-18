@@ -836,7 +836,7 @@ var WGT_PLAYER = (function () {
 
     playEpisode(serverIdx || 0, epIndex || 0, resumeSec || 0);
     if (state.onFocusRequest) {
-      state.onFocusRequest('#nf-scrubber');
+      state.onFocusRequest(liveMode ? '#nf-osd-playpause, #nf-osd-back' : '#nf-scrubber');
     }
   }
 

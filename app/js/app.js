@@ -126,9 +126,9 @@
       }
     );
     if (restoring && savedFocus) {
-      WGT_REMOTE.restoreFocusState(savedFocus, '#nf-main .nf-sports-card, #nf-main .nf-sports-tab');
+      WGT_REMOTE.restoreFocusState(savedFocus, '#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card');
     } else {
-      WGT_REMOTE.focusSelector('#nf-main .nf-sports-card, #nf-main .nf-sports-tab');
+      WGT_REMOTE.focusSelector('#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card');
     }
   }
 
@@ -226,7 +226,12 @@
       onRetry: function () { renderRoute(currentRoute || route, false); },
       onBack: goBack
     });
-    WGT_REMOTE.focusSelector('#nf-main .nf-stream-item, #nf-match-play, #nf-match-back');
+    var hasStreams = !!(detail && detail.streams && detail.streams.length);
+    if (hasStreams) {
+      WGT_REMOTE.focusSelector('#nf-main .nf-stream-item-active, #nf-match-play');
+    } else {
+      WGT_REMOTE.focusSelector('#nf-match-retry, #nf-match-back');
+    }
   }
 
   function loadSportsMatchRoute(route, restoring) {
@@ -251,7 +256,7 @@
         onRetry: function () { renderRoute(currentRoute || route, false); },
         onBack: goBack
       });
-      WGT_REMOTE.focusSelector('#nf-match-retry, #nf-match-back');
+      WGT_REMOTE.focusSelector('#nf-match-retry');
     });
   }
 

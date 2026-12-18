@@ -1256,6 +1256,7 @@ function testSportsRoutesV240() {
   assert.strictEqual(hubRenders.length, 1, 'Hub must render on schedule success');
   var eplHandlers = hubRenders[0].handlers;
   assert.ok(eplHandlers && typeof eplHandlers.onSelectLeague === 'function' && typeof eplHandlers.onOpenMatch === 'function', 'Hub handlers must include onSelectLeague/onOpenMatch');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card', 'Hub render must prefer active league tab for initial focus');
   var poll1 = lastActivePollTimer();
   assert.ok(poll1 && poll1.ms === 30000, 'Sports poll timer must be scheduled at refreshMs (30000)');
 
@@ -1272,6 +1273,7 @@ function testSportsRoutesV240() {
   assert.strictEqual(hubRenders.length, 2);
   var laligaHandlers = hubRenders[1].handlers;
   assert.strictEqual(hubRenders[1].state.activeTab, 'laliga');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card', 'Switching league tab must focus the newly active tab first');
 
   // 5. Poll skip repaint when data unchanged, repaint + restore focus when changed
   var pollTimer = lastActivePollTimer();
@@ -1310,6 +1312,7 @@ function testSportsRoutesV240() {
   };
   pendingDetail.shift().onOk(detail);
   assert.strictEqual(matchRenders.length, 1);
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-stream-item-active, #nf-match-play', 'Match detail must focus active BLV/CTA, not Back button');
   matchRenders[0].handlers.onPlay(1);
   assert.strictEqual(playerOpenLog.length, 1, 'Match onPlay must open player');
   var po = playerOpenLog[0];
@@ -1355,6 +1358,14 @@ function testSportsRoutesV240() {
   assert.strictEqual(scheduleCalls.length, callsBeforePlayerPoll, 'Poll must be skipped while player is active');
   playerActive = false;
 
+  // 8b. Match error callback focuses retry (never Back first)
+  var lastHubHandlers = hubRenders[hubRenders.length - 1].handlers;
+  lastHubHandlers.onOpenMatch(laligaItems[0]);
+  var matchErrCallsBefore = matchErrorCalls;
+  pendingDetail.shift().onErr('Lỗi trận');
+  assert.strictEqual(matchErrorCalls, matchErrCallsBefore + 1, 'Match detail error must render match error view');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-match-retry', 'Match error must focus retry button first (not Back)');
+
   // 9. Real storage league persistence + validation
   var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
   var leagueStore = {};
@@ -1379,7 +1390,7 @@ function testSportsRoutesV240() {
   leagueStore.avswgt_v2_sports_league = 'laliga';
   assert.strictEqual(ST.getSportsLeague(), 'laliga', 'Persisted league must survive cache reset');
 
-  console.log('[PASS] v2.4.0 Sports Routes: storage league, sports/sportsMatch routes, polling/unchanged skip/focus restore, abort/clear timer & live player launch (28/28 assertions)');
+  console.log('[PASS] v2.4.0 Sports Routes: storage league, sports/sportsMatch routes, polling/unchanged skip/focus restore/selectors, abort/clear timer & live player launch (32/32 assertions)');
 }
 
 
@@ -1488,6 +1499,8 @@ function testLivePlayerModeV240() {
     onClose: function () { closeCalls++; }
   });
   assert.strictEqual(PL.isLive(), true, 'Sports payload must open in live mode');
+  assert.strictEqual(focusReq[focusReq.length - 1], '#nf-osd-playpause, #nf-osd-back', 'Live open must request focus on visible OSD control instead of hidden scrubber');
+  assert.strictEqual(focusReq.indexOf('#nf-scrubber'), -1, 'Live open must never request focus on hidden scrubber');
   assert.ok(avLog.some(function (c) { return c[0] === 'open' && c[1] === detailLive.streams[0].url; }), 'AVPlay must open live m3u8 URL');
   assert.ok(avLog.some(function (c) { return c[0] === 'play'; }), 'AVPlay play must be called');
   assert.strictEqual(elements['nf-osd-title'].textContent, 'Liverpool vs Tottenham Hotspur', 'Live OSD title must be match title');
@@ -1548,8 +1561,10 @@ function testLivePlayerModeV240() {
     }]
   };
   avLog = [];
-  PL.open(vodDetail, 0, 0, 120, {});
+  var vodFocus = [];
+  PL.open(vodDetail, 0, 0, 120, { onFocusRequest: function (sel) { vodFocus.push(sel); } });
   assert.strictEqual(PL.isLive(), false, 'VOD must not be live');
+  assert.strictEqual(vodFocus[vodFocus.length - 1], '#nf-scrubber', 'VOD open must keep focus request on scrubber');
   assert.ok(avLog.some(function (c) { return c[0] === 'open' && c[1] === 'https://cdn.local/1.m3u8'; }), 'VOD must open episode URL');
   assert.ok(avLog.some(function (c) { return c[0] === 'seekTo' && c[1] === 120000; }), 'VOD must resume seek to 120s');
   assert.notStrictEqual(elements['nf-scrubber'].style.display, 'none', 'VOD scrubber must be visible again');
@@ -1638,7 +1653,7 @@ function testLivePlayerModeV240() {
   pressKey(10009);
   assert.deepStrictEqual(keyLog, ['close'], 'Live BACK must close player');
 
-  console.log('[PASS] v2.4.0 Live Player Mode: live flag/OSD/LIVE label, no Skip Intro/Next/seek/history, stream end safe, close clean, VOD regression & live remote keys (41/41 assertions)');
+  console.log('[PASS] v2.4.0 Live Player Mode: live flag/OSD/LIVE label/focus, no Skip Intro/Next/seek/history, stream end safe, close clean, VOD regression & live remote keys (44/44 assertions)');
 }
 
 
