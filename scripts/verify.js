@@ -581,7 +581,7 @@ function testParallelMultiSourceSearch() {
 
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
-  var listing = cp.execFileSync('tar', ['-tf', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+  var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
   var mustHave = [
     'config.xml',
     'index.html',
@@ -602,7 +602,7 @@ function testSignedWgtArchive() {
   for (var i = 0; i < mustHave.length; i++) {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
-  var packagedXml = cp.execFileSync('tar', ['-xOf', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
+  var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
   assert.ok(packagedXml.indexOf('version="2.3.0"') !== -1, 'Packaged WGT config.xml must be v2.3.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
 
