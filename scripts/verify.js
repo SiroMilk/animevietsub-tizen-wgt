@@ -583,6 +583,104 @@ function testParallelMultiSourceSearch() {
   console.log('[PASS] Parallel 3-source search merge & source badges (8/8 assertions)');
 }
 
+
+function testSportsParserV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var spPath = path.join(APP_DIR, 'js', 'sports_parser.js');
+  assert.ok(fs.existsSync(spPath), 'app/js/sports_parser.js must exist');
+  var spCode = fs.readFileSync(spPath, 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
+  var listEplRaw = readFx('keovip_list_epl.json');
+  var listLaligaRaw = readFx('keovip_list_laliga.json');
+  var detailEplRaw = readFx('keovip_detail_epl.json');
+  var detailLaligaRaw = readFx('keovip_detail_laliga.json');
+  var liveListRaw = readFx('keovip_list_live_sample.json');
+  var expEpl = readFx('expected_epl.json');
+  var expLaliga = readFx('expected_laliga.json');
+
+  var sandbox = { Date: Date, Math: Math, Object: Object, Array: Array, String: String, Number: Number, JSON: JSON };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\nthis.__sp = WGT_SPORTS_PARSER;', sandbox);
+  var SP = sandbox.__sp;
+
+  // 1. EPL list normalize matches expected fixture exactly
+  var eplList = SP.parseMatchList(listEplRaw, 'keovip', 'epl');
+  assert.strictEqual(eplList.leagueId, 'epl');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(eplList.items)), expEpl.items, 'EPL list items must match expected_epl.json');
+
+  // 2. La Liga list normalize matches expected (2 matches, sorted)
+  var laligaList = SP.parseMatchList(listLaligaRaw, 'keovip', 'laliga');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(laligaList.items)), expLaliga.items, 'La Liga list items must match expected_laliga.json');
+
+  // 3. GMT+7 kickoff formatting incl. 03:00 crossing midnight UTC
+  var k1 = SP.formatKickoff(1797701400000);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(k1)), { time: '00:30', date: '20/12' });
+  var k2 = SP.formatKickoff(1797710400000);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(k2)), { time: '03:00', date: '20/12' }, '03:00 GMT+7 must stay on 20/12 (no UTC date drift)');
+
+  // 4. Detail normalize + HLS stream
+  var eplDetail = SP.parseMatchDetail(detailEplRaw, 'keovip', eplList.items[0]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(eplDetail)), expEpl.detail, 'EPL detail must match expected_epl.json detail');
+  var laligaDetail = SP.parseMatchDetail(detailLaligaRaw, 'keovip', laligaList.items[0]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(laligaDetail)), expLaliga.detail, 'La Liga detail must match expected_laliga.json detail');
+
+  // 5. Live sample status/minute/score
+  var liveList = SP.parseMatchList(liveListRaw, 'keovip', '');
+  assert.strictEqual(liveList.items.length, 1);
+  assert.strictEqual(liveList.items[0].status, 'live');
+  assert.strictEqual(liveList.items[0].minute, 56);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(liveList.items[0].score)), { home: 1, away: 3 });
+
+  // 6. Stream filter HLS-only, dedupe by URL and sort label
+  var rawDetailSort = JSON.parse(JSON.stringify(detailEplRaw));
+  rawDetailSort.response.blv = [
+    { blv_key: 'b', blv_name: 'BLV B', pc_stream_url: 'https://cdn.local/b.m3u8' },
+    { blv_key: 'a', blv_name: 'BLV A', pc_stream_url: 'https://cdn.local/a.m3u8' },
+    { blv_key: 'flv', blv_name: 'FLV', pc_stream_url: 'https://cdn.local/c.flv' },
+    { blv_key: 'a', blv_name: 'BLV A', pc_stream_url: 'https://cdn.local/a.m3u8' }
+  ];
+  var sortedDetail = SP.parseMatchDetail(rawDetailSort, 'keovip', eplList.items[0]);
+  assert.strictEqual(sortedDetail.streams.length, 2, 'Must drop FLV and dedupe URL');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sortedDetail.streams.map(function (s) { return s.id; }))), ['blv-a', 'blv-b']);
+  assert.strictEqual(sortedDetail.streams[0].format, 'hls');
+
+  // 7. Garbage raw never throws
+  assert.strictEqual(SP.parseMatchList(null, 'keovip', 'epl').items.length, 0);
+  assert.strictEqual(SP.parseMatchList({ response: 'bad' }, 'keovip', 'epl').items.length, 0);
+  assert.strictEqual(SP.parseMatchList({ response: [{}] }, 'keovip', 'epl').items.length, 0);
+
+  // 8. Status normalization + formatting
+  assert.strictEqual(SP.normalizeStatus('NS', 0, 0), 'scheduled');
+  assert.strictEqual(SP.normalizeStatus('FT', 0, 0), 'finished');
+  assert.strictEqual(SP.normalizeStatus('PEND', 0, 0), 'postponed');
+  assert.strictEqual(SP.normalizeStatus('2H', 0, 0), 'live');
+  assert.strictEqual(SP.normalizeStatus('HT', 0, 0), 'halftime');
+  assert.strictEqual(SP.normalizeStatus('', 1000, 5000), 'scheduled');
+  assert.strictEqual(SP.normalizeStatus('', 5000 + 60000, 5000), 'live');
+  assert.strictEqual(SP.normalizeStatus('', 5000 + 200 * 60000, 5000), 'finished');
+  assert.strictEqual(SP.formatStatus({ status: 'live', minute: 67 }, 0), "LIVE 67'");
+  assert.strictEqual(SP.formatStatus({ status: 'live', minute: null }, 0), 'LIVE');
+  assert.strictEqual(SP.formatStatus({ status: 'halftime', minute: 45 }, 0), 'HT');
+  assert.strictEqual(SP.formatStatus({ status: 'finished' }, 0), 'FT');
+  assert.strictEqual(SP.formatStatus({ status: 'scheduled', startTimeMs: 1797701400000 }, 0), '00:30');
+  assert.strictEqual(SP.formatStatus({}, 0), '--:--');
+
+  // 9. toPlayerDetail contract
+  var payload = SP.toPlayerDetail(expEpl.detail, 0);
+  assert.strictEqual(payload.live, true);
+  assert.strictEqual(payload.title, 'Liverpool vs Tottenham Hotspur');
+  assert.strictEqual(payload.lang, 'Trực tiếp');
+  assert.strictEqual(payload.servers.length, 1);
+  assert.strictEqual(payload.servers[0].name, 'Đầu cầu cò: Trĩ + Tỵ');
+  assert.strictEqual(payload.servers[0].episodes[0].name, 'TRỰC TIẾP');
+  assert.strictEqual(payload.servers[0].episodes[0].m3u8, expEpl.detail.streams[0].url);
+  assert.strictEqual(payload.servers[0].episodes[0].live, true);
+  assert.strictEqual(payload.preferredServerIdx, 0);
+
+  console.log('[PASS] v2.4.0 Sports Parser: list/detail normalize, GMT+7 kickoff, HLS stream filter, live status/minute & player payload (20/20 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -1634,5 +1732,6 @@ testJsonParserAndAvplayPlayer();
 testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
+testSportsParserV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');
