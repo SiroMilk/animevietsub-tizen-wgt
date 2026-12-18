@@ -1526,7 +1526,81 @@ function testLivePlayerModeV240() {
   assert.strictEqual((ST.getHistory() || []).length, 1, 'VOD close must save history');
   assert.strictEqual(ST.getHistory()[0].epName, 'Tập 01', 'VOD history episode name must be saved');
 
-  console.log('[PASS] v2.4.0 Live Player Mode: live flag/OSD/LIVE label, no Skip Intro/Next/seek/history, stream end safe, close clean & VOD regression (32/32 assertions)');
+  // ---- Remote keys in live player mode (Task 3.3) ----
+  var remoteCode = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
+  var keyLog = [];
+  var osdVisibleFlag = true;
+  var spyPlayer = {
+    isActive: function () { return true; },
+    isLive: function () { return true; },
+    isDrawerOpen: function () { return false; },
+    isNextCardOpen: function () { return false; },
+    isOsdVisible: function () { return osdVisibleFlag; },
+    isSkipIntroVisible: function () { return false; },
+    showOsd: function () { osdVisibleFlag = true; },
+    togglePlayPause: function () { keyLog.push('toggle'); },
+    setPlayState: function (v) { keyLog.push('state:' + v); },
+    seekStep: function (d) { keyLog.push('seekStep:' + d); return d * 10; },
+    seekBy: function (d) { keyLog.push('seekBy:' + d); },
+    stepEpisode: function (d) { keyLog.push('step:' + d); return true; },
+    dismissNextPrompt: function () { keyLog.push('dismissNext'); },
+    close: function () { keyLog.push('close'); },
+    closeDrawer: function () {},
+    triggerSkipIntro: function () { keyLog.push('skipIntro'); }
+  };
+  var keyDownCb = null;
+  var remoteSandbox = {
+    Date: Date,
+    WGT_PLAYER: spyPlayer,
+    WGT_FRANCHISE: { cancelActive: function () {} },
+    document: {
+      activeElement: null,
+      body: {},
+      documentElement: { className: '', clientWidth: 1920, clientHeight: 1080 },
+      scrollingElement: { scrollTop: 0, scrollLeft: 0 },
+      getElementById: function () { return null; },
+      addEventListener: function () {},
+      querySelectorAll: function () { return []; }
+    },
+    addEventListener: function (ev, fn) { if (ev === 'keydown') keyDownCb = fn; },
+    console: { log: function () {} }
+  };
+  remoteSandbox.window = remoteSandbox;
+  vm.runInNewContext(cfgCode + '\n' + remoteCode + '\nthis.__rm = WGT_REMOTE;', remoteSandbox);
+  remoteSandbox.__rm.init({ onBack: function () {}, onSearch: function () {}, onHome: function () {} });
+  assert.ok(typeof keyDownCb === 'function', 'Remote must register keydown listener');
+  function pressKey(code) {
+    keyDownCb({ keyCode: code, preventDefault: function () {}, stopPropagation: function () {} });
+  }
+  // Seek media keys must be ignored for live
+  pressKey(412); // REWIND
+  pressKey(417); // FAST_FORWARD
+  assert.strictEqual(keyLog.filter(function (x) { return x.indexOf('seek') === 0; }).length, 0, 'Live must ignore REWIND/FAST_FORWARD seek keys');
+  // Channel/episode keys must not step episodes for live
+  pressKey(404); // GREEN
+  pressKey(427); // CH_UP
+  pressKey(428); // CH_DOWN
+  assert.strictEqual(keyLog.filter(function (x) { return x.indexOf('step:') === 0; }).length, 0, 'Live must ignore GREEN/CH_UP/CH_DOWN episode keys');
+  // LEFT/RIGHT with OSD hidden must not seek in live
+  osdVisibleFlag = false;
+  pressKey(37);
+  pressKey(39);
+  assert.strictEqual(keyLog.filter(function (x) { return x.indexOf('seek') === 0; }).length, 0, 'Live must ignore LEFT/RIGHT seek when OSD hidden');
+  // ENTER with OSD hidden toggles play/pause in live
+  pressKey(13);
+  assert.ok(keyLog.indexOf('toggle') !== -1, 'Live ENTER must toggle play/pause');
+  // PLAY_PAUSE / PLAY / PAUSE still work
+  keyLog = [];
+  pressKey(10252);
+  pressKey(415);
+  pressKey(19);
+  assert.deepStrictEqual(keyLog, ['toggle', 'state:true', 'state:false'], 'Live PLAY_PAUSE/PLAY/PAUSE must remain functional');
+  // BACK closes player cleanly
+  keyLog = [];
+  pressKey(10009);
+  assert.deepStrictEqual(keyLog, ['close'], 'Live BACK must close player');
+
+  console.log('[PASS] v2.4.0 Live Player Mode: live flag/OSD/LIVE label, no Skip Intro/Next/seek/history, stream end safe, close clean, VOD regression & live remote keys (41/41 assertions)');
 }
 
 

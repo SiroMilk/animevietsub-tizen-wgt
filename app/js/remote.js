@@ -793,6 +793,7 @@ var WGT_REMOTE = (function () {
 
   function handlePlayerKey(code, e) {
     var K = WGT_CONFIG.keys;
+    var liveNow = !!(WGT_PLAYER.isLive && WGT_PLAYER.isLive());
 
     if (WGT_PLAYER.isDrawerOpen()) {
       if (code === K.BACK_TIZEN || code === K.BACK_ESC || code === K.BACK_BS) {
@@ -841,21 +842,25 @@ var WGT_REMOTE = (function () {
     }
     if (code === K.REWIND) {
       consume(e);
+      if (liveNow) return;
       if (WGT_PLAYER.seekStep) WGT_PLAYER.seekStep(-1); else WGT_PLAYER.seekBy(-10);
       return;
     }
     if (code === K.FAST_FORWARD) {
       consume(e);
+      if (liveNow) return;
       if (WGT_PLAYER.seekStep) WGT_PLAYER.seekStep(1); else WGT_PLAYER.seekBy(10);
       return;
     }
     if (code === K.GREEN || code === K.CH_UP) {
       consume(e);
+      if (liveNow) return;
       WGT_PLAYER.stepEpisode(1);
       return;
     }
     if (code === K.CH_DOWN) {
       consume(e);
+      if (liveNow) return;
       WGT_PLAYER.stepEpisode(-1);
       return;
     }
@@ -872,12 +877,19 @@ var WGT_REMOTE = (function () {
     if (!WGT_PLAYER.isOsdVisible()) {
       consume(e);
       if (code === K.ENTER) {
+        if (liveNow) {
+          WGT_PLAYER.togglePlayPause();
+          return;
+        }
         if (WGT_PLAYER.isSkipIntroVisible && WGT_PLAYER.isSkipIntroVisible()) {
           WGT_PLAYER.triggerSkipIntro();
           return;
         }
         WGT_PLAYER.togglePlayPause();
         focusSelector('#nf-scrubber');
+        return;
+      }
+      if (liveNow && (code === K.LEFT || code === K.RIGHT)) {
         return;
       }
       if (code === K.LEFT) {
@@ -900,11 +912,13 @@ var WGT_REMOTE = (function () {
     if (currentEl && currentEl.id === 'nf-scrubber') {
       if (code === K.LEFT) {
         consume(e);
+        if (liveNow) return;
         if (WGT_PLAYER.seekStep) WGT_PLAYER.seekStep(-1); else WGT_PLAYER.seekBy(-10);
         return;
       }
       if (code === K.RIGHT) {
         consume(e);
+        if (liveNow) return;
         if (WGT_PLAYER.seekStep) WGT_PLAYER.seekStep(1); else WGT_PLAYER.seekBy(10);
         return;
       }
