@@ -150,3 +150,10 @@ Lưu ý dữ liệu đo `[ĐO]`:
 - Token thời gian trong URL `.m3u8` của nguồn chính (`<timestamp>_hd/...`) có thể là placeholder trước trận; Pha 3 cần re-fetch detail khi lỗi/retry thay vì cache URL vô hạn.
 - Socolive JSONP token `auth_key` hết hạn ~1h; dự phòng live-only.
 - Không có secret/token thật nào được ghi vào repo; fixtures đã thay bằng `STREAM_TOKEN`.
+
+## 8. Trạng thái triển khai sau Pha 1–4 (v2.4.0)
+
+- **Đã nối:** Keovip `live-api.keovip88.net` + mirror `live-api.keonhacaitp.one` (cùng parser `sports_parser.js`/`sports_api.js`; gộp `live.json` + `all.json`; detail `api/fixtures/{id}`; cache TTL/dedupe/abort/failover/stale fallback; polling 30s).
+- **Chưa nối:** Socolive JSONP (`json.vnres.co`) và Cloudflare Worker proxy — giữ làm phương án dự phòng theo quyết định Pha 0 (nguồn chính đạt cổng CORS curl-level).
+- **Chưa kiểm chứng:** XHR/AVPlay thật trên TV Tizen (Task 4.3 PENDING); URL `.m3u8` của trận EPL/La Liga chưa đá vẫn cần xác nhận khi live.
+- **Sai lệch nhỏ khi implement (theo dữ liệu đo thật):** giữ đúng field fixtures Pha 0; list Keovip chỉ có mảng key `blv` nên badge số BLV trên hub chỉ hiện khi match có `streams`, còn tên/URL BLV lấy ở trang trận từ detail.

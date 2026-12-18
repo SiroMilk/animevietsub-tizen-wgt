@@ -3,29 +3,40 @@
 ## Rules
 - Trả lời tiếng Việt có dấu; giữ nguyên code/lệnh.
 - Tôn trọng `AGENTS.md` gốc; không tự hạ phạm vi (plan → code → test/build/sign thật khi được duyệt).
-- Baseline v2.3.0 hiện có trong working tree (chưa commit hết); `.git/index` từng hỏng (`bad signature`) — Task 0.0 backup + rebuild trước khi commit.
+- Feature `Siêu Thể Thao` là hạng mục mới (không biến thành audit tĩnh); mọi thay đổi phải kèm test thật và build/sign thật.
 
 ## Hiện trạng (2026-12-18)
-- Repo: `/storage/emulated/0/projects/animevietsub-tizen-wgt` (project.json version **2.3.0**; app id `avstv20001.AnimeVietsubTV`; Tizen 3.0+ Chromium 47/56, ES5 strict).
-- Tính năng: Anime Vietsub 3 nguồn (KKPhim/OPhim/NguonC) + Netflix UI, AVPlay hardware, franchise bar, FOV/player OSD v2.3.0. `npm test` (scripts/verify.js, 17 suite), `npm run build` (package-wgt.js), `npm run sign` (sign-wgt.js → dist + Download).
-- Build mới nhất: `dist/AnimeVietsubTV-2.3.0.wgt` (18-12 20:37), signed `dist/AnimeVietsubTV.wgt` (20:46).
-- Chưa có mục Thể Thao / nguồn bóng đá.
+- Repo: `/storage/emulated/0/projects/animevietsub-tizen-wgt` — **v2.4.0** (`package.json`, `app/config.xml`, `app/js/config.js`); app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`; Tizen 3.0+ Chromium 47/56, strict ES5.
+- Tính năng: Anime Vietsub 3 nguồn (KKPhim/OPhim/NguonC) + Netflix UI, AVPlay hardware, franchise bar, player OSD; **Siêu Thể Thao (mới)**: rail **Thể Thao** (nút thứ 8), hub 2 tab EPL/La Liga + 3 khối trận, trang trận + chọn BLV, player live (reconnect 3 lần, Thử lại/Đổi BLV, drawer Chọn BLV), polling 30s có kiểm soát.
+- Kiểm thử: `npm test` → **24/24 suite PASS**, rc=0, dòng cuối `ALL V2.4.0 VERIFICATION CHECKS PASSED` (18 suite cũ + `testSportsParserV240`, `testSportsApiV240`, `testSportsViewsV240`, `testSportsRoutesV240`, `testLivePlayerModeV240`, `testLivePlayerReconnectV240`).
+- Build/sign mới nhất (2026-12-18 22:46):
+  - `dist/AnimeVietsubTV-2.4.0.wgt` — 96,370 bytes (unsigned, chưa ký).
+  - `dist/AnimeVietsubTV.wgt` — 102,723 bytes (signed; author-signature.xml refs=19 + signature1.xml refs=20, CRYPTO PASS).
+  - `dist/AnimeVietsubTV-Tizen7Plus.wgt` — 103,382 bytes (signed, CRYPTO PASS).
+  - Bản copy Download: `/storage/emulated/0/Download/AnimeTV2.wgt` và `AnimeTV2-v2.4.0.wgt` (102,723 bytes).
 
-## Yêu cầu đang làm (2026-12-18)
-- User muốn tích hợp nguồn bóng đá mới tự đặt tên **"Siêu Thể Thao"**: EPL (Ngoại hạng Anh) + La Liga, **BLV tiếng Việt**. "Siêu Thể Thao" không phải website có sẵn — phải khảo sát/chọn nguồn upstream thật.
-- Bước hiện tại: **PLAN trước** — đã lưu kế hoạch chi tiết tại `docs/superpowers/plans/2026-12-18-sieu-the-thao-sports.md` (Pha 0 khảo sát/CORS/AVPlay → Pha 1 data layer → Pha 2 UI/route → Pha 3 player live → Pha 4 QA/build/sign). **CHƯA code gì.**
+## Quyết định / kết quả Pha 0–4
+- **Pha 0 (đã duyệt):** nguồn chính Keovip (`live-api.keovip88.net`, mirror `live-api.keonhacaitp.one`); list `all.json`+`live.json`, detail `api/fixtures/{id}`; CORS đạt curl-level (`ACAO:*`/reflect, `.m3u8`/`.ts` `ACAO:*`); fixtures + `docs/sports/SOURCE_RESEARCH.md`.
+- **Task 0.0:** baseline commit `7237d7e`; sửa `verify.js` dùng `unzip` (`c1e57bb`); Pha 0 docs/fixtures commit `c86e1f8`.
+- **Pha 1–4 commit:** `d52e6b4` config sports/version 2.4.0 → `50f9338` sports_parser → `52e0f8b` sports_api → `0bd2ef2` rail entry/scripts → `f50a347` hub+match views → `72e1797` routes/polling/focus/storage league → `546b693` live player core → `b227391` reconnect/BLV switch → `3a0f1d0` remote live keys → `bbb7423` build ZIP validation + v2.4.0 archive test.
+- **Lỗi môi trường đã xử lý:** `scripts/package-wgt.js` trước đây chấp nhận output `tar --format zip` (GNU tar 1.35 không tạo ZIP, magic `"co"`); đã sửa kiểm magic `PK` sau từng attempt để fallback sang `zip` Info-ZIP. `scripts/verify.js` `testSignedWgtArchive` đã cập nhật version 2.4.0 + sports modules + kiểm `dist/AnimeVietsubTV-2.4.0.wgt`.
+- **Quyết định triển khai:** Socolive JSONP (`json.vnres.co`) và Cloudflare Worker proxy **chưa nối** (ghi rõ trong `docs/sports/SOURCE_RESEARCH.md` mục 8 + `README.md`); giữ làm phương án lùi nếu TV chặn CORS/AVPlay. Không dùng `fetch`, không `innerHTML` dữ liệu nguồn; dữ liệu fixtures giữ sanitize `STREAM_TOKEN`.
 
-## Findings / quyết định
-- **Pha 0 HOÀN TẤT (2026-12-18 21:35 +07)** — chi tiết trong `docs/sports/SOURCE_RESEARCH.md` + fixtures `scripts/fixtures/sports/`.
-- **Task 0.0:** `.git/index` hỏng đã backup `/data/data/com.termux/files/usr/tmp/opencode/av_git_index.bak`, dựng lại index từ HEAD; commit baseline `7237d7e` (`chore: baseline v2.3.0 before sports integration`). Baseline `npm test` lỗi do `verify.js` dùng `tar` đọc WGT zip (Termux toybox tar không đọc zip) → sửa dùng `unzip` (`c1e57bb`), sau đó **18/18 PASS lines, rc=0** (`ALL V2.3.0 VERIFICATION CHECKS PASSED`).
-- **Nguồn chính chọn:** JSON API `https://live-api.keovip88.net` (mirror `https://live-api.keonhacaitp.one`) — `GET /storage/livestream/all.json` (lịch/FT/NS, EPL `ENG PR` + La Liga `SPA D1`), `/storage/livestream/live.json` (live, `live_time` phút, `status_code` 1H/2H/LIVE), `GET /api/fixtures/{id}` (`blv[].blv_name`, `pc_stream_url`/`mobile_stream_url` `.m3u8`). CORS: all/live `ACAO:*`; detail reflect mọi Origin (kể cả `null`/`file://`); `.m3u8`/`.ts` `ACAO:*`. Không cần UA/Referer/login/captcha.
-- **Nguồn dự phòng live-only:** Socolive JSONP `https://json.vnres.co/all_live_rooms.json?v=<ts>` + `/room/{roomNum}/detail.json?v=<ts>` (không ACAO → phải `<script>` JSONP; `auth_key` TTL ~1h; `.m3u8`/`.ts` `ACAO:*`).
-- **Không chọn:** CakhiaTV/NLive/Xoilac/90Phut/Khô Gà/Keolive (HTML không ACAO hoặc domain chết; Xoilac chủ yếu FLV/Playwright; `gvapi.cc` có EPL/La Liga + `ACAO:*` nhưng gán BLV lệch, chỉ để dự phòng cấp 2).
-- **Payload đo:** EPL mẫu Liverpool–Tottenham (`6b1c8eb165527268f9cd0ac1`, 00:30 20-12, BLV "Đầu cầu cò: Trĩ + Tỵ"); La Liga Osasuna–Villarreal (`…ac5`, 00:30 20-12, BLV "Bee"), Barcelona–Real Sociedad (`…b63`, 03:00 20-12, `blv-beo`/`blv-nem`). Fixtures đã sanitize token → `STREAM_TOKEN`.
-- **Cổng Go/No-Go:** (1) list EPL/La Liga **GO**; (2) detail BLV **GO**; (3) CORS path **GO (curl-level)**; (4) HLS `.m3u8` **GO có điều kiện** — trận live mẫu cùng API + Socolive đều 200 `#EXTM3U` + `.ts` sync `0x47`, nhưng URL `.m3u8` EPL/La Liga chưa đá hiện 404; **chưa test Tizen WebView XHR / AVPlay TV** (không có TV trong phiên) — cần user xác nhận khi cài WGT TV.
-- `verify.js` hardcode version 2.3.0 + đếm 7 SVG rail → bump 2.4.0 + thêm nút rail thứ 8 phải cập nhật test.
-- `scripts/package-wgt.js` tự lint ES5/CSS toàn bộ `app/js/*.js`, `app/css/*.css` khi build.
+## Findings / rủi ro còn lại
+- **Chưa test trên TV Tizen thật:** Tizen WebView XHR tới `live-api.keovip88.net` và `webapis.avplay` phát `.m3u8` live **chưa được kiểm chứng** (không có TV trong phiên); CORS chỉ đo curl. Không tuyên bố PASS TV/AVPlay.
+- **URL `.m3u8` trận EPL/La Liga chưa đá** trả 404 lúc khảo sát Pha 0; cần xác nhận khi live (20-12 00:30/03:00 GMT+7) — player live sẽ tự reconnect/Thử lại/Đổi BLV nhưng nếu detail không trả stream sẽ hiện "Chưa có luồng BLV, thử lại sau".
+- List Keovip chỉ có mảng key `blv`; parser giữ đúng fixture Pha 0 (không thêm field lạ) nên pill "N BLV" trên hub chỉ xuất hiện khi match đã có streams; tên/URL BLV lấy ở trang trận từ detail.
+- `ffprobe` trên máy hỏng (`libavdevice.so.63`), không dùng được để kiểm codec sâu hơn.
 
 ## Next steps
-1. **Chờ Master/user duyệt chuyển Pha 1** (chưa code Pha 1–4 trong lượt Pha 0): Task 1.1 config sports + bump 2.4.0 → 1.2 `sports_parser.js` + fixture tests → 1.3 `sports_api.js` (XHR mirror keovip + `live.json`+`all.json` merge, cache TTL/dedupe/abort/failover; fallback Socolive JSONP nếu cần).
-2. Khi user mở app TV: xác nhận XHR tới `live-api.keovip88.net` không bị chặn, AVPlay phát `.m3u8` live; khi có trận EPL/La Liga live (20-12 00:30/03:00 GMT+7) xác nhận detail trả `.m3u8` 200 `#EXTM3U`. Nếu fail: chuyển Socolive JSONP hoặc viết Cloudflare Worker proxy allowlist (chưa tạo file vì cổng CORS hiện đạt).
+1. **Task 4.3 — Nghiệm thu TV Tizen thật (PENDING):** dùng `/storage/emulated/0/Download/AnimeTV2-v2.4.0.wgt` cài/update (giữ app id); kiểm theo checklist Task 4.3 trong `docs/superpowers/plans/2026-12-18-sieu-the-thao-sports.md`:
+   - [ ] App mở bình thường; home/search/detail/VOD phát vẫn hoạt động (regression).
+   - [ ] Rail 8 nút, D-pad tới **Thể Thao**, hub đúng brand + 2 tab giải.
+   - [ ] Đổi tab EPL/La Liga đúng danh sách; giờ GMT+7 đúng, trận 00:00–05:00 không lệch ngày, sắp xếp theo giờ.
+   - [ ] Trận live có badge LIVE + phút + tỷ số; poll 30s cập nhật; rời mục/ẩn app dừng timer.
+   - [ ] Mở trận → chọn BLV → AVPlay phát mượt; OSD `TRỰC TIẾP`; LEFT/RIGHT không tua; không lưu Tiếp tục xem.
+   - [ ] Đổi BLV giữa trận OK; ngắt mạng ngắn → reconnect rồi tự phát lại; lỗi hẳn → Thử lại/Đổi BLV; Back thoát sạch.
+   - [ ] Nguồn lỗi/chậm → error view + Thử lại; stale hiện nhãn dữ liệu tạm.
+   - [ ] Ghi kết quả thực đo vào `State.md` (không gọi PASS khi chưa đo).
+2. Nếu TV lỗi CORS/AVPlay: chuyển phương án lùi — nối Socolive JSONP live-only hoặc viết Cloudflare Worker proxy allowlist.
+3. Khi có trận EPL/La Liga live: xác minh `GET /api/fixtures/{id}` trả `.m3u8` 200 `#EXTM3U`.
