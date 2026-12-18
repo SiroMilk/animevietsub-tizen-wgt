@@ -10,8 +10,16 @@ var WGT_SPORTS_VIEWS = (function () {
     return document.getElementById('nf-main');
   }
 
+  function releaseHomeNav() {
+    if (typeof WGT_REMOTE !== 'undefined' && WGT_REMOTE && WGT_REMOTE.clearHomeGrid) {
+      WGT_REMOTE.clearHomeGrid();
+    }
+  }
+
   function clearNode(node) {
     if (!node) return;
+    // Sports routes replace #nf-main: must release Home grid fast-path or D-pad stays trapped in detached Home rows.
+    releaseHomeNav();
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 

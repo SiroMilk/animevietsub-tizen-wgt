@@ -879,6 +879,7 @@ function testSportsViewsV240() {
   mainStage.id = 'nf-main';
   byId['nf-main'] = mainStage;
 
+  var clearHomeGridCalls = 0;
   var sandbox = {
     Date: Date,
     document: {
@@ -886,6 +887,9 @@ function testSportsViewsV240() {
       getElementById: function (id) { return byId[id] || null; },
       createElement: function (tag) { return makeNode(tag); },
       createTextNode: function (t) { var n = makeNode('#TEXT'); n.textContent = String(t); return n; }
+    },
+    WGT_REMOTE: {
+      clearHomeGrid: function () { clearHomeGridCalls++; }
     },
     setTimeout: setTimeout,
     clearTimeout: clearTimeout
@@ -913,6 +917,7 @@ function testSportsViewsV240() {
   // ---- Hub loading ----
   SV.renderSportsLoading('epl');
   assert.ok(textOf(mainStage).indexOf('Siêu Thể Thao') !== -1, 'Loading hub must expose brand');
+  assert.strictEqual(clearHomeGridCalls, 1, 'Sports views must release Home grid fast-path (clearHomeGrid) on loading render');
 
   // ---- Hub render with stale + live + scheduled + finished ----
   var baseItem = JSON.parse(JSON.stringify(expEpl.items[0]));
@@ -932,6 +937,7 @@ function testSportsViewsV240() {
   var selectedLeague = null;
   var openedMatch = null;
   var retryCount = 0;
+  clearHomeGridCalls = 0;
   SV.renderSportsHub(
     { leagueId: 'epl', items: [liveItem, baseItem, noLogoItem, finishedItem], stale: true },
     { leagueId: 'epl', activeTab: 'epl' },
@@ -983,9 +989,13 @@ function testSportsViewsV240() {
   liveCards[0].click();
   assert.ok(openedMatch && openedMatch.id === 'stt_keovip_live1', 'Clicking card must call onOpenMatch(match)');
 
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsHub must release Home grid fast-path');
+
   // ---- Error view + retry ----
+  clearHomeGridCalls = 0;
   SV.renderSportsError('epl', 'Lỗi mạng', { onRetry: function () { retryCount++; } });
   assert.ok(textOf(mainStage).indexOf('Lỗi mạng') !== -1, 'Error view must display error message');
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsError must release Home grid fast-path');
   var retryBtn = byId['nf-sports-retry'];
   assert.ok(retryBtn && retryBtn.className.indexOf('nf-focusable') !== -1, 'Error retry button must be focusable');
   retryBtn.click();
@@ -999,6 +1009,7 @@ function testSportsViewsV240() {
   ];
   var playedIdx = -1;
   var backCalls = 0;
+  clearHomeGridCalls = 0;
   SV.renderSportsMatch(detail2, {
     onPlay: function (idx) { playedIdx = idx; },
     onRetry: function () {},
@@ -1021,21 +1032,29 @@ function testSportsViewsV240() {
   assert.ok(backBtn, 'Match page must expose back button');
   backBtn.click();
   assert.strictEqual(backCalls, 1, 'Back button must call onBack');
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatch must release Home grid fast-path');
 
   // ---- Match page with no streams ----
   var detailEmpty = JSON.parse(JSON.stringify(expEpl.detail));
   detailEmpty.streams = [];
   var matchRetry = 0;
+  clearHomeGridCalls = 0;
   SV.renderSportsMatch(detailEmpty, { onPlay: function () {}, onRetry: function () { matchRetry++; }, onBack: function () {} });
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatch (empty) must release Home grid fast-path');
   assert.ok(textOf(mainStage).indexOf('Chưa có luồng BLV, thử lại sau') !== -1, 'No-stream detail must show retry message');
   assert.strictEqual(byClass(mainStage, 'nf-stream-item').length, 0);
   byId['nf-match-retry'].click();
   assert.strictEqual(matchRetry, 1, 'No-stream retry must call onRetry');
 
+  clearHomeGridCalls = 0;
+  SV.renderSportsMatchLoading(detail2);
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatchLoading must release Home grid fast-path');
+  clearHomeGridCalls = 0;
   SV.renderSportsMatchError('Lỗi trận', { onRetry: function () {} });
   assert.ok(textOf(mainStage).indexOf('Lỗi trận') !== -1, 'Match error view must display message');
+  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatchError must release Home grid fast-path');
 
-  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/crest fallback, error retry & match page BLV selection/CTA (30/30 assertions)');
+  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/crest fallback, error retry, Home-grid release & match page BLV selection/CTA (37/37 assertions)');
 }
 
 
