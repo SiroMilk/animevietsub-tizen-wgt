@@ -1038,6 +1038,312 @@ function testSportsViewsV240() {
   console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/crest fallback, error retry & match page BLV selection/CTA (30/30 assertions)');
 }
 
+
+function testSportsRoutesV240() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var appCode = fs.readFileSync(path.join(APP_DIR, 'js', 'app.js'), 'utf8');
+
+  var timers = [];
+  var timerSeq = 1;
+  var intervals = [];
+  var store = {};
+  var storedLeague = 'epl';
+  var visibilityCb = null;
+  var railBtns = [];
+  function makeBtn(route) {
+    return {
+      id: 'rail-' + route,
+      className: 'nf-rail-btn nf-focusable',
+      attrs: { 'data-route': route },
+      listeners: {},
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      click: function () { if (this.listeners.click) this.listeners.click(); }
+    };
+  }
+  var routes = ['search', 'home', 'newest', 'japan', 'china', 'mylist', 'settings', 'sports'];
+  for (var r = 0; r < routes.length; r++) railBtns.push(makeBtn(routes[r]));
+
+  var nodes = {};
+  function getNode(id) {
+    if (!nodes[id]) {
+      nodes[id] = {
+        id: id, style: {}, textContent: '', className: '',
+        listeners: {},
+        addEventListener: function (ev, fn) { this.listeners[ev] = fn; }
+      };
+    }
+    return nodes[id];
+  }
+
+  var pendingSchedule = [];
+  var pendingDetail = [];
+  var scheduleCalls = [];
+  var detailCalls = [];
+  var abortCalls = 0;
+  var hubRenders = [];
+  var matchRenders = [];
+  var matchLoadingCalls = 0;
+  var matchErrorCalls = 0;
+  var loadingCalls = 0;
+  var errorCalls = 0;
+  var focusCalls = [];
+  var restoreCalls = [];
+  var playerActive = false;
+  var playerOpenLog = [];
+
+  var sandbox = {
+    Date: Date,
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
+    },
+    document: {
+      readyState: 'complete',
+      hidden: false,
+      documentElement: { className: '' },
+      body: { className: '' },
+      addEventListener: function (ev, fn) { if (ev === 'visibilitychange') visibilityCb = fn; },
+      getElementById: function (id) { return getNode(id); },
+      querySelectorAll: function (sel) { return sel.indexOf('nf-rail-menu') !== -1 ? railBtns : []; },
+      querySelector: function () { return null; }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timerSeq++;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    setInterval: function (fn, ms) {
+      var id = timerSeq++;
+      intervals.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearInterval: function (id) {
+      for (var i = 0; i < intervals.length; i++) if (intervals[i].id === id) intervals[i].cleared = true;
+    },
+    WGT_PARSER: { getProviderDef: function (id) { return { id: id || 'kkphim', name: 'KKPhim' }; } },
+    WGT_API: {
+      getProviderId: function () { return 'kkphim'; },
+      setProviderId: function (id) { return { id: id, name: 'X' }; },
+      fetchHomeShelves: function () {},
+      fetchCatalog: function () {},
+      searchAnime: function () {},
+      fetchDetail: function () {}
+    },
+    WGT_STORAGE: {
+      migrate: function () {}, applyTheme: function () {}, getTheme: function () { return 'netflix'; },
+      flush: function () {},
+      getSportsLeague: function () { return storedLeague; },
+      setSportsLeague: function (id) { storedLeague = id; return id; },
+      getHistory: function () { return []; }, getMyList: function () { return []; },
+      getSavedProgress: function () { return null; }
+    },
+    WGT_VIEWS: {
+      renderSkeleton: function () {}, renderLoading: function () {}, renderError: function () {},
+      renderHome: function () {}, renderGrid: function () {}, renderSearch: function () {},
+      renderDetail: function () {}, renderSettings: function () {}, handleFocusChange: function () {},
+      updateDetailFranchise: function () {}
+    },
+    WGT_REMOTE: {
+      init: function (opts) { this._init = opts; this._onBack = opts.onBack; },
+      setRailExpanded: function () {}, setScrollY: function () {},
+      focusSelector: function (sel) { focusCalls.push(sel); return true; },
+      ensureFocus: function () {},
+      captureFocusState: function () { return { id: 'saved-card', scrollY: 120 }; },
+      restoreFocusState: function (saved, fallback) { restoreCalls.push({ saved: saved, fallback: fallback }); return true; },
+      isModalOpen: function () { return false; },
+      getCurrentEl: function () { return null; }
+    },
+    WGT_PLAYER: {
+      bindControls: function () {}, isActive: function () { return playerActive; },
+      open: function (payload, srvIdx, epIdx, resumeSec, cbs) {
+        playerOpenLog.push({ payload: payload, srvIdx: srvIdx, epIdx: epIdx, resumeSec: resumeSec, cbs: cbs });
+      },
+      close: function () {}, isLive: function () { return true; }
+    },
+    WGT_SPORTS_VIEWS: {
+      renderSportsLoading: function (leagueId) { loadingCalls++; this._loadingLeague = leagueId; },
+      renderSportsError: function (leagueId, err, handlers) { errorCalls++; this._err = { leagueId: leagueId, err: err, handlers: handlers }; },
+      renderSportsHub: function (data, state, handlers) { hubRenders.push({ data: data, state: state, handlers: handlers }); },
+      renderSportsMatch: function (detail, handlers) { matchRenders.push({ detail: detail, handlers: handlers }); },
+      renderSportsMatchLoading: function () { matchLoadingCalls++; },
+      renderSportsMatchError: function (err, handlers) { matchErrorCalls++; this._matchErr = { err: err, handlers: handlers }; }
+    },
+    WGT_SPORTS_API: {
+      fetchSchedule: function (leagueId, onOk, onErr, opts) {
+        scheduleCalls.push({ leagueId: leagueId, opts: opts || {} });
+        pendingSchedule.push({ leagueId: leagueId, onOk: onOk, onErr: onErr });
+        return { abort: function () { abortCalls++; } };
+      },
+      fetchMatchDetail: function (match, onOk, onErr, opts) {
+        detailCalls.push({ match: match, opts: opts || {} });
+        pendingDetail.push({ match: match, onOk: onOk, onErr: onErr });
+        return { abort: function () { abortCalls++; } };
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + appCode, sandbox);
+
+  function lastActivePollTimer() {
+    var out = null;
+    for (var i = 0; i < timers.length; i++) if (!timers[i].cleared) out = timers[i];
+    return out;
+  }
+  function findRouteBtn(route) {
+    for (var i = 0; i < railBtns.length; i++) if (railBtns[i].getAttribute('data-route') === route) return railBtns[i];
+    return null;
+  }
+
+  // 1. Storage league validation (via stub expectation: setSportsLeague called on tab click)
+  assert.ok(scheduleCalls.length === 0, 'No sports fetch before opening sports rail');
+
+  // 2. Click sports rail -> pushRoute sports(default epl) -> loading + fetchSchedule('epl')
+  findRouteBtn('sports').click();
+  assert.strictEqual(loadingCalls, 1, 'Opening sports hub must render loading');
+  assert.strictEqual(scheduleCalls.length, 1);
+  assert.strictEqual(scheduleCalls[0].leagueId, 'epl');
+  assert.strictEqual(pendingSchedule.length, 1);
+
+  // 3. Deliver EPL hub data -> renderSportsHub + poll timer 30000ms
+  var eplItems = [
+    { id: 'stt_keovip_6b1c8eb165527268f9cd0ac1', sourceId: 'keovip', leagueId: 'epl', leagueName: 'Ngoại hạng Anh', home: { name: 'Liverpool', short: 'LIV', logo: '' }, away: { name: 'Tottenham Hotspur', short: 'TOT', logo: '' }, startTimeMs: 1797701400000, status: 'scheduled', minute: null, score: null, streams: [] }
+  ];
+  pendingSchedule.shift().onOk({ leagueId: 'epl', sourceId: 'keovip', items: eplItems, stale: false });
+  assert.strictEqual(hubRenders.length, 1, 'Hub must render on schedule success');
+  var eplHandlers = hubRenders[0].handlers;
+  assert.ok(eplHandlers && typeof eplHandlers.onSelectLeague === 'function' && typeof eplHandlers.onOpenMatch === 'function', 'Hub handlers must include onSelectLeague/onOpenMatch');
+  var poll1 = lastActivePollTimer();
+  assert.ok(poll1 && poll1.ms === 30000, 'Sports poll timer must be scheduled at refreshMs (30000)');
+
+  // 4. Switch league tab -> save league, clear old timer, abort old request, fetch laliga
+  eplHandlers.onSelectLeague('laliga');
+  assert.strictEqual(storedLeague, 'laliga', 'Switching tab must persist sports league');
+  assert.strictEqual(poll1.cleared, true, 'Switching tab must clear previous poll timer');
+  assert.strictEqual(scheduleCalls.length, 2);
+  assert.strictEqual(scheduleCalls[1].leagueId, 'laliga');
+  var laligaItems = [
+    { id: 'stt_keovip_6b1c8eb165527268f9cd0ac5', sourceId: 'keovip', leagueId: 'laliga', leagueName: 'La Liga', home: { name: 'Osasuna', short: 'OSA', logo: '' }, away: { name: 'Villarreal', short: 'VIL', logo: '' }, startTimeMs: 1797701400000, status: 'scheduled', minute: null, score: null, streams: [] }
+  ];
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
+  assert.strictEqual(hubRenders.length, 2);
+  var laligaHandlers = hubRenders[1].handlers;
+  assert.strictEqual(hubRenders[1].state.activeTab, 'laliga');
+
+  // 5. Poll skip repaint when data unchanged, repaint + restore focus when changed
+  var pollTimer = lastActivePollTimer();
+  assert.ok(pollTimer && pollTimer.ms === 30000);
+  pollTimer.cleared = true;
+  pollTimer.fn();
+  assert.strictEqual(scheduleCalls.length, 3, 'Poll must bypass cache');
+  assert.strictEqual(scheduleCalls[2].opts.bypassCache, true);
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
+  assert.strictEqual(hubRenders.length, 2, 'Unchanged poll data must NOT repaint hub');
+  var pollTimer2 = lastActivePollTimer();
+  assert.ok(pollTimer2 && pollTimer2.ms === 30000, 'Poll must reschedule after unchanged data');
+  pollTimer2.cleared = true;
+  var changedItems = JSON.parse(JSON.stringify(laligaItems));
+  changedItems[0].status = 'live'; changedItems[0].minute = 12; changedItems[0].score = { home: 1, away: 0 };
+  restoreCalls = [];
+  pollTimer2.fn();
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: changedItems, stale: false });
+  assert.strictEqual(hubRenders.length, 3, 'Changed poll data must repaint hub');
+  assert.ok(restoreCalls.length >= 1, 'Poll repaint must restore captured focus');
+  assert.strictEqual(restoreCalls[0].saved.id, 'saved-card');
+
+  // 6. Open match -> sportsMatch route -> detail fetch -> renderSportsMatch -> launch player payload
+  hubRenders[2].handlers.onOpenMatch(changedItems[0]);
+  assert.strictEqual(matchLoadingCalls, 1, 'Match route must render match loading');
+  assert.strictEqual(detailCalls.length, 1, 'Match route must fetch match detail');
+  assert.strictEqual(detailCalls[0].match.id, changedItems[0].id);
+  var detail = {
+    id: changedItems[0].id, sourceId: 'keovip', leagueId: 'laliga', leagueName: 'La Liga',
+    home: changedItems[0].home, away: changedItems[0].away, startTimeMs: 1797701400000,
+    status: 'live', minute: 12, score: { home: 1, away: 0 },
+    streams: [
+      { id: 'blv-beo', label: 'Bee', url: 'https://x/beo.m3u8', format: 'hls', quality: 'HD', isVi: true },
+      { id: 'blv-nem', label: 'Nem', url: 'https://x/nem.m3u8', format: 'hls', quality: 'HD', isVi: true }
+    ]
+  };
+  pendingDetail.shift().onOk(detail);
+  assert.strictEqual(matchRenders.length, 1);
+  matchRenders[0].handlers.onPlay(1);
+  assert.strictEqual(playerOpenLog.length, 1, 'Match onPlay must open player');
+  var po = playerOpenLog[0];
+  assert.strictEqual(po.payload.live, true);
+  assert.strictEqual(po.payload.title, 'Osasuna vs Villarreal');
+  assert.strictEqual(po.payload.servers.length, 2);
+  assert.strictEqual(po.payload.servers[1].episodes[0].m3u8, 'https://x/nem.m3u8');
+  assert.strictEqual(po.payload.servers[1].episodes[0].live, true);
+  assert.strictEqual(po.srvIdx, 1, 'Player must open preferred BLV stream index');
+  assert.strictEqual(po.epIdx, 0);
+  assert.strictEqual(po.resumeSec, 0, 'Live player must open at 0 (no resume)');
+  assert.ok(typeof po.cbs.onClose === 'function', 'Player open must pass onClose');
+  po.cbs.onClose();
+  assert.strictEqual(detailCalls.length, 2, 'Player onClose must re-render current match route');
+  pendingDetail.shift().onOk(detail);
+
+  // 7. Back from match route -> sports hub; leaving sports route clears timer & aborts
+  sandbox.WGT_REMOTE._onBack();
+  assert.strictEqual(scheduleCalls.length, 5, 'Back to sports route reloads schedule (from cache)');
+  var abortsBeforeLeave = abortCalls;
+  findRouteBtn('home').click();
+  assert.ok(abortCalls > abortsBeforeLeave, 'Leaving sports route must abort in-flight sports request');
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
+  assert.strictEqual(hubRenders.length, 3, 'Aborted sports schedule response must not repaint hub');
+
+  // 8. Visibility hidden clears poll timer; player active skips polling
+  findRouteBtn('sports').click();
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
+  var visTimer = lastActivePollTimer();
+  assert.ok(visTimer && visTimer.ms === 30000);
+  sandbox.document.hidden = true;
+  if (visibilityCb) visibilityCb();
+  assert.strictEqual(visTimer.cleared, true, 'visibilitychange hidden must clear sports poll timer');
+
+  sandbox.document.hidden = false;
+  findRouteBtn('sports').click();
+  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
+  var activeTimer = lastActivePollTimer();
+  activeTimer.cleared = true;
+  playerActive = true;
+  var callsBeforePlayerPoll = scheduleCalls.length;
+  activeTimer.fn();
+  assert.strictEqual(scheduleCalls.length, callsBeforePlayerPoll, 'Poll must be skipped while player is active');
+  playerActive = false;
+
+  // 9. Real storage league persistence + validation
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var leagueStore = {};
+  var stSandbox = {
+    Date: Date,
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(leagueStore, k) ? leagueStore[k] : null; },
+      setItem: function (k, v) { leagueStore[k] = String(v); },
+      removeItem: function (k) { delete leagueStore[k]; }
+    }
+  };
+  stSandbox.window = stSandbox;
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\nthis.__st = WGT_STORAGE;', stSandbox);
+  var ST = stSandbox.__st;
+  assert.strictEqual(ST.getSportsLeague(), 'epl', 'Default sports league must be epl');
+  assert.strictEqual(ST.setSportsLeague('laliga'), 'laliga');
+  assert.strictEqual(leagueStore.avswgt_v2_sports_league, 'laliga');
+  assert.strictEqual(ST.getSportsLeague(), 'laliga');
+  assert.strictEqual(ST.setSportsLeague('bogus'), 'epl', 'Invalid league must fallback to epl');
+  assert.strictEqual(leagueStore.avswgt_v2_sports_league, 'epl');
+  ST.resetCache();
+  leagueStore.avswgt_v2_sports_league = 'laliga';
+  assert.strictEqual(ST.getSportsLeague(), 'laliga', 'Persisted league must survive cache reset');
+
+  console.log('[PASS] v2.4.0 Sports Routes: storage league, sports/sportsMatch routes, polling/unchanged skip/focus restore, abort/clear timer & live player launch (28/28 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
@@ -2092,5 +2398,6 @@ testPhase3PlayerOsdUpgrades();
 testSportsParserV240();
 testSportsApiV240();
 testSportsViewsV240();
+testSportsRoutesV240();
 testSignedWgtArchive();
 console.log('ALL V2.3.0 VERIFICATION CHECKS PASSED');

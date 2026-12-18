@@ -22,6 +22,7 @@ var WGT_STORAGE = (function () {
     recentSearches: null,
     theme: null,
     franchiseSort: null,
+    sportsLeague: null,
     prefs: null
   };
   var historyDirty = false;
@@ -83,6 +84,7 @@ var WGT_STORAGE = (function () {
     cache.recentSearches = null;
     cache.theme = null;
     cache.franchiseSort = null;
+    cache.sportsLeague = null;
     cache.prefs = null;
     historyDirty = false;
     lastHistoryFlushAt = 0;
@@ -379,6 +381,35 @@ var WGT_STORAGE = (function () {
     return m;
   }
 
+  // ---- Sports League Persistence (v2.4.0) ----
+  function validSportsLeague(id) {
+    var s = String(id || '');
+    if (s === 'epl' || s === 'laliga') return s;
+    return 'epl';
+  }
+
+  function getSportsLeague() {
+    if (cache.sportsLeague === null) {
+      var saved = '';
+      try {
+        var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.sportsLeague) || 'avswgt_v2_sports_league';
+        saved = localStorage.getItem(key) || '';
+      } catch (e) {}
+      cache.sportsLeague = validSportsLeague(saved);
+    }
+    return cache.sportsLeague;
+  }
+
+  function setSportsLeague(id) {
+    var v = validSportsLeague(id);
+    cache.sportsLeague = v;
+    try {
+      var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.sportsLeague) || 'avswgt_v2_sports_league';
+      localStorage.setItem(key, v);
+    } catch (e) {}
+    return v;
+  }
+
   // ---- Player & UX Preferences ----
   function getPrefs() {
     if (cache.prefs === null) {
@@ -465,6 +496,8 @@ var WGT_STORAGE = (function () {
     applyTheme: applyTheme,
     getFranchiseSort: getFranchiseSort,
     setFranchiseSort: setFranchiseSort,
+    getSportsLeague: getSportsLeague,
+    setSportsLeague: setSportsLeague,
     getPrefs: getPrefs,
     setPref: setPref,
     getHistory: getHistory,

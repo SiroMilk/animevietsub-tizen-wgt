@@ -9,6 +9,10 @@
   var homeCache = null;
   var clockTimer = null;
   var HOME_CACHE_TTL_MS = (WGT_CONFIG.cacheTtl && WGT_CONFIG.cacheTtl.home) || 300000;
+  var sportsTimer = null;
+  var sportsAbort = null;
+  var sportsReqToken = 0;
+  var SPORTS_REFRESH_MS = (WGT_CONFIG.sports && WGT_CONFIG.sports.refreshMs) || 30000;
 
   function updateClock() {
     var el = document.getElementById('nf-clock');
@@ -82,6 +86,188 @@
     showToast('B\u1ea5m n\u00fat Home tr\u00ean remote \u0111\u1ec3 tho\u00e1t.');
   }
 
+  // ---- Sports (Siêu Thể Thao v2.4.0) ----
+  function clearSportsTimer() {
+    if (sportsTimer) {
+      clearTimeout(sportsTimer);
+      sportsTimer = null;
+    }
+  }
+
+  function abortSportsRequest() {
+    sportsReqToken++;
+    if (sportsAbort && sportsAbort.abort) {
+      try { sportsAbort.abort(); } catch (e) {}
+    }
+    sportsAbort = null;
+  }
+
+  function sportsSig(res) {
+    var items = (res && res.items) || [];
+    var parts = [];
+    for (var i = 0; i < items.length; i++) {
+      var m = items[i] || {};
+      var sc = m.score ? (m.score.home + ':' + m.score.away) : '';
+      parts.push([m.id, m.status, m.minute === null || typeof m.minute === 'undefined' ? '' : m.minute, sc, m.startTimeMs].join('|'));
+    }
+    return (res && res.stale ? '1' : '0') + '#' + parts.join(';');
+  }
+
+  function renderSportsHubResult(res, route, savedFocus, restoring) {
+    route.__sportsData = res;
+    route.__sportsSig = sportsSig(res);
+    WGT_SPORTS_VIEWS.renderSportsHub(
+      { leagueId: res.leagueId, items: res.items || [], stale: !!res.stale },
+      { leagueId: route.leagueId, activeTab: route.leagueId },
+      {
+        onSelectLeague: function (id) { selectSportsLeague(id); },
+        onOpenMatch: function (match) { openSportsMatch(match); },
+        onRetry: function () { renderRoute(currentRoute || route, false); }
+      }
+    );
+    if (restoring && savedFocus) {
+      WGT_REMOTE.restoreFocusState(savedFocus, '#nf-main .nf-sports-card, #nf-main .nf-sports-tab');
+    } else {
+      WGT_REMOTE.focusSelector('#nf-main .nf-sports-card, #nf-main .nf-sports-tab');
+    }
+  }
+
+  function scheduleSportsPoll(route) {
+    clearSportsTimer();
+    if (!route || route.type !== 'sports' || currentRoute !== route) return;
+    if (document.hidden) return;
+    sportsTimer = setTimeout(function () {
+      sportsTimer = null;
+      if (!currentRoute || currentRoute.type !== 'sports' || currentRoute !== route) return;
+      if (document.hidden) return;
+      if (WGT_PLAYER.isActive && WGT_PLAYER.isActive()) {
+        scheduleSportsPoll(route);
+        return;
+      }
+      pollSportsRoute(route);
+    }, SPORTS_REFRESH_MS);
+  }
+
+  function pollSportsRoute(route) {
+    if (!currentRoute || currentRoute.type !== 'sports' || currentRoute !== route) return;
+    clearSportsTimer();
+    abortSportsRequest();
+    var leagueId = route.leagueId || 'epl';
+    var myToken = ++sportsReqToken;
+    sportsAbort = WGT_SPORTS_API.fetchSchedule(leagueId, function (res) {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute.type !== 'sports' || currentRoute !== route) return;
+      sportsAbort = null;
+      var nextSig = sportsSig(res);
+      if (nextSig === route.__sportsSig) {
+        scheduleSportsPoll(route);
+        return;
+      }
+      var saved = WGT_REMOTE.captureFocusState();
+      renderSportsHubResult(res, route, saved, true);
+      scheduleSportsPoll(route);
+    }, function () {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute !== route) return;
+      sportsAbort = null;
+      if (route.__sportsData) {
+        scheduleSportsPoll(route);
+      }
+    }, { bypassCache: true });
+  }
+
+  function loadSportsRoute(route, restoring) {
+    setActiveRail('sports');
+    clearSportsTimer();
+    abortSportsRequest();
+    var leagueId = route.leagueId || (WGT_STORAGE.getSportsLeague ? WGT_STORAGE.getSportsLeague() : 'epl');
+    route.leagueId = leagueId;
+    if (!restoring || !route.__sportsData) {
+      WGT_SPORTS_VIEWS.renderSportsLoading(leagueId);
+    }
+    var myToken = ++sportsReqToken;
+    sportsAbort = WGT_SPORTS_API.fetchSchedule(leagueId, function (res) {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute.type !== 'sports' || currentRoute !== route) return;
+      sportsAbort = null;
+      renderSportsHubResult(res, route, route.savedFocus, restoring);
+      scheduleSportsPoll(route);
+    }, function (err) {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute.type !== 'sports' || currentRoute !== route) return;
+      sportsAbort = null;
+      WGT_SPORTS_VIEWS.renderSportsError(leagueId, err, {
+        onRetry: function () { renderRoute(currentRoute, false); }
+      });
+      WGT_REMOTE.focusSelector('#nf-sports-retry');
+    });
+  }
+
+  function selectSportsLeague(id) {
+    var leagueId = WGT_STORAGE.setSportsLeague ? WGT_STORAGE.setSportsLeague(id) : id;
+    clearSportsTimer();
+    abortSportsRequest();
+    if (currentRoute && currentRoute.type === 'sports') {
+      pushRoute({ type: 'sports', leagueId: leagueId }, true);
+    } else {
+      pushRoute({ type: 'sports', leagueId: leagueId });
+    }
+  }
+
+  function openSportsMatch(match) {
+    if (!match) return;
+    var lid = match.leagueId || (currentRoute && currentRoute.leagueId) || 'epl';
+    pushRoute({ type: 'sportsMatch', matchId: match.id, leagueId: lid, match: match, streamIdx: 0 });
+  }
+
+  function renderSportsMatchDetail(route, detail) {
+    WGT_SPORTS_VIEWS.renderSportsMatch(detail, {
+      onPlay: function (streamIdx) { launchSportsPlayer(detail, streamIdx); },
+      onRetry: function () { renderRoute(currentRoute || route, false); },
+      onBack: goBack
+    });
+    WGT_REMOTE.focusSelector('#nf-main .nf-stream-item, #nf-match-play, #nf-match-back');
+  }
+
+  function loadSportsMatchRoute(route, restoring) {
+    setActiveRail('sports');
+    clearSportsTimer();
+    abortSportsRequest();
+    if (!restoring) {
+      WGT_SPORTS_VIEWS.renderSportsMatchLoading(route.match);
+    }
+    var myToken = ++sportsReqToken;
+    sportsAbort = WGT_SPORTS_API.fetchMatchDetail(route.match, function (detail) {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute.type !== 'sportsMatch' || currentRoute !== route) return;
+      sportsAbort = null;
+      route.__detail = detail;
+      renderSportsMatchDetail(route, detail);
+    }, function (err) {
+      if (myToken !== sportsReqToken) return;
+      if (!currentRoute || currentRoute.type !== 'sportsMatch' || currentRoute !== route) return;
+      sportsAbort = null;
+      WGT_SPORTS_VIEWS.renderSportsMatchError(err, {
+        onRetry: function () { renderRoute(currentRoute || route, false); },
+        onBack: goBack
+      });
+      WGT_REMOTE.focusSelector('#nf-match-retry, #nf-match-back');
+    });
+  }
+
+  function launchSportsPlayer(detail, streamIdx) {
+    var idx = typeof streamIdx === 'number' ? streamIdx : 0;
+    var payload = WGT_SPORTS_PARSER.toPlayerDetail(detail, idx);
+    WGT_PLAYER.open(payload, idx, 0, 0, {
+      onFocusRequest: function (sel) {
+        WGT_REMOTE.focusSelector(sel);
+      },
+      onClose: function () {
+        renderRoute(currentRoute, true);
+      }
+    });
+  }
+
   function launchPlayer(detail, serverIdx, epIndex, resumeSec) {
     WGT_PLAYER.open(detail, serverIdx, epIndex, resumeSec, {
       onFocusRequest: function (sel) {
@@ -118,6 +304,8 @@
   }
 
   function pushRoute(route, replace) {
+    clearSportsTimer();
+    abortSportsRequest();
     if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.cancelActive) {
       WGT_FRANCHISE.cancelActive();
     }
@@ -156,6 +344,8 @@
     if (typeof WGT_FRANCHISE !== 'undefined' && WGT_FRANCHISE.cancelActive) {
       WGT_FRANCHISE.cancelActive();
     }
+    clearSportsTimer();
+    abortSportsRequest();
     if (navStack.length > 0) {
       currentRoute = navStack.pop();
       WGT_REMOTE.setRailExpanded(false);
@@ -442,6 +632,16 @@
       return;
     }
 
+    if (route.type === 'sports') {
+      loadSportsRoute(route, !!restoring);
+      return;
+    }
+
+    if (route.type === 'sportsMatch') {
+      loadSportsMatchRoute(route, !!restoring);
+      return;
+    }
+
     if (route.type === 'settings') {
       setActiveRail('settings');
       WGT_VIEWS.renderSettings(WGT_API.getProviderId(), WGT_STORAGE.getTheme(), {
@@ -485,6 +685,10 @@
       japan: function () { pushRoute({ type: 'category', category: 'japan', title: 'Anime Nh\u1eadt B\u1ea3n', page: 1, rail: 'japan' }); },
       china: function () { pushRoute({ type: 'category', category: 'china', title: 'Ho\u1ea1t H\u00ecnh Trung Qu\u1ed1c', page: 1, rail: 'china' }); },
       mylist: function () { pushRoute({ type: 'mylist' }); },
+      sports: function () {
+        var lid = WGT_STORAGE.getSportsLeague ? WGT_STORAGE.getSportsLeague() : 'epl';
+        pushRoute({ type: 'sports', leagueId: lid });
+      },
       settings: function () { pushRoute({ type: 'settings' }); }
     };
 
@@ -511,8 +715,12 @@
     startClock();
     if (document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden && typeof WGT_STORAGE.flush === 'function') {
-          WGT_STORAGE.flush();
+        if (document.hidden) {
+          clearSportsTimer();
+          abortSportsRequest();
+          if (typeof WGT_STORAGE.flush === 'function') {
+            WGT_STORAGE.flush();
+          }
         }
       }, false);
     }
