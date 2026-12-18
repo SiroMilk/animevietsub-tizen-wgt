@@ -378,6 +378,11 @@
         onResumeItem: function (item) {
           quickPlayCard(item, item);
         },
+        onToggleMyList: function (card) {
+          var nowSaved = WGT_STORAGE.toggleMyList(card);
+          showToast(nowSaved ? '\u0110\u00e3 th\u00eam v\u00e0o Danh s\u00e1ch c\u1ee7a t\u00f4i' : '\u0110\u00e3 x\u00f3a kh\u1ecfi Danh s\u00e1ch c\u1ee7a t\u00f4i');
+          return nowSaved;
+        },
         onOpenDetail: function (card) {
           pushRoute({ type: 'detail', slug: card.slug, providerId: card.providerId });
         },

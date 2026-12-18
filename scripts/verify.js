@@ -2378,7 +2378,7 @@ function testHomeFastPathZeroLayoutThrash() {
     keydownHandler({ keyCode: code, preventDefault: function () {}, stopPropagation: function () {} });
   }
 
-  // Row 0 (Hero, 2 btns) -> Down to Row 1 -> Right x3 -> Down to Row 2 -> Left -> Up to Row 0 (clamped to col 1)
+  // Row 0 (Hero, 3 btns) -> Down to Row 1 -> Right x3 -> Down to Row 2 -> Left -> Up to Row 0 (col 2) -> Left -> Up to Top Navbar
   press(40); // Down -> Row 1, col 0
   press(39); // Right -> Row 1, col 1
   press(39); // Right -> Row 1, col 2
@@ -2386,21 +2386,23 @@ function testHomeFastPathZeroLayoutThrash() {
   press(40); // Down -> Row 2, col 3 (rememberedCol=3)
   press(37); // Left -> Row 2, col 2
   press(38); // Up -> Row 1, col 2
-  press(38); // Up -> Row 0, col 1 (clamped from col 2 to Hero's max col 1)
-  press(37); // Left -> Row 0, col 0
-  press(37); // Left -> Left Rail (expanded, zero layout reads)
-  press(40); // Down inside Rail
-  press(39); // Right back into Home Row 0, col 0
+  press(38); // Up -> Row 0, col 2 (Hero has 3 buttons)
+  press(37); // Left -> Row 0, col 1
+  press(38); // Up -> Top Navbar (solid panel, zero layout reads)
+  press(39); // Right inside Top Navbar -> next nav button
+  press(40); // Down back into Home Row 0, col 1
 
   assert.strictEqual(rectCalls, 0, 'Home fast-path key handler MUST make 0 getBoundingClientRect calls, got ' + rectCalls);
   assert.strictEqual(styleCalls, 0, 'Home fast-path key handler MUST make 0 getComputedStyle calls, got ' + styleCalls);
   assert.ok(byId['nf-home-rows-inner'].style.transform.indexOf('translate3d(0, ') === 0, 'Vertical Home container must use translate3d');
+  assert.strictEqual(byId['nf-rail'].className.indexOf('nf-nav-solid'), -1, 'Top Navbar must fade back to transparent over Hero row 0');
+  assert.ok(byId['nf-hero-mylist'], 'Hero must expose My List button');
+  assert.ok(byId['nf-hero-desc'], 'Hero must expose lazy description container');
 
-  // Navigate down to Row 2 col 3 and verify GPU transform + single active .nf-row-gpu
-  press(40); // Row 1 col 0
-  press(39); // Row 1 col 1
-  press(39); // Row 1 col 2
-  press(40); // Row 2 col 2
+  // Navigate down to Row 2 col 2 and verify GPU transform + single active .nf-row-gpu
+  press(40); // Down -> Row 1 col 1
+  press(39); // Right -> Row 1 col 2 (rememberedCol=2)
+  press(40); // Down -> Row 2 col 2
   assert.strictEqual(rectCalls, 0, 'Still 0 getBoundingClientRect after row/col jumps');
   assert.strictEqual(styleCalls, 0, 'Still 0 getComputedStyle after row/col jumps');
   assert.ok(byId['nf-home-rows-inner'].style.transform.indexOf('translate3d(0, -') === 0, 'Row 2 must translate vertically with negative Y');
@@ -2409,7 +2411,7 @@ function testHomeFastPathZeroLayoutThrash() {
   assert.strictEqual(cur.getAttribute('data-focus-row'), '2');
   assert.strictEqual(cur.getAttribute('data-focus-col'), '2');
 
-  console.log('[PASS] Item 1 Home 60fps fast-path: 0 getBoundingClientRect, 0 getComputedStyle, GPU translate3d & ::after focus (10/10 assertions)');
+  console.log('[PASS] Item 1 Home 60fps fast-path: 0 getBoundingClientRect, 0 getComputedStyle, GPU translate3d & ::after focus (12/12 assertions)');
 }
 
 function testFranchiseItem3() {
@@ -2881,19 +2883,24 @@ function testV230CssAndShellFixes() {
   var remoteJs = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
   var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
 
-  // Skeleton must match the real hero box exactly (no layout jump on load)
-  assert.ok(/\.nf-skel-hero\s*\{[^}]*height\s*:\s*456px[^}]*margin-bottom\s*:\s*16px/s.test(css), '.nf-skel-hero must match .nf-hero (456px / 16px)');
-  assert.ok(/\.nf-hero\s*\{[^}]*height\s*:\s*456px[^}]*margin-bottom\s*:\s*16px/s.test(css), '.nf-hero must stay 456px / 16px');
+  // Home skeleton mirrors the full-bleed 100vh Hero + bottom shelf viewport
+  assert.ok(/\.nf-skel-home\s*\{[^}]*height\s*:\s*100vh[^}]*overflow\s*:\s*hidden/s.test(css), '.nf-skel-home must fill 100vh with no scroll jump');
+  assert.ok(/\.nf-skel-home \.nf-skel-hero\s*\{[^}]*height\s*:\s*68vh/s.test(css), '.nf-skel-home .nf-skel-hero must match the full-bleed Hero height');
+  assert.ok(/\.nf-hero\s*\{[^}]*position\s*:\s*absolute[^}]*top\s*:\s*0[^}]*left\s*:\s*0[^}]*right\s*:\s*0[^}]*bottom\s*:\s*0/s.test(css), '.nf-hero must be a full-bleed 100vh backdrop');
+  assert.ok(/\.nf-hero\s*\{[^}]*border-radius\s*:\s*0/s.test(css), '.nf-hero must be edge-to-edge without boxed radius');
 
   // Scrubber track and thumb must be vertically centred on the same axis
   assert.ok(/\.nf-scrubber-track\s*\{[^}]*height\s*:\s*6px[^}]*margin-top\s*:\s*-3px/s.test(css), '.nf-scrubber-track must be 6px tall centred with margin-top:-3px');
   assert.ok(/\.nf-scrubber-thumb\s*\{[^}]*width\s*:\s*12px[^}]*height\s*:\s*12px[^}]*margin-top\s*:\s*-6px/s.test(css), '.nf-scrubber-thumb must stay 12x12 centred');
 
-  // Rail expansion must never animate/change its layout width
+  // Top Navbar must never animate/change its layout box; backdrop fades with opacity only
   var railExpandedBlocks = css.match(/#nf-rail\.nf-rail-expanded\s*\{[^}]*\}/g) || [];
-  assert.strictEqual(railExpandedBlocks.length, 0, '#nf-rail.nf-rail-expanded must NOT redefine the layout box (width/padding) - GPU panel slide only');
-  assert.ok(/\.nf-rail-panel\s*\{[^}]*transform\s*:\s*translate3d\(-164px/s.test(css), '.nf-rail-panel must be GPU-translated when collapsed');
-  assert.ok(/#nf-rail\.nf-rail-expanded \.nf-rail-panel\s*\{[^}]*translate3d\(0,\s*0,\s*0\)/s.test(css), '.nf-rail-expanded must slide the panel to translate3d(0,0,0)');
+  assert.strictEqual(railExpandedBlocks.length, 0, '#nf-rail.nf-rail-expanded must NOT redefine the layout box (width/padding) - opacity-only nav panel');
+  var navBlockMatch = css.match(/\n#nf-rail\s*\{[^}]*\}/);
+  assert.ok(navBlockMatch && /position\s*:\s*fixed/.test(navBlockMatch[0]) && /top\s*:\s*0/.test(navBlockMatch[0]) && /left\s*:\s*0/.test(navBlockMatch[0]) && /right\s*:\s*0/.test(navBlockMatch[0]), '#nf-rail must be a fixed horizontal Top Navbar (top/left/right 0)');
+  assert.ok(/\.nf-rail-panel\s*\{[^}]*opacity\s*:\s*0[^}]*transition\s*:\s*opacity/s.test(css), '.nf-rail-panel must fade with opacity-only transition');
+  assert.ok(/#nf-rail\.nf-nav-solid \.nf-rail-panel[\s\S]*?opacity\s*:\s*1/s.test(css), '#nf-rail.nf-nav-solid must reveal the #111111 panel');
+  assert.ok(/html\.nf-playing #nf-clock,\s*html\.nf-playing #nf-rail\s*\{[^}]*display\s*:\s*none/s.test(css), 'Top Navbar and clock must hide during playback');
 
   // Anime-aware image framing + graceful fade-in
   assert.ok(css.indexOf('object-position: center 20%') !== -1, 'Cards/hero must use anime-aware object-position');
@@ -2921,15 +2928,21 @@ function testV230CssAndShellFixes() {
   assert.ok(remoteJs.indexOf('collectCandidates') !== -1, 'remote.js must use single-pass candidate measurement');
   assert.ok(remoteJs.indexOf('lastRowsY') !== -1, 'remote.js must avoid rewriting the vertical transform when the row is unchanged');
 
-  // Flixor-inspired cinematic polish: display-scale typography, floating poster tiles, accent ring, detail duration pill
-  assert.ok(/\.nf-hero-title\s*\{[^}]*font-size\s*:\s*60px/s.test(css), '.nf-hero-title must be 60px for 10-foot impact');
-  assert.ok(/\.nf-detail-title\s*\{[^}]*font-size\s*:\s*60px/s.test(css), '.nf-detail-title must be 60px');
+  // Netflix-style full-bleed Hero + text-only Top Navbar + artwork-first shelves
+  assert.ok(/\.nf-hero-title\s*\{[^}]*font-size\s*:\s*78px/s.test(css), '.nf-hero-title must be 78px for cinematic 10-foot impact');
+  assert.ok(/\.nf-hero-kicker::before\s*\{[^}]*background-color\s*:\s*#e50914/s.test(css), 'Hero kicker must show red square accent');
+  assert.ok(/\.nf-hero-desc\s*\{[^}]*min-height\s*:\s*92px[^}]*max-height\s*:\s*92px/s.test(css), 'Hero description must reserve 3 lines without layout jump');
+  assert.ok(/\.nf-logo-full\s*\{[^}]*text-transform\s*:\s*uppercase/s.test(css) && /\.nf-rail-icon\s*\{[^}]*display\s*:\s*none/s.test(css), 'Top Navbar must be a bold red wordmark + text-only tabs');
+  assert.ok(/\.nf-home-stage \.nf-row-section \.nf-card:not\(\.nf-card-wide\) \.nf-card-body\s*\{[^}]*display\s*:\s*none/s.test(css), 'Home portrait shelves must be artwork-first with titles in the Hero');
+  assert.ok(/@media\s*\(max-width:\s*1499px\),\s*\(max-height:\s*849px\)/.test(css), '720p/1366 compact breakpoint must be defined');
+  assert.ok(/\.nf-detail-title\s*\{[^}]*font-size\s*:\s*60px/s.test(css), '.nf-detail-title must stay 60px at 1080p');
   assert.ok(/\.nf-row-title,\s*\.nf-page-title\s*\{[^}]*font-size\s*:\s*30px/s.test(css), 'Shelf titles must be 30px');
-  assert.ok(/\.nf-card\.nf-focused\s*\{[^}]*scale\(1\.1\)/s.test(css), 'Focused card must scale 1.1');
+  assert.ok(/\.nf-card\.nf-focused\s*\{[^}]*scale\(1\.08\)/s.test(css), 'Focused card must scale 1.08');
   assert.ok(viewsJs.indexOf('cleanMeta(detail.time)') !== -1, 'Detail must surface the duration pill (detail.time)');
-  assert.ok(/\.nf-home-stage\s*\{[^}]*overflow\s*:\s*visible/s.test(css), 'Home stage must stay overflow:visible so the first focused card is never clipped on the left');
-  assert.ok(/\.nf-card-thumb\s*\{[^}]*border-radius\s*:\s*16px/s.test(css), 'Poster tile must be rounded 16px (Flixor style)');
-  assert.ok(css.indexOf('body.theme-netflix .nf-card.nf-focused .nf-card-thumb') !== -1 && css.indexOf('box-shadow: 0 0 0 4px #e50914') !== -1, 'Netflix accent ring on focused tile');
+  assert.ok(/\.nf-home-stage\s*\{[^}]*overflow\s*:\s*hidden/s.test(css), 'Home stage must clip focus glow to the viewport');
+  assert.ok(/\.nf-card-thumb\s*\{[^}]*border-radius\s*:\s*8px/s.test(css), 'Poster tile must use Netflix-style 8px rounded corners');
+  assert.ok(css.indexOf('body.theme-netflix .nf-card.nf-focused .nf-card-thumb') !== -1 && css.indexOf('box-shadow: 0 0 0 4px #ffffff') !== -1, 'Netflix white focus ring on focused tile');
+  assert.ok(css.indexOf('body.theme-netflix #nf-main') === -1 && /#nf-main\s*\{[^}]*margin-left\s*:\s*0/s.test(css), '#nf-main must not reserve the old 84px left rail gutter');
   assert.ok(css.indexOf('body.theme-crunchyroll .nf-card.nf-focused .nf-card-thumb') !== -1 && css.indexOf('box-shadow: 0 0 0 4px #f47521') !== -1, 'Crunchyroll accent ring on focused tile');
 
   console.log('[PASS] v2.3.0 UI/UX: skeleton/hero parity, scrubber centring, GPU rail, anime image framing, 10-foot text, 2 themes, shell + remote wiring + Flixor-grade tiles/rings (30/30 assertions)');

@@ -5,6 +5,24 @@
 - Tôn trọng `AGENTS.md` gốc; không tự hạ phạm vi (plan → code → test/build/sign thật khi được duyệt).
 - Feature `Siêu Thể Thao` là hạng mục mới (không biến thành audit tĩnh); mọi thay đổi phải kèm test thật và build/sign thật.
 
+## Cập nhật 2026-12-19 — Redesign Netflix UI (Top Navbar + Hero full-bleed + lưới 7 cột)
+- Nhánh `feat/netflix-ui-topnav` (từ `b44ff82`), giữ nguyên v2.4.0 + toàn bộ Siêu Thể Thao.
+- **Top Navbar ngang** thay rail trái 84px: `#nf-rail` fixed top 92px (compact 76px), panel nền `#111111` fade bằng opacity khi focus/focus trong nội dung (`.nf-nav-solid` / `.nf-rail-expanded`), logo đỏ `ANIMETV`, tab chữ trơn + gạch chân đỏ active, focus box trắng bo góc 4px, pill nguồn + đồng hồ bên phải; `#nf-main` margin-left 0; ẩn navbar/clock khi phát video (`html.nf-playing`).
+- **Hero full-bleed 100vh**: backdrop phủ trọn màn hình + gradient trái/đáy, kicker đỏ, tiêu đề 78px (48px compact), meta row (Vietsub/xuất xứ/năm/FHD/tập), mô tả 3 dòng clamp tự nạp qua `WGT_API.fetchDetail` (debounce 320ms + abort token), 3 nút `Phát` / `+ Danh sách` (toggle My List + toast) / `Thông tin thêm`, badge `FHD` bên phải.
+- **Shelf artwork-first**: poster 2:3 bo góc 8px, focus ring trắng `#ffffff` (Crunchyroll `#f47521`), badge đỏ tập, thanh tiến độ; **ẩn tiêu đề dưới poster ở Home shelf** (tiêu đề nằm ở Hero), riêng hàng Tiếp tục xem khổ 16:9 giữ tiêu đề; nút "Xem tất cả" cuối hàng.
+- **Responsive compact** (`max-width:1499px` / `max-height:849px`): navbar 76px, hero title 48px, portrait 164px / wide 268px, lưới 7 cột thu nhỏ, ẩn tiêu đề hàng kế tiếp đúng khung.
+- **Lưới Danh mục/Search/MyList**: 7 cột, tiêu đề clamp 2 dòng cố định chiều cao để các hàng thẳng nhau; focus ring trắng.
+- **Detail**: backdrop rõ hơn (opacity 0.8 + scrim nhẹ), hero panel kính tối, giữ nguyên franchise bar, 24-ep tabs, My List, duration pill.
+- **D-pad** (`remote.js`): UP từ hàng 0 vào Top Navbar; trong navbar LEFT/RIGHT đổi tab, DOWN trở lại hàng 0; HOME giữ nguyên focus kiểu mới; home fast-path vẫn **0 `getBoundingClientRect`, 0 `getComputedStyle`**.
+- **Tests**: `npm test` → **24/24 PASS**, `ALL V2.4.0 VERIFICATION CHECKS PASSED`; đã cập nhật assert giao diện mới trong `scripts/verify.js` (`testV230CssAndShellFixes`, `testHomeFastPathZeroLayoutThrash`).
+- **Preview thực tế** (headless_shell + JSON/ảnh KKPhim thật, 12 ảnh trong `preview/`): Hero 1920×1080, Hero 1280×720, hàng Tiếp tục xem, My List poster, Anime mới, Top Navbar focus, Catalog 7 cột, Search, Detail; bản copy tại `/storage/emulated/0/Download/AnimeTV-Preview/`.
+- **Build/sign mới (2026-12-19 06:56):**
+  - `dist/AnimeVietsubTV-2.4.0.wgt` — 99,751 bytes (unsigned), sha256 `51dc1e02ac441ce9fd60ad0a88412ac8c26c1e926018a5d5734e8990537cc84f`.
+  - `dist/AnimeVietsubTV.wgt` — 106,088 bytes (signed, CRYPTO PASS), sha256 `b5ae58aa5b9fe81fccd0f7af57d76da0d0bc2af02b9e4749a22601dab342b96f`.
+  - `dist/AnimeVietsubTV-Tizen7Plus.wgt` — 106,745 bytes (signed, CRYPTO PASS), sha256 `047a4c9e6ef44c8c8effec2d5f6f39a41be3335bab9bce73fd6c57ac26bb91e7`.
+  - Copy Download: `/storage/emulated/0/Download/AnimeTV2.wgt`, `AnimeTV2-v2.4.0.wgt` (cùng sha256 `b5ae58aa…b96f`).
+- **Chưa nghiệm thu trên TV Tizen thật** (không có TV trong phiên); preview là Chromium `headless_shell` 1920×1080 & 1280×720 với dữ liệu KKPhim thật.
+
 ## Hiện trạng (2026-12-18)
 - Repo: `/storage/emulated/0/projects/animevietsub-tizen-wgt` — **v2.4.0** (`package.json`, `app/config.xml`, `app/js/config.js`); app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`; Tizen 3.0+ Chromium 47/56, strict ES5.
 - Tính năng: Anime Vietsub 3 nguồn (KKPhim/OPhim/NguonC) + Netflix UI, AVPlay hardware, franchise bar, player OSD; **Siêu Thể Thao (mới)**: rail **Thể Thao** (nút thứ 8), hub 2 tab EPL/La Liga + 3 khối trận, trang trận + chọn BLV, player live (reconnect 3 lần, Thử lại/Đổi BLV, drawer Chọn BLV), polling 30s có kiểm soát.

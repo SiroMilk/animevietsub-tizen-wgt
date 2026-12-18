@@ -1,9 +1,9 @@
 /*
- * AnimeTV v2.2 - 60fps Fast-Path Matrix + Spatial Remote Focus Engine (Strict ES5)
+ * AnimeTV v2.4.0 - 60fps Fast-Path Matrix + Spatial Remote Focus Engine (Strict ES5)
  * Features:
  *   - Home O(1) Matrix Fast-Path: ZERO getBoundingClientRect/getComputedStyle/offsetWidth/scrollTop in keydown handler
  *   - GPU translate3d horizontal row & vertical stage sliding (will-change/GPU layer ONLY on active row)
- *   - Collapsible Left Icon Rail overlay expand/collapse on focus (with cached rail button array)
+ *   - Netflix Top Navbar navigation: UP from Hero row 0 enters bar, LEFT/RIGHT moves, DOWN returns
  *   - Row + Column focus memory (captureFocusState / restoreFocusState)
  *   - Optional performance.now() key latency logger via WGT_CONFIG.debugPerf (default false)
  *   - Full Samsung Tizen media key registration (Play, Pause, PlayPause, FF, RW, Stop)
@@ -136,6 +136,18 @@ var WGT_REMOTE = (function () {
     }
   }
 
+  // Netflix Top Navbar: switch the solid #111111 panel on/off with opacity only
+  function setNavSolid(solid) {
+    var rail = document.getElementById('nf-rail');
+    if (!rail) return;
+    var want = !!solid;
+    var cls = String(rail.className || '');
+    var has = cls.indexOf('nf-nav-solid') !== -1;
+    if (has === want) return;
+    cls = cls.replace(/\bnf-nav-solid\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    rail.className = want ? (cls ? cls + ' nf-nav-solid' : 'nf-nav-solid') : cls;
+  }
+
   function clearFocusClass(el) {
     if (!el) return;
     el.className = String(el.className || '').replace(/\bnf-focused\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
@@ -204,6 +216,7 @@ var WGT_REMOTE = (function () {
     homeCurRow = rowIdx;
     homeCurCol = colIdx;
     addFocusClass(targetEl);
+    setNavSolid(rowIdx > 0);
 
     if (railExpanded) {
       setRailExpanded(false);
@@ -257,6 +270,7 @@ var WGT_REMOTE = (function () {
     railCurIdx = safeIdx;
     addFocusClass(btn);
     setRailExpanded(true);
+    setNavSolid(true);
     return true;
   }
 
@@ -275,15 +289,15 @@ var WGT_REMOTE = (function () {
 
   function moveHomeFast(direction) {
     if (focusInRail) {
-      if (direction === 'up') {
+      if (direction === 'left') {
         if (railCurIdx > 0) focusRailIndexFast(railCurIdx - 1);
         return true;
       }
-      if (direction === 'down') {
+      if (direction === 'right') {
         if (railCurIdx < railButtons.length - 1) focusRailIndexFast(railCurIdx + 1);
         return true;
       }
-      if (direction === 'right') {
+      if (direction === 'down') {
         focusHomeCell(homeCurRow, homeCurCol);
         return true;
       }
@@ -299,8 +313,6 @@ var WGT_REMOTE = (function () {
         homeCurCol--;
         homeRememberedCol = homeCurCol;
         focusHomeCell(homeCurRow, homeCurCol);
-      } else {
-        focusRailActiveFast();
       }
       return true;
     }
@@ -320,6 +332,8 @@ var WGT_REMOTE = (function () {
         var prevLen = homeGrid.rows[prevRow].items.length;
         var upCol = Math.min(homeRememberedCol, prevLen - 1);
         focusHomeCell(prevRow, upCol);
+      } else {
+        focusRailActiveFast();
       }
       return true;
     }
@@ -441,7 +455,7 @@ var WGT_REMOTE = (function () {
 
     var r = el.getBoundingClientRect();
     var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 1080;
-    var topMargin = 54;
+    var topMargin = 112;
     var bottomMargin = 64;
 
     if (r.top < topMargin || r.bottom > vh - bottomMargin) {
@@ -474,6 +488,13 @@ var WGT_REMOTE = (function () {
     focusInRail = inRail;
     if (!WGT_PLAYER.isActive() && !isModalOpen()) {
       setRailExpanded(inRail);
+      if (inRail) {
+        setNavSolid(true);
+      } else if (homeGrid) {
+        setNavSolid(homeCurRow > 0);
+      } else {
+        setNavSolid(true);
+      }
       if (!inRail && findAncestorById(el, 'nf-main')) {
         lastMainEl = el;
       }
@@ -598,7 +619,8 @@ var WGT_REMOTE = (function () {
     }
 
     var inRail = !!findAncestorById(currentEl, 'nf-rail');
-    if (inRail && direction === 'right') {
+    if (inRail && direction === 'down') {
+      setRailExpanded(false);
       if (lastMainEl && isVisible(lastMainEl)) {
         setFocus(lastMainEl);
         return;
@@ -606,6 +628,7 @@ var WGT_REMOTE = (function () {
       focusSelector('#nf-hero-play, #nf-detail-play, #nf-search-input, #nf-main .nf-card, #nf-main .nf-focusable');
       return;
     }
+    if (inRail && direction === 'up') return;
 
     // Detail Page D-pad order: Hero Actions <-> Franchise Bar (lands on active part) <-> Episodes Box
     if (!inRail && !WGT_PLAYER.isActive() && !isModalOpen()) {
@@ -630,7 +653,6 @@ var WGT_REMOTE = (function () {
                 setFocus(fBtns[curFIdx - 1]);
                 return;
               }
-              focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
               return;
             }
             if (direction === 'right') {
@@ -686,7 +708,6 @@ var WGT_REMOTE = (function () {
               setFocus(epBtns[gIdx - 1]);
               return;
             }
-            focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
             return;
           }
           if (direction === 'right') {
@@ -722,12 +743,10 @@ var WGT_REMOTE = (function () {
     for (var i = 0; i < candidates.length; i++) {
       var cand = candidates[i];
       if (cand === currentEl) continue;
-      if (!inRail && (direction === 'up' || direction === 'down') && findAncestorById(cand, 'nf-rail')) {
-        continue;
-      }
-      if (inRail && (direction === 'up' || direction === 'down') && !findAncestorById(cand, 'nf-rail')) {
-        continue;
-      }
+      var candInRail = !!findAncestorById(cand, 'nf-rail');
+      if (!inRail && candInRail) continue;
+      if (inRail && (direction === 'left' || direction === 'right') && !candInRail) continue;
+      if (inRail && (direction === 'up' || direction === 'down')) continue;
       filtered.push(cand);
       rects.push(measured.rects[i]);
     }
@@ -738,7 +757,7 @@ var WGT_REMOTE = (function () {
       return;
     }
 
-    if (!inRail && !WGT_PLAYER.isActive() && !isModalOpen() && direction === 'left') {
+    if (!inRail && !WGT_PLAYER.isActive() && !isModalOpen() && direction === 'up') {
       focusSelector('#nf-rail .nf-rail-active, #nf-rail .nf-focusable');
       return;
     }

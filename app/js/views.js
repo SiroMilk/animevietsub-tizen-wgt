@@ -1,11 +1,8 @@
 /*
- * AnimeTV v2.1 - Netflix x Crunchyroll 10-Foot Views (Strict ES5)
- * Phase 1:
- *   - Theme switcher (Netflix Red #e50914 / Crunchyroll Orange #f47521)
- *   - Skeleton loading screens (opacity-only pulse)
- *   - Home: 480px Live-Backdrop Hero (2-layer opacity crossfade, 250ms debounce, preload-before-swap)
- *           + 16:9 Continue Watching row + My List row + 2:3 Catalog shelves (lazy-rendered off-screen)
- *   - My List view, Category Grid, Search (3-source parallel), Detail, Settings
+ * AnimeTV v2.4.0 - Netflix x Crunchyroll 10-Foot Views (Strict ES5)
+ * UI: Full-bleed cinematic Hero (lazy detail description, 2-layer backdrop crossfade)
+ *     + Netflix Top Navbar home shelves (2:3 portrait + 16:9 Continue Watching)
+ *     + My List / Category Grid / Search / Detail / Settings / Sports.
  */
 
 var WGT_VIEWS = (function () {
@@ -15,7 +12,10 @@ var WGT_VIEWS = (function () {
     activeLayer: 'a',
     debounceTimer: null,
     loadSeq: 0,
-    currentBgUrl: ''
+    currentBgUrl: '',
+    detailToken: 0,
+    detailHandle: null,
+    detailKey: ''
   };
 
   // Session LRU preload cache for Hero backdrop URLs (max 20 entries)
@@ -36,11 +36,21 @@ var WGT_VIEWS = (function () {
     }
   }
 
+  function abortHeroDetail() {
+    heroState.detailToken++;
+    heroState.detailKey = '';
+    if (heroState.detailHandle && heroState.detailHandle.abort) {
+      try { heroState.detailHandle.abort(); } catch (e) {}
+    }
+    heroState.detailHandle = null;
+  }
+
   function clearHeroTimers() {
     if (heroState.debounceTimer) {
       clearTimeout(heroState.debounceTimer);
       heroState.debounceTimer = null;
     }
+    abortHeroDetail();
     heroState.loadSeq++;
     heroState.currentBgUrl = '';
     heroState.card = null;
@@ -345,6 +355,84 @@ var WGT_VIEWS = (function () {
     }
   }
 
+  function isHeroInMyList(card) {
+    if (!card || typeof WGT_STORAGE === 'undefined' || !WGT_STORAGE.isInMyList) return false;
+    return !!WGT_STORAGE.isInMyList(card.slug, card.providerId);
+  }
+
+  function updateHeroMyListLabel(card) {
+    var btn = document.getElementById('nf-hero-mylist');
+    if (!btn) return;
+    var inList = isHeroInMyList(card);
+    btn.textContent = inList ? '\u2713  Trong danh s\u00e1ch' : '+  Danh s\u00e1ch';
+    btn.className = 'nf-btn nf-focusable ' + (inList ? 'nf-btn-saved' : 'nf-btn-glass') +
+      (String(btn.className || '').indexOf('nf-focused') !== -1 ? ' nf-focused' : '');
+  }
+
+  function addHeroMetaItem(container, cls, text) {
+    if (!text) return;
+    var el = document.createElement('span');
+    el.className = cls;
+    el.textContent = text;
+    container.appendChild(el);
+  }
+
+  function renderHeroMeta(container, card, progressInfo) {
+    if (!container) return;
+    clear(container);
+    if (!card) return;
+    var quality = cleanMeta(card.quality);
+    var epBadge = cleanMeta(progressInfo ? progressInfo.epName : card.epBadge);
+    addHeroMetaItem(container, 'nf-hero-match', cleanMeta(card.lang) || 'Vietsub');
+    addHeroMetaItem(container, 'nf-hero-year', cleanMeta(card.year));
+    if (quality) addHeroMetaItem(container, 'nf-hero-chip', quality.toUpperCase());
+    if (epBadge && epBadge.toLowerCase() !== quality.toLowerCase()) {
+      addHeroMetaItem(container, 'nf-hero-chip', epBadge);
+    }
+    if (progressInfo) {
+      addHeroMetaItem(container, 'nf-hero-resume', formatDurationLabel(progressInfo.positionSec, progressInfo.durationSec));
+    }
+  }
+
+  function loadHeroDescription(card) {
+    var descEl = document.getElementById('nf-hero-desc');
+    var inline = cleanMeta(card && card.description);
+    if (descEl) descEl.textContent = inline;
+
+    if (!card || !card.slug || inline) {
+      abortHeroDetail();
+      return;
+    }
+
+    var key = (card.providerId || '') + '|' + card.slug;
+    if (heroState.detailKey === key && heroState.detailHandle) return;
+
+    abortHeroDetail();
+    var token = ++heroState.detailToken;
+    heroState.detailKey = key;
+    if (typeof WGT_API === 'undefined' || !WGT_API.fetchDetail) return;
+
+    var tLimit = (WGT_CONFIG && WGT_CONFIG.requestTimeoutMs) ? Math.min(6000, WGT_CONFIG.requestTimeoutMs) : 6000;
+    heroState.detailHandle = WGT_API.fetchDetail(
+      card.slug,
+      card.providerId,
+      function (detail) {
+        if (token !== heroState.detailToken) return;
+        heroState.detailHandle = null;
+        if (!detail || !cleanMeta(detail.description)) return;
+        card.description = cleanMeta(detail.description);
+        var el = document.getElementById('nf-hero-desc');
+        if (el && heroState.card === card) {
+          el.textContent = cleanMeta(detail.description);
+        }
+      },
+      function () {
+        if (token === heroState.detailToken) heroState.detailHandle = null;
+      },
+      { timeoutMs: tLimit }
+    );
+  }
+
   function applyHeroContent(card, kickerText, progressInfo) {
     if (!card) return;
     heroState.card = card;
@@ -352,25 +440,31 @@ var WGT_VIEWS = (function () {
 
     var kickerEl = document.getElementById('nf-hero-kicker');
     var titleEl = document.getElementById('nf-hero-title');
-    var subEl = document.getElementById('nf-hero-sub');
+    var metaEl = document.getElementById('nf-hero-sub');
     var playBtn = document.getElementById('nf-hero-play');
+    var qualityEl = document.getElementById('nf-hero-quality');
 
     if (kickerEl) {
-      var kLabel = cleanMeta(kickerText) || 'N\u1ed4I B\u1eacT H\u00d4M NAY';
-      var epB = cleanMeta(card.epBadge);
-      kickerEl.textContent = epB ? (kLabel + ' \u2022 ' + epB) : kLabel;
+      kickerEl.textContent = cleanMeta(kickerText) || 'N\u1ed4I B\u1eacT H\u00d4M NAY';
     }
     if (titleEl) {
       titleEl.textContent = cleanMeta(card.title);
     }
-    if (subEl) {
-      subEl.textContent = buildMetaLine(card, progressInfo);
+    if (metaEl) {
+      renderHeroMeta(metaEl, card, progressInfo);
+    }
+    loadHeroDescription(card);
+    updateHeroMyListLabel(card);
+    if (qualityEl) {
+      var qTxt = cleanMeta(card.quality);
+      qualityEl.textContent = qTxt;
+      qualityEl.style.display = qTxt ? 'block' : 'none';
     }
     if (playBtn) {
       if (progressInfo && cleanMeta(progressInfo.epName)) {
         playBtn.textContent = '\u25b6  Ti\u1ebfp t\u1ee5c ' + cleanMeta(progressInfo.epName);
       } else {
-        playBtn.textContent = '\u25b6  Ph\u00e1t ngay';
+        playBtn.textContent = '\u25b6  Ph\u00e1t';
       }
     }
 
@@ -424,9 +518,10 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = (kind === 'home') ? 'nf-route-home' : '';
 
     var wrap = document.createElement('div');
-    wrap.className = 'nf-skel-stage';
+    wrap.className = 'nf-skel-stage' + (kind === 'home' ? ' nf-skel-home' : '');
 
     if (kind === 'home' || kind === 'detail') {
       var h = document.createElement('div');
@@ -458,6 +553,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var box = document.createElement('div');
     box.className = 'nf-center-state';
@@ -479,6 +575,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var box = document.createElement('div');
     box.className = 'nf-center-state';
@@ -525,6 +622,18 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = 'nf-route-home';
+    handlers = handlers || {};
+
+    var winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
+    var winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
+    var compact = (winW < 1500 || winH < 850);
+    var edgePad = compact ? 54 : 68;
+    var stepPortrait = compact ? 164 : 216;
+    var stepWide = compact ? 268 : 356;
+    var visiblePortrait = compact ? 7 : 8;
+    var visibleWide = compact ? 4 : 5;
+    var gap = compact ? 12 : 16;
 
     var homeStage = document.createElement('div');
     homeStage.id = 'nf-home-stage';
@@ -574,8 +683,7 @@ var WGT_VIEWS = (function () {
       var tag = document.createElement('div');
       tag.id = 'nf-hero-kicker';
       tag.className = 'nf-hero-kicker';
-      var epB = cleanMeta(featured.epBadge);
-      tag.textContent = 'N\u1ed4I B\u1eacT H\u00d4M NAY' + (epB ? (' \u2022 ' + epB) : '');
+      tag.textContent = 'N\u1ed4I B\u1eacT H\u00d4M NAY';
       content.appendChild(tag);
 
       var title = document.createElement('h1');
@@ -586,9 +694,13 @@ var WGT_VIEWS = (function () {
 
       var sub = document.createElement('div');
       sub.id = 'nf-hero-sub';
-      sub.className = 'nf-hero-sub';
-      sub.textContent = buildMetaLine(featured, null);
+      sub.className = 'nf-hero-sub nf-hero-meta';
       content.appendChild(sub);
+
+      var desc = document.createElement('div');
+      desc.id = 'nf-hero-desc';
+      desc.className = 'nf-hero-desc';
+      content.appendChild(desc);
 
       var actions = document.createElement('div');
       actions.className = 'nf-hero-actions';
@@ -599,7 +711,7 @@ var WGT_VIEWS = (function () {
       playNow.className = 'nf-btn nf-btn-white nf-focusable';
       playNow.setAttribute('data-focus-row', '0');
       playNow.setAttribute('data-focus-col', '0');
-      playNow.textContent = '\u25b6  Ph\u00e1t ngay';
+      playNow.textContent = '\u25b6  Ph\u00e1t';
       playNow.addEventListener('click', function () {
         if (handlers.onQuickPlay && heroState.card) {
           handlers.onQuickPlay(heroState.card);
@@ -607,13 +719,34 @@ var WGT_VIEWS = (function () {
       });
       actions.appendChild(playNow);
 
+      var listBtn = document.createElement('button');
+      listBtn.type = 'button';
+      listBtn.id = 'nf-hero-mylist';
+      listBtn.className = 'nf-btn nf-btn-glass nf-focusable';
+      listBtn.setAttribute('data-focus-row', '0');
+      listBtn.setAttribute('data-focus-col', '1');
+      listBtn.textContent = '+  Danh s\u00e1ch';
+      listBtn.addEventListener('click', function () {
+        if (!heroState.card) return;
+        var nowSaved = false;
+        if (handlers.onToggleMyList) {
+          nowSaved = !!handlers.onToggleMyList(heroState.card);
+        } else if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.toggleMyList) {
+          nowSaved = !!WGT_STORAGE.toggleMyList(heroState.card);
+        }
+        var focusedCls = String(listBtn.className || '').indexOf('nf-focused') !== -1 ? ' nf-focused' : '';
+        listBtn.className = 'nf-btn nf-focusable ' + (nowSaved ? 'nf-btn-saved' : 'nf-btn-glass') + focusedCls;
+        listBtn.textContent = nowSaved ? '\u2713  Trong danh s\u00e1ch' : '+  Danh s\u00e1ch';
+      });
+      actions.appendChild(listBtn);
+
       var infoBtn = document.createElement('button');
       infoBtn.type = 'button';
       infoBtn.id = 'nf-hero-detail';
       infoBtn.className = 'nf-btn nf-btn-glass nf-focusable';
       infoBtn.setAttribute('data-focus-row', '0');
-      infoBtn.setAttribute('data-focus-col', '1');
-      infoBtn.textContent = 'Chi ti\u1ebft';
+      infoBtn.setAttribute('data-focus-col', '2');
+      infoBtn.textContent = 'Th\u00f4ng tin th\u00eam';
       infoBtn.addEventListener('click', function () {
         if (handlers.onOpenDetail && heroState.card) {
           handlers.onOpenDetail(heroState.card);
@@ -623,18 +756,25 @@ var WGT_VIEWS = (function () {
 
       content.appendChild(actions);
       hero.appendChild(content);
+
+      var qualityBadge = document.createElement('div');
+      qualityBadge.id = 'nf-hero-quality';
+      qualityBadge.className = 'nf-hero-quality';
+      hero.appendChild(qualityBadge);
+
       homeStage.appendChild(hero);
 
+      var heroItems = [playNow, listBtn, infoBtn];
       gridRows.push({
         type: 'hero',
-        items: [playNow, infoBtn],
+        items: heroItems,
         innerEl: null,
         cardStep: 0,
         maxScrollX: 0,
         topOffset: 0,
-        visibleCols: 2
+        visibleCols: 3
       });
-      homeRowMeta.push({ items: [playNow, infoBtn], visibleCols: 2 });
+      homeRowMeta.push({ items: heroItems, visibleCols: 3 });
     }
 
     var rowsVp = document.createElement('div');
@@ -648,17 +788,23 @@ var WGT_VIEWS = (function () {
     homeStage.appendChild(rowsVp);
     root.appendChild(homeStage);
 
+    if (featured) {
+      // Populate initial Hero content (title/meta/actions + lazy description fetch)
+      applyHeroContent(featured, 'N\u1ed4I B\u1eacT H\u00d4M NAY', null);
+    }
+
     // Measure viewport width ONCE right after attaching (never during keydown!)
-    var viewportWidth = (rowsVp && rowsVp.offsetWidth) ? rowsVp.offsetWidth : 1738;
+    var viewportWidth = (rowsVp && rowsVp.offsetWidth) ? rowsVp.offsetWidth : winW;
+    var usableWidth = viewportWidth - edgePad * 2;
     var rowCursor = gridRows.length;
     var shelfSections = [];
 
     function addShelfRow(titleText, items, opts) {
       if (!items || !items.length) return;
       var isWide = !!opts.wide;
-      var maxCards = isWide ? Math.min(items.length, 15) : Math.min(items.length, 15);
-      var cardStep = isWide ? 368 : 216;
-      var visibleCols = isWide ? 5 : 8;
+      var maxCards = Math.min(items.length, 15);
+      var cardStep = isWide ? stepWide : stepPortrait;
+      var visibleCols = isWide ? visibleWide : visiblePortrait;
 
       var sec = document.createElement('section');
       sec.className = 'nf-row-section';
@@ -707,7 +853,7 @@ var WGT_VIEWS = (function () {
       rowsInner.appendChild(sec);
 
       var totalWidth = rowBtns.length * cardStep;
-      var maxScrollX = Math.max(0, totalWidth - viewportWidth + 24);
+      var maxScrollX = Math.max(0, totalWidth - gap - usableWidth);
       var rowDescriptor = {
         type: 'shelf',
         items: rowBtns,
@@ -719,7 +865,10 @@ var WGT_VIEWS = (function () {
       };
       gridRows.push(rowDescriptor);
       homeRowMeta.push({ items: rowBtns, visibleCols: visibleCols });
-      shelfSections.push({ sec: sec, descriptor: rowDescriptor, fallbackHeight: isWide ? 362 : 490 });
+      var fbHead = compact ? 32 : 36;
+      var fbRow = isWide ? (compact ? 196 : 252) : (compact ? 228 : 300);
+      var fbPad = compact ? 24 : 38;
+      shelfSections.push({ sec: sec, descriptor: rowDescriptor, fallbackHeight: fbHead + fbRow + fbPad });
       rowCursor++;
     }
 
@@ -780,7 +929,7 @@ var WGT_VIEWS = (function () {
         ? entry.sec.offsetTop
         : yCursor;
       var hMeasured = (typeof entry.sec.offsetHeight === 'number' && entry.sec.offsetHeight > 0)
-        ? entry.sec.offsetHeight + 18
+        ? entry.sec.offsetHeight
         : entry.fallbackHeight;
       yCursor += hMeasured;
     }
@@ -803,6 +952,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var sec = document.createElement('section');
     sec.className = 'nf-grid-section';
@@ -837,8 +987,8 @@ var WGT_VIEWS = (function () {
     grid.className = 'nf-grid';
     for (var i = 0; i < items.length; i++) {
       grid.appendChild(createPosterCard(items[i], handlers.onOpenDetail, {
-        rowIdx: Math.floor(i / 5),
-        colIdx: i % 5
+        rowIdx: Math.floor(i / 7),
+        colIdx: i % 7
       }).wrap);
     }
     sec.appendChild(grid);
@@ -896,6 +1046,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var sec = document.createElement('section');
     sec.className = 'nf-grid-section';
@@ -1046,8 +1197,8 @@ var WGT_VIEWS = (function () {
         for (var i = 0; i < items.length; i++) {
           grid.appendChild(createPosterCard(items[i], handlers.onOpenDetail, {
             showSourceBadge: true,
-            rowIdx: Math.floor(i / 5),
-            colIdx: i % 5
+            rowIdx: Math.floor(i / 7),
+            colIdx: i % 7
           }).wrap);
         }
         sec.appendChild(grid);
@@ -1067,6 +1218,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var sIdx = Math.max(0, Math.min(selectedServerIdx || 0, (detail.servers.length || 1) - 1));
     var inMyList = (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.isInMyList)
@@ -1386,6 +1538,7 @@ var WGT_VIEWS = (function () {
     var root = stage();
     if (!root) return;
     clear(root);
+    root.className = '';
 
     var sec = document.createElement('section');
     sec.className = 'nf-grid-section';
@@ -1395,7 +1548,7 @@ var WGT_VIEWS = (function () {
     cardTheme.className = 'nf-settings-card';
     cardTheme.innerHTML =
       '<h2>Giao di\u1ec7n &amp; T\u00f4ng m\u00e0u nh\u1ea5n</h2>' +
-      '<p>N\u1ec1n t\u1ed1i Obsidian (#0a0b0e) t\u1ed1i \u01b0u cho TV. Ch\u1ecdn m\u00e0u nh\u1ea5n y\u00eau th\u00edch c\u1ee7a b\u1ea1n:</p>';
+      '<p>N\u1ec1n Netflix (#111111) t\u1ed1i \u01b0u cho TV. Ch\u1ecdn m\u00e0u nh\u1ea5n y\u00eau th\u00edch c\u1ee7a b\u1ea1n:</p>';
 
     var themeRow = document.createElement('div');
     themeRow.className = 'nf-hero-actions';

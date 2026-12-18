@@ -7,7 +7,7 @@
 ## Điểm nổi bật
 ### Anime (giữ nguyên hành vi v2.3.0)
 * Kho dữ liệu đa nguồn KKPhim / OPhim / NguonC, tự chuyển nguồn dự phòng, tìm kiếm song song 3 nguồn.
-* Giao diện Netflix 10-foot: rail trái thu gọn, Hero Spotlight, hàng **Tiếp tục xem**, poster trượt ngang; 2 theme Netflix Đỏ / Crunchyroll Cam.
+* Giao diện Netflix 10-foot: **Top Navbar ngang chữ trơn** (logo đỏ + tab, gạch chân đỏ active), **Hero full-bleed 100vh** với mô tả tự nạp theo focus, hàng poster artwork-first + **Tiếp tục xem** khổ 16:9, lưới Danh mục 7 cột, focus ring trắng, responsive 1080p/720p; 2 theme Netflix Đỏ / Crunchyroll Cam; giữ nguyên **Siêu Thể Thao** (Thể Thao là tab thứ 8 trên Top Navbar).
 * Trình phát toàn màn hình: OSD tự ẩn 3.8s, tua `±10s`/`±30s`, **Bỏ qua Intro (+85s)**, thẻ **Tập tiếp theo** đếm ngược `scaleX`, ngăn kéo **Danh sách tập & Server**, lưu tiến độ xem dở.
 * Chi tiết phim có thanh Franchise / Seasons, sắp xếp năm, lưới tập chống lỗi.
 

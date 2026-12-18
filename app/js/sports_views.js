@@ -20,6 +20,7 @@ var WGT_SPORTS_VIEWS = (function () {
     if (!node) return;
     // Sports routes replace #nf-main: must release Home grid fast-path or D-pad stays trapped in detached Home rows.
     releaseHomeNav();
+    node.className = '';
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
