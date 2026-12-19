@@ -5,6 +5,16 @@
 - Tôn trọng `AGENTS.md` gốc; không tự hạ phạm vi (plan → code → test/build/sign thật khi được duyệt).
 - Feature `Siêu Thể Thao` là hạng mục mới (không biến thành audit tĩnh); mọi thay đổi phải kèm test thật và build/sign thật.
 
+## Kế hoạch mới (2026-12-19) — Nâng cấp Thể thao + Truyền hình (VTV, cáp, Disney, FHD/UHD)
+- **Pha 0 xong:** `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` — đo thật nguồn + audit thể thao.
+  - Thể thao: Keovip `all.json` hôm nay **87 trận / 35+ giải/môn** (NBA 7, Conference League 7, J-League 6, CBA 5, KBL 4, Serie A 4, Bundesliga 2, La Liga 2, V-League 1, NFL/NHL/EuroLeague/MMA/tennis/volleyball…), detail NBA có BLV HLS — app v2.4.0 chỉ lọc EPL/La Liga nên bỏ phí ~97% dữ liệu.
+  - Truyền hình: **VTV Go API chính thức** (`api.vtvdigital.org`, CORS `*`, không auth) — 13 kênh VTV + 8 FAST + 38 địa phương + EPG 120 kênh; playback HLS 720p free (segment 0x47 OK), mode **1080p VIP** cần login. **36 stream 1080p** VN đo được qua TV360/freem3u (HTV1–5, HTV9, HTVC, ON 14 kênh, địa phương…), SCTV2–20 720p. **Disney/kids**: 15 HLS thật, 1080p (Disney Channel PL/LA North/International HD, Disney Jr LA ×3), 576p (EMEA/Czech/Hungary/Romania/XD PL). **Không có 4K/UHD công khai** cho kênh VN/Disney; FPT Play CDN 403 token; dethich.pw chết.
+- **Kế hoạch 3 pha:** `docs/superpowers/plans/2026-12-19-sports-upgrade-live-tv.md`
+  - **Pha A → v2.5.0:** Thể thao đa môn/đa giải (config v2, parser/API đa môn + Socolive JSONP fallback, hub chips môn/giải/ngày + live hero + quick watch, match page tự poll/refresh token, live player OSD score, reminder).
+  - **Pha B → v2.6.0:** Truyền hình (tab thứ 9 Top Navbar; `tv_catalog/parser/api/views`; VTV Go adapter + EPG + TV360/SCTV HLS + Disney/kids; channel page + chất lượng + yêu thích; custom M3U; TV player CH+/CH-, OSD, failover nguồn).
+  - **Pha C → v2.7.0:** VTV Go VIP 1080p (tài khoản user), nhận diện 4K/UHD nếu nguồn & TV hỗ trợ, tool health-check nguồn.
+- **Chờ user chốt:** lộ trình version, tab Truyền hình riêng hay gộp Thể Thao, phạm vi môn, Disney feed quốc tế, VTV VIP 1080p, custom M3U. Mặc định thực hiện theo đề xuất và bắt đầu Pha A.
+
 ## Cập nhật 2026-12-19 — Redesign Netflix UI (Top Navbar + Hero full-bleed + lưới 7 cột)
 - Nhánh `feat/netflix-ui-topnav` (từ `b44ff82`), giữ nguyên v2.4.0 + toàn bộ Siêu Thể Thao.
 - **Top Navbar ngang** thay rail trái 84px: `#nf-rail` fixed top 92px (compact 76px), panel nền `#111111` fade bằng opacity khi focus/focus trong nội dung (`.nf-nav-solid` / `.nf-rail-expanded`), logo đỏ `ANIMETV`, tab chữ trơn + gạch chân đỏ active, focus box trắng bo góc 4px, pill nguồn + đồng hồ bên phải; `#nf-main` margin-left 0; ẩn navbar/clock khi phát video (`html.nf-playing`).

@@ -1,0 +1,162 @@
+# Pha 0 — Khảo sát nguồn Truyền hình (VTV, cáp, Disney…) & audit phần Thể thao
+
+- **Thời điểm đo:** 2026-12-19 08:30–09:40 (+07, GMT+7), Termux Android ARM64, mạng mở, `curl`/`jq`/`node` + Chromium `headless_shell`.
+- **Phạm vi:** khảo sát nguồn cho 2 hạng mục: (A) nâng cấp **Siêu Thể Thao**, (B) thêm **Truyền hình trực tiếp** (VTV, địa phương, cáp, quốc tế/thiếu nhi/Disney), ưu tiên chất lượng FHD/UHD. Chưa viết code tính năng.
+- **Ký hiệu:** `[ĐO]` = chạy lệnh thật trong lượt này (HTTP code/header/body ghi kèm); `[SUY]` = suy luận, chưa kiểm chứng trực tiếp; `[TV]` = chưa thể kiểm chứng vì không có TV Tizen trong phiên.
+
+## 1. Kết luận nhanh
+
+### A. Thể thao — vì sao "chưa tốt"
+- App v2.4.0 chỉ cấu hình **2 giải** (`epl`, `laliga`) và lọc bỏ mọi thứ khác, trong khi nguồn Keovip `all.json` hôm nay trả **87 trận thuộc 35+ giải/môn**: NBA 7, Europa Conference League 7, VĐQG Nhật Bản 6, CBA 5, KBL 4, Serie A 4, VĐQG Úc 3, Bundesliga 2, La Liga 2, NFL 2, NHL 2, EuroLeague 2, bóng chuyền 2, V-League 1, Ngoại hạng Anh 1, Cúp Liên Đoàn Anh 1, Champions League Nữ 1, MMA (ONE/PFL/Rizin/RAF/LION), tennis (WPT), v.v. → **bỏ phí ~97% dữ liệu nguồn** `[ĐO]`.
+- `GET /api/fixtures/23760376` (NBA) vẫn trả `blv[]` HLS 720p (`blv-ben`) `[ĐO]` → nguồn Keovip hỗ trợ nhiều môn, không chỉ bóng đá.
+- Chưa nối dự phòng Socolive JSONP (`all_live_rooms.json` hôm nay trả 36 phòng live: USA MLS 18, MEX WD1 15, NBA 3) `[ĐO]`.
+- Không có: lọc theo môn/giải/ngày, live hero, quick watch, nhắc trận, tự refresh token/stream khi lỗi, auto-refresh tỷ số ở trang trận, hiển thị chất lượng thật.
+
+### B. Truyền hình trực tiếp — khả thi và mức chất lượng
+- **VTV Go official API** (`api.vtvdigital.org`) mở **CORS `*`**, **không cần đăng nhập** cho các kênh free:
+  - 13 kênh VTV (VTV1–VTV10, VTV5 Tây Nam Bộ, VTV5 Tây Nguyên, Vietnam Today), 8 kênh VTVgo FAST, 38 kênh địa phương, 4 radio `[ĐO]`.
+  - EPG "đang phát" cho 120 kênh (`channels/current-programs`: tiêu đề, giờ, `progressPercent`) `[ĐO]`.
+  - `POST /live-channel/v21.0/playback/source {channelId}` trả HLS `sourceModes[].multiSource[].sources[].url` + `expire` (~14.410 giây ≈ 4 giờ); free mode tối đa **1280×720 H.264** (3 CDN); mode **1080p (`isVip:1`)** cần đăng nhập VTV Go `[ĐO]`.
+  - Segment VTV1 720p trả 200 `video/mp2t` sync `0x47`, CORS `*` `[ĐO]`.
+- **iptv-org Vietnam** (`https://iptv-org.github.io/iptv/countries/vn.m3u`, CORS `*`, 112 mục): sau khi loại `dethich.pw` (chết: 302 `location: V` → 404) và raw RTP `antm.dynu.net` (không phải HLS):
+  - **73 stream HLS thật** (`#EXTM3U`) `[ĐO]`: **36 stream có variant 1920×1080**, 20 stream 1280×720, 13 direct playlist, còn lại 540p/576p/480p.
+  - Các kênh **1080p FHD** hoạt động qua `freem3u.xyz` → TV360 CDN (`*.tv360.vn`, Broadpeak, H.264/AAC, CORS reflect): HTV1–HTV5, HTV9, HTVC Plus/Pure Vietnamese/Travel & Life, ON BiBi/Cine/E Channel/Golf/Info/Kids/Life/Movies/Music/O2TV/Style/Trending/Vie Dramas/Vie Giải Trí, An Ninh TV, Đồng Nai 1–2, Quảng Nam, Vĩnh Long 5, HiTV, YouTV, Outdoor Channel Vietnam, TVB Vietnam, Da Vinci Asia VN, Asian Food Network VN `[ĐO]`.
+  - SCTV2–SCTV20: 720p qua `vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctvN/master.m3u8` (CORS `*`) `[ĐO]`.
+  - Kênh địa phương direct 1080p: Cần Thơ TV 1–3, Đà Nẵng 1–2 (direct playlist), Đồng Nai, An Ninh…; một số 720p qua `vtvprime.vn` (Hà Nội 1, Đồng Tháp) `[ĐO]`.
+  - FPT Play CDN (`vips-livecdn.fptplay.net`): 403 `INVALID_TOKEN` nếu không có token → **không dùng** `[ĐO]`.
+- **Disney / Thiếu nhi quốc tế** (`iptv-org categories/kids.m3u`, CORS `*`): 29 mục Disney → 18 trả HTTP 200 → **15 HLS thật** `[ĐO]`:
+  - **1080p**: Disney Channel Poland HD (segment 200 3.8 MB `video/MP2T`, CORS `*`), Disney Channel Latin America North, Disney International HD (Ấn Độ), Disney Jr. Latin America (3 feed 1080p) `[ĐO]`.
+  - 576p–720p: Disney Channel Czech/Hungary/EMEA/Romania/Mexico/Latin America Center…, Disney XD Poland, Disney Junior Czech/Romania.
+  - Ngoài Disney: Cartoon Network UK 1080p, Boomerang UK 1080p, Cartoon Network LA 1080p, Cartoonito, CBeebies, BabyTV, Da Vinci… `[ĐO]`.
+  - Lưu ý: đây là **feed quốc gia** (tiếng Anh/BN/PL/ES…), không có Disney Channel Việt Nam; phần lớn là **HTTP** (không HTTPS), không cần UA/Referer khi đo bằng curl.
+- **UHD 4K:** không tìm thấy nguồn 4K công khai nào cho kênh VTV/HTV/Disney trong lượt khảo sát. VTV Go VIP cũng chỉ tới 1080p. → Kế hoạch: hỗ trợ **FHD 1080p là mục tiêu thực tế**, tự nhận diện + hiển thị badge `4K` nếu nguồn/M3U riêng có variant ≥2160p (và TV 4K/AVPlay HEVC tương thích) `[SUY]`.
+
+## 2. Bảng nguồn Truyền hình
+
+| Nguồn | Endpoint / playlist `[ĐO]` | CORS | Nội dung | Chất lượng | Kết luận |
+|---|---|---|---|---|---|
+| **VTV Go API (chính thức)** | `GET https://api.vtvdigital.org/display/v21.0/catalogs/with-channels` (112 KB, 12 catalog); `GET /display/v21.0/channels/current-programs` (23 KB, 120 kênh); `POST /live-channel/v21.0/playback/source` body `{"channelId":"1"}` | `access-control-allow-origin: *` cho cả 3; cho phép `POST` + `Content-Type` | 59 kênh free: VTV 13 + FAST 8 + địa phương 38; EPG hiện tại; VTVcab/SCTV/quốc tế phần lớn `mustLogin:true` (SCTV15, Fashion TV trả 401 `LOGIN_REQUIRED` dù catalog ghi free) | Free 360p/480p/720p H.264 (3 CDN); VIP 1080p cần login; token URL ~4h | **CHỌN — nguồn chính VTV + địa phương + EPG** |
+| **TV360 / freem3u** | `https://freem3u.xyz/api/live/play.m3u8?vid=190` (HTV1), `vid=191` (HTV2)… → master Broadpeak `ec01-pop4-hlc.tv360.vn` | reflect `Origin` hoặc `*`; segment `video/MP2T` CORS reflect | HTV1–5, HTV9, HTVC, ON 16 kênh, Vĩnh Long 5, Đồng Nai, An Ninh, Quảng Nam, HiTV, YouTV, Da Vinci, Outdoor… | **480p/720p/1080p H.264** (có variant 1920×1080) | **CHỌN — nguồn FHD cho cáp/địa phương** |
+| **SCTV DRM endpoint** | `https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctvN/master.m3u8` | `*` | SCTV2,3,4,6,7,9,11,12,13,14,18,19,20 | 720p | **CHỌN — nguồn SCTV 720p** |
+| **iptv-org VN / kids** | `iptv-org.github.io/iptv/countries/vn.m3u`, `.../categories/kids.m3u` | `*` | 112 mục VN + 457 mục kids | 1080p/720p/direct | **CHỌN — nguồn danh mục tham chiếu + Disney/kids** |
+| **freem3u / TV360** (Disney) | `http://185.227.34.179:8080/disney-channel-hd/index.m3u8` (PL, 1080p), `http://138.121.15.230:9002/DISNEY-CHANNEL/index.m3u8` (LA North, 1080p), `http://58.147.140.106:8000/play/a0bi/index.m3u8` (Disney Intl HD 1080p), Disney Jr LA `a02d/a073/a016` | `*` | Disney Channel, Disney Jr, Disney XD + Cartoon Network/Boomerang | 1080p (một số feed 576p) | **CHỌN — nhóm Quốc tế/Thiếu nhi** (feed nước ngoài, HTTP) |
+| FPT Play CDN | `vips-livecdn.fptplay.net/live/media/vtvN/live247-hls-avc/index.m3u8` | `*` | VTV1–9 | — | **LOẠI** — 403 `INVALID_TOKEN` |
+| `dethich.pw` | `https://dethich.pw/vtv1/index.m3u8` | `*` | VTV/HTV/THVL cũ trong iptv-org | — | **LOẠI** — 302 `location: V` → 404 |
+| `antm.dynu.net:14285` | raw RTP `rtp/232.84.1.x` | — | ON Sports, HBO, Cartoon Network VN… | — | **LOẠI** — `application/octet-stream`, không phải HLS |
+| `125hvt.ddns.net:21585` | `http://125hvt.ddns.net:21585/vtv2/playlist.m3u8` | `*` | VTV2, VTV3 | 1024×576 / 576p | Dự phòng thấp (HTTP, 576p) |
+
+### 2.1. Lệnh đo tiêu biểu (tái lập)
+
+```bash
+# 1) VTV Go catalog + EPG (CORS *)
+curl -sS -D - -o /tmp/vtv_channels.json -H "Origin: https://vtvgo.vn" \
+  https://api.vtvdigital.org/display/v21.0/catalogs/with-channels | grep -iE "^HTTP/|access-control-allow-origin"
+# → HTTP/2 200 ; access-control-allow-origin: *
+
+curl -sS -H "Origin: https://vtvgo.vn" \
+  https://api.vtvdigital.org/display/v21.0/channels/current-programs | head -c 300
+# → {"data":{"1":{"title":"Truyền hình trực tiếp",...},"3":{"title":"Giai điệu kết nối","progressPercent":...}}}
+
+# 2) VTV Go playback/source (POST JSON, không cần auth cho kênh free)
+curl -sS -X POST https://api.vtvdigital.org/live-channel/v21.0/playback/source \
+  -H "Content-Type: application/json" -d '{"channelId":"1"}'
+# → sourceModes[0] (default, isVip 0): 3 multiSource HLS, profiles 640x360/854x480/1280x720
+#   sourceModes[1] (1080p, isVip 1): profiles tới 1920x1080@3650k, KHÔNG có source khi chưa login
+#   drmInfo: {"drmType":"none","expire":14410} ; SCTV15/FTV → 401 LOGIN_REQUIRED
+
+# 3) VTV1 720p variant + segment
+# master: https://vtvgolive-vtv02.vtvdigital.vn/<tok>/<ts>/hls/vtv/live/vtv1/free/master.m3u8 (CORS *)
+# variant ../../../../vtv/live/vtv1__vtv720p-h264/index.m3u8 → 200 #EXTM3U, CORS *
+# segment seg-*.ts → 200 video/mp2t, CORS *, 4 byte đầu: 47 40 00 10 (MPEG-TS sync 0x47)
+
+# 4) TV360/freem3u 1080p (HTV1)
+curl -sS -H "Origin: http://localhost" "https://freem3u.xyz/api/live/play.m3u8?vid=190"
+# → #EXTM3U 4 variant: 854x480, 1280x720, 1920x1080 (BANDWIDTH 4.2M & 6.3M) trên ec01-pop4-hlc.tv360.vn
+# segment 1080p → 200 video/MP2T ~909 KB, CORS reflect
+
+# 5) Disney Channel PL 1080p
+curl -sS -L "http://185.227.34.179:8080/disney-channel-hd/index.m3u8"
+# → 3 variant 1024x576 / 1280x720 / 1920x1080, CORS *
+# segment 1080p .../tracks-v3a1/2026/12/19/02/12/14-06000.ts → 200 video/MP2T 3.8 MB, CORS *
+
+# 6) Keovip all.json (audit thể thao)
+curl -sS -H "Origin: http://localhost" https://live-api.keovip88.net/storage/livestream/all.json \
+  | node -e '...đếm theo league.title/status_code...'
+# → 87 trận: NS 35, FT 51, PEND 1; 35+ giải: NBA 7, Europa Conference League 7, J-League 6, CBA 5, ...
+```
+
+### 2.2. Danh sách kênh 1080p đo được từ iptv-org VN (loại dethich/antm)
+
+`[ĐO]` 36 stream có `RESOLUTION=1920x1080` trong master playlist:
+
+- **HTV/HTVC:** HTV1 (vid 190), HTV2 (191), HTV3 (192), HTV4 (9), HTV5 (151), HTV9 (194), HTVC Plus (132), HTVC Pure Vietnamese (13), HTVC Travel and Life (133).
+- **ON/VTVcab:** ON BiBi (178), ON Cine (176), ON E Channel (182), ON Golf (`vmttv.dpdns.org/tv360/?id=vtvcab-23-golf-channel`), ON Info TV (189), ON Kids (179), ON Life (188), ON Movies (181), ON Music (185), ON O2TV (136), ON Style TV (184), ON Trending TV (186), ON Vie Dramas (177), ON Vie Giải Trí (180).
+- **Địa phương/khác:** An Ninh TV HD (20), Đồng Nai TV 1 (53), Đồng Nai TV 2 (255), Quảng Nam TV (80), Vĩnh Long TV 5 (91), HiTV (32), YouTV (31), Outdoor Channel Vietnam (216), TVB Vietnam, Da Vinci Asia Vietnam (`vmttv.dpdns.org/tv360?id=davinci-hd`), Asian Food Network Vietnam (215), Lạng Sơn TV, Điện Biên TV, Cần Thơ TV 1–3, Đà Nẵng TV 1–2 (direct playlist).
+
+### 2.3. Nhóm Disney/Kids đo được
+
+`[ĐO]` 15 HLS thật (trong 18 mục HTTP 200):
+
+| Kênh | Chất lượng master | URL |
+|---|---|---|
+| Disney Channel (Poland) HD | 1080p | `http://185.227.34.179:8080/disney-channel-hd/index.m3u8` |
+| Disney Channel Latin America North | 1080p | `http://138.121.15.230:9002/DISNEY-CHANNEL/index.m3u8` |
+| Disney International HD (India) | 1080p (direct) | `http://58.147.140.106:8000/play/a0bi/index.m3u8` |
+| Disney Jr. Latin America (3 feed) | 1080p (direct) | `http://190.14.10.19:16000/play/a02d/index.m3u8`, `http://181.78.14.26:4000/play/a073/index.m3u8`, `http://45.185.163.75:8000/play/a016/index.m3u8` |
+| Disney Channel Latin America Center/Mexico | direct / 720p | `http://181.78.8.199:8000/play/a0dn/index.m3u8`, `http://45.166.93.156:9999/play/a0f3/index.m3u8` |
+| Disney Channel EMEA / Czech / Hungary / Romania | 576p | `http://5.57.74.130/Disney/index.m3u8`, `http://88.212.15.50/live/test_disney/playlist.m3u8`, `http://88.212.7.14/live/disney_channel_hun/index.m3u8`, `https://rundle.tv/proxy5.php?src=...` |
+| Disney XD Poland | 576p | `http://185.227.34.179:8080/disney-xd/index.m3u8` |
+| Disney Junior Czech / Romania | 576p | `http://88.212.15.50/live/test_disney_junior/playlist.m3u8`, `https://rundle.tv/proxy5.php?src=...` |
+
+- **Không có** Disney Channel Việt Nam trong bất kỳ nguồn nào ở trên; các feed là bản quốc gia (không phụ đề Việt).
+- 6 URL HTTP thất bại/timeout/403 khi đo (Portugal, Japan, Panregional HD, South, US…) — sẽ không đưa vào catalog.
+
+## 3. Hợp đồng dữ liệu đề xuất
+
+### 3.1. Channel (Truyền hình)
+```js
+{
+  id: 'vtvgo:1' | 'hls:htv1',
+  name: 'VTV1',
+  shortName: 'VTV1',
+  group: 'vtv' | 'local' | 'cable' | 'kids' | 'international' | 'sport',
+  groupLabel: 'VTV' | 'Địa phương' | 'Cáp & Giải trí' | 'Thiếu nhi & Quốc tế' | 'Thể thao',
+  logo: 'https://...',
+  language: 'vi' | 'en' | 'pl' | 'es' | 'other',
+  qualityMax: '4K' | 'FHD' | 'HD' | 'SD',      // lấy từ manifest thực tế khi resolve
+  sources: [
+    { kind: 'vtvgo', channelId: '1', label: 'VTV Go', qualityHint: 'HD' },
+    { kind: 'hls', url: 'https://freem3u.xyz/api/live/play.m3u8?vid=190', label: 'TV360 FHD', qualityHint: 'FHD' }
+  ],
+  epgId: '1' | null,
+  tags: ['disney', 'fhd']
+}
+```
+
+### 3.2. Match (Thể thao v2)
+```js
+{
+  id: 'stt_keovip_23760376',
+  sourceId: 'keovip',
+  sport: 'football' | 'basketball' | 'tennis' | 'volleyball' | 'fighting' | 'amfootball' | 'hockey' | 'other',
+  leagueId: 'nba' | 'epl' | 'laliga' | 'serie-a' | 'bundesliga' | 'v-league' | ... (slug sinh từ raw league title/code),
+  leagueName: 'NBA',
+  round: '',                        // nếu raw có
+  home: { name, short, logo }, away: { name, short, logo },
+  startTimeMs, status, minute, score,
+  streams: [ { id, label, url, format: 'hls', quality: 'HD'|'FHD', isVi } ]
+}
+```
+
+## 4. Cổng Go/No-Go
+
+| Cổng | Kết quả | Bằng chứng | Rủi ro còn lại |
+|---|---|---|---|
+| **1. VTV Go API mở (catalog + EPG + playback)** | **GO** | 3 endpoint 200, CORS `*`, không cần auth cho VTV1–10/local/FAST; segment 720p 0x47 | Token URL hết hạn ~4h → phải gọi lại `playback/source` trước mỗi lần phát/reconnect; **chưa test XHR/AVPlay trên TV Tizen** `[TV]` |
+| **2. Nguồn FHD 1080p cho kênh VN** | **GO (có điều kiện)** | 36 stream 1080p H.264 từ TV360/freem3u + direct CDN; segment 200 MPEG-TS | Nguồn public có thể đổi/xoá; cần catalog tĩnh + health-check tool; VTV 1080p cần login VIP VTV Go; nhiều nguồn dùng HTTP |
+| **3. Disney/kids 1080p** | **GO (có điều kiện)** | 15 HLS thật, 4+ feed 1080p, segment 200 3.8 MB | Là feed nước ngoài (không phải Disney VN), HTTP-only, có thể geo-block/đổi |
+| **4. UHD 4K** | **NO-GO (nguồn công khai)** | Không tìm thấy kênh VN/Disney nào có variant ≥2160p; VTV Go VIP max 1080p | Chỉ hỗ trợ nếu user có M3U 4K riêng + TV 4K; sẽ tự nhận diện & badge `4K` |
+| **5. Thể thao đa môn từ Keovip** | **GO** | `all.json` 87 trận / 35+ giải; detail NBA có BLV stream | Một số môn/giải ít trận hoặc không có BLV; cần lọc "có BLV" / báo "chưa có luồng" |
+| **6. CORS + AVPlay Tizen thật** | **CHƯA ĐO** | curl-level đạt; `[TV]` | Cần checklist nghiệm thu trên TV trước khi chốt phát hành |
+
+**Quyết định:** đủ dữ liệu để lập kế hoạch Phase A (Thể thao v2.5.0) → Phase B (Truyền hình v2.6.0) → Phase C (FHD/UHD & ổn định v2.7.0). Không tuyên bố PASS Tizen/AVPlay khi chưa đo trên TV.
