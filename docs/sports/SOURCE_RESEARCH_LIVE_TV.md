@@ -160,3 +160,35 @@ curl -sS -H "Origin: http://localhost" https://live-api.keovip88.net/storage/liv
 | **6. CORS + AVPlay Tizen thật** | **CHƯA ĐO** | curl-level đạt; `[TV]` | Cần checklist nghiệm thu trên TV trước khi chốt phát hành |
 
 **Quyết định:** đủ dữ liệu để lập kế hoạch Phase A (Thể thao v2.5.0) → Phase B (Truyền hình v2.6.0) → Phase C (FHD/UHD & ổn định v2.7.0). Không tuyên bố PASS Tizen/AVPlay khi chưa đo trên TV.
+
+---
+
+## 4. Bổ sung khảo sát 2026-12-19 11:15–11:55 (+07) — VTV FHD & xem lại thể thao
+
+### 4.1. TV360 — VTV1 **1080p miễn phí** (phát hiện mới)
+- `[ĐO]` Mở `https://tv360.vn/tv/vtv1?ch=2` bằng `headless_shell` (Chromium): stream master `https://pop5-ec2-ateme.tv360.vn/tok_<jwt>/live/eds/154/HLS_Clean_MHL_2s/154.m3u8?...` có variant **`RESOLUTION=1920x1080`** (BANDWIDTH 4.077M & 6.175M, `avc1.640028`, 25fps) + `1280x720` + `854x480`. Trang ghi "VTV1 HD … chất lượng Full HD", catalog TV360 `isFree: 1`.
+- `[ĐO]` API lấy link: `GET https://tv360.vn/public/v1/composite/get-link?sq=<enc>&secured=true`
+  - Request/response mã hóa **AES-128-ECB PKCS7**, key = 16 byte đầu của `SHA1("eNdtOeNDeNcRyPteDsCREt#2022")` (public env `EETEK_LIUYBLNB` trong JS bundle) → hex `a21e90440380f84988dc1df95cdae8ca`. Params giải mã từ `sq` thật: `id=2&type=live&mod=LIVE&t=<unix>&secured=true&drm=3%2C4&price=0&subInfo=3&llc=1&groupChannel=0`; header `Origin: https://tv360.vn`, `startTime`, `tz`.
+  - Response `data` giải mã → JSON có `urlStreaming` (ví dụ `https://fo-hlc.tv360.vn/bpk-tv/154/output/index.m3u8?auth=<JWT>&minrate=0&maxrate=12000000`, `overlay:{name:"VTV1",channelId:"11",streamId:"2"}`). Master `fo-hlc` cũng có `1920x1080` (qua redirect 307).
+  - Quét nhanh id: `2`=VTV1 (1080p, free), `9`=HTV4 (1080p), `11`=HTVC gia đình (1080p), `12`=HTVC phụ Nữ (1080p), `13`=HTVC thuần việt (1080p); `6`/`8` → 401 `Đăng nhập để sử dụng dịch vụ.(D-164)`; `3/4/5/7/10` → 404.
+- `[ĐO]` **Chặn CORS/Origin:** gọi get-link với `Origin: http://localhost`, `null`, `file://`, `https://example.com` → tất cả **HTTP 403**, không có `Access-Control-Allow-Origin`. Với `Origin: https://tv360.vn` → 200. ⇒ Tizen WebView (origin local) **không gọi trực tiếp được**; cần proxy nhỏ (Cloudflare Worker) hoặc dùng VTV Go VIP. CDN stream (`fo-hlc.tv360.vn`) phát được khi đã có URL.
+
+### 4.2. VTV Go — gói VIP 1080p & VOD thể thao trả phí
+- `[ĐO]` `GET https://api.vtvdigital.org/payment/v21.0/payment-plan/plans?platform=6` (CORS `*`) → các gói:
+  - **VTVGO PLUS** — 20.000đ / 30 ngày — "Xem video chất lượng đến 1080p", kho phim VTV, xem lại 7 ngày, 4 thiết bị.
+  - **ONE VTV SPORT** — 56.000đ / 30 ngày — Champions League (C1), LaLiga, Ligue 1, 8 kênh thể thao, **chất lượng đến 1080p**, kho VOD thể thao.
+  - ONE VTV MAX 95.000đ/30 ngày; Vé nhà hát 99.000đ/6 ngày.
+- `[ĐO]` VOD thể thao (`content/v21.0/vod/list-vod?nodeId=…`):
+  - `532641` **LALIGA 2026/27 – FULL TRẬN** (20 item, definition `fhd`)
+  - `533519` **LALIGA 2026/27 – HIGHLIGHTS** (20 item, `fhd`)
+  - `532138` **LIGUE 1 2026/2027 – HIGHLIGHTS** (20 item, `fhd`)
+  - 60/60 item mới nhất đều `planIDs: ["vtvsport"]`, `requireLogin: false`, `definition: fhd` → **yêu cầu gói ONE VTV SPORT** (chưa có playback endpoint VOD công khai trong chunk đã tải; chỉ thấy `playback/source` cho live và `playback/live-session`).
+
+### 4.3. Xem lại miễn phí — ScoreBat
+- `[ĐO]` `GET https://www.scorebat.com/video-api/v3/` → HTTP 200, `content-type: application/json`, **`access-control-allow-origin: *`**, ~79 KB, `response[50]` item gần nhất: `title` ("Angers - PSG"), `competition` ("FRANCE: Ligue 1"), `date`, `thumbnail`, `matchviewUrl`, `videos[]` mỗi video có `id`, `title` ("Highlights"), `embed` chứa `<iframe src="https://www.scorebat.com/embed/v/<id>/...">`. Giải có: Ligue 1, Bundesliga, La Liga, Premier League, Serie A, FA Cup, Champions League…
+- `[ĐO]` Trang embed `https://www.scorebat.com/embed/v/69eede64541f0/` → HTTP 200, dùng `youtube.com/iframe_api` + `d37kf7rs4g1hyv.cloudfront.net` (video phát trong iframe; **chưa test trong WebView Tizen**).
+
+### 4.4. Cập nhật kết luận
+- **VTV FHD 1080p:** có 2 nguồn thật — TV360 free (cần proxy do khóa Origin) + VTV Go VIP (20k–56k/30 ngày, CORS `*`). Mặc định không mua/không proxy = VTV Go 720p.
+- **Thể thao xem lại:** Keovip/Socolive không có; VTV Go VOD 1080p cần gói ONE VTV SPORT; ScoreBat miễn phí (CORS `*`) có 50 highlight bóng đá mới nhất dạng iframe.
+- **4K/UHD:** vẫn không tìm thấy nguồn công khai nào ≥2160p.

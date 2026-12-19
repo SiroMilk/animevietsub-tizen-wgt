@@ -1,51 +1,71 @@
-# Nâng cấp Siêu Thể Thao + Truyền hình trực tiếp (VTV, cáp, Disney, FHD/UHD) — Kế hoạch theo Pha
+# Nâng cấp Siêu Thể Thao + Truyền hình trực tiếp (VTV, cáp, Disney, FHD/UHD) — Kế hoạch 2 Pha
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** (A) nâng cấp **Siêu Thể Thao** từ 2 giải cố định thành trung tâm thể thao đa môn/đa giải có live hero, lọc theo môn/giải/ngày, quick-watch, tự làm mới stream/tỷ số, fallback nguồn; (B) thêm mục **Truyền hình** xem trực tiếp **VTV1–VTV10, kênh địa phương, cáp (HTV/HTVC/ON/SCTV), thiếu nhi & quốc tế (Disney Channel/Jr/XD, Cartoon Network, Boomerang…)** ưu tiên **FHD 1080p**, có EPG đang phát, chuyển kênh, yêu thích, nguồn M3U tùy chỉnh; (C) mở khóa **VTV 1080p (VTV Go VIP)** + hỗ trợ **4K/UHD** nếu nguồn có.
+**Goal (2 pha theo yêu cầu user 2026-12-19):**
+- **Pha 1 → v2.5.0 — Siêu Thể Thao v2 + Xem lại:** mở toàn bộ môn/giải Keovip (không chỉ EPL/La Liga), lọc theo môn/giải/ngày, live hero, quick watch, tự refresh tỷ số/token, nhắc trận, OSD tỷ số trong player; thêm **Xem lại / Highlights** (ScoreBat miễn phí + VTV Go VOD 1080p nếu có tài khoản VIP).
+- **Pha 2 → v2.6.0 — Truyền hình (VTV, địa phương, cáp, Disney/kids) + FHD/UHD:** tab thứ 9 **Truyền hình**, EPG đang phát, chuyển kênh CH+/CH-, yêu thích, chất lượng (Tự động/FHD/720p/4K), M3U tùy chỉnh, tự đổi nguồn; **FHD 1080p** cho VTV (TV360 free qua proxy *hoặc* VTV Go VIP) và cáp/HTV/ON (TV360 CDN 1080p), Disney/kids 1080p; nhận diện 4K/UHD nếu nguồn & TV hỗ trợ; tool health-check nguồn.
 
-**Spec / bằng chứng Pha 0:** `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` (đo 2026-12-19 08:30–09:40 +07). Yêu cầu trực tiếp của user (2026-12-19): *"Nâng cấp phần thể thao, tôi thấy còn chưa tốt, lên plan phase, có làm được các kênh truyền hình, vtv, rồi disney,... Full hd hoặc ultra hd càng tốt"*.
+**Spec / bằng chứng Pha 0:** `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` (đo 2026-12-19 08:30–11:50 +07). Yêu cầu trực tiếp của user: *"Nâng cấp phần thể thao, tôi thấy còn chưa tốt, lên plan phase, có làm được các kênh truyền hình, vtv, rồi disney,... Full hd hoặc ultra hd càng tốt"* → *"Ko có nguồn vtv full hd sao. Với thể thao có xem lại ko. Tách 2 pha"*.
 
 **Hiện trạng nền:** v2.4.0 + giao diện Netflix Top Navbar (commit `682d09f` trên `feat/netflix-ui-topnav`); `npm test` 24/24 PASS; sports hiện có `sports_parser.js` (385 dòng), `sports_api.js` (450 dòng), `sports_views.js` (418 dòng), route `sports`/`sportsMatch`, live mode trong `player.js`.
 
 ---
 
-## 0. Kết luận khả thi (từ Pha 0 — đã đo thật)
+## 0. Kết luận khả thi (đo thật — cập nhật 2026-12-19 11:50)
 
-| Hạng mục | Khả thi | Ghi chú thực đo |
+### 0.1. Thể thao & **Xem lại**
+
+| Hạng mục | Khả thi | Bằng chứng thực đo |
 |---|---|---|
-| **Thể thao đa môn** | ✅ Ngay | Keovip `all.json` hôm nay: **87 trận / 35+ giải** (NBA 7, Conference League 7, J-League 6, CBA 5, KBL 4, Serie A 4, Bundesliga 2, La Liga 2, V-League 1, NFL/NHL/EuroLeague/MMA/tennis/volleyball…); app đang bỏ qua ~97% vì chỉ lọc `epl`/`laliga`. Detail NBA `fixtures/23760376` có BLV HLS. |
-| **VTV (VTV1–VTV10, VTV5 TNB/TN, Vietnam Today) + 38 kênh địa phương + 8 kênh FAST** | ✅ Qua **VTV Go API chính thức** | CORS `*`, không cần login; EPG đang phát 120 kênh; playback HLS token ~4h; free tối đa **720p**, VIP **1080p** cần đăng nhập VTV Go. |
-| **FHD 1080p cho cáp/địa phương** | ✅ 36 stream 1080p đo được | TV360/freem3u: HTV1–5, HTV9, HTVC, ON (14 kênh), An Ninh, Đồng Nai, Quảng Nam, Vĩnh Long 5, HiTV, YouTV, Da Vinci…; segment MPEG-TS 0x47, CORS reflect. SCTV2–20: 720p direct. |
-| **Disney (Channel/Jr/XD) + kids 1080p** | ✅ Có điều kiện | 15 HLS thật, 1080p: Disney Channel Poland HD, Disney Channel LA North, Disney International HD, Disney Jr LA (3 feed); 576p: EMEA/Czech/Hungary/Romania/XD Poland. Là **feed nước ngoài** (không có Disney VN), phần lớn HTTP. |
-| **VTV 1080p FHD** | ⚠️ Cần Phase C | VTV Go trả mode `1080p` (`isVip:1`) nhưng không có source khi chưa login → cần tài khoản VTV Go VIP. |
-| **4K/UHD** | ❌ Không có nguồn công khai | Không tìm thấy kênh VN/Disney nào có variant ≥2160p. Sẽ tự nhận diện và hiển thị badge `4K` nếu nguồn/M3U riêng có 2160p (TV 4K + AVPlay HEVC). |
+| **Đa môn/đa giải (Keovip)** | ✅ Ngay | `all.json` hôm nay **87 trận / 35+ giải**: NBA 7, Conference League 7, J-League 6, CBA 5, KBL 4, Serie A 4, Bundesliga 2, La Liga 2, V-League 1, NFL 2, NHL 2, EuroLeague 2, MMA/tennis/volleyball…; detail NBA `fixtures/23760376` có BLV HLS. App v2.4.0 chỉ lọc `epl`/`laliga` → bỏ ~97% dữ liệu. |
+| **Socolive fallback** | ✅ | `all_live_rooms.json` JSONP trả 36 phòng live (MLS 18, Liga MX 15, NBA 3). |
+| **Xem lại từ Keovip/Socolive** | ❌ Không có | Probe `highlights.json`, `videos.json`, `api/highlights`, `/api/fixtures/{id}/highlight|replay|video`, ... → toàn 404. |
+| **Xem lại VTV Go (VOD thể thao 1080p)** | 💰 Có nhưng **trả phí** | VTV Go có **LALIGA 2026/27 – FULL TRẬN** (node 532641), **HIGHLIGHTS** (533519), **LIGUE 1 HIGHLIGHTS** (532138), definition `fhd` 1080p — nhưng 60/60 item mới nhất đều `planIDs:["vtvsport"]` (gói **ONE VTV SPORT 56.000đ/30 ngày**, cần đăng nhập VTV Go). |
+| **Xem lại miễn phí (ScoreBat)** | ✅ Có | `GET https://www.scorebat.com/video-api/v3/` → HTTP 200, **CORS `*`**, `response[50]` highlight bóng đá mới nhất (EPL, La Liga, Serie A, Bundesliga, Ligue 1, FA Cup, Champions League…) kèm `title`, `competition`, `date`, `thumbnail`, `videos[].embed` (iframe scorebat embed). **Chưa test phát iframe trong WebView Tizen.** |
+| **Tỷ số/stream tự làm mới, nhắc trận** | ✅ | Keovip `all.json` có `status_code` NS/FT/PEND + `live.json`; detail `blv[]` token ngắn. |
+
+→ **Trả lời "Thể thao có xem lại không?": CÓ.** Pha 1 thêm mục **Xem lại / Highlights**: nguồn miễn phí ScoreBat (bóng đá, 50 clip mới nhất, lọc theo giải, mở trong iframe hoặc trình duyệt) + nguồn trả phí VTV Go VOD 1080p (nếu user có gói ONE VTV SPORT/VTVGO PLUS). Keovip/Socolive không có replay.
+
+### 0.2. Truyền hình — **VTV Full HD** & 4K
+
+| Hạng mục | Khả thi | Bằng chứng thực đo |
+|---|---|---|
+| **VTV Go free** | ✅ **720p** tối đa | API chính thức `api.vtvdigital.org` CORS `*`, không login: 13 kênh VTV + 8 FAST + 38 địa phương, EPG 120 kênh, `POST /live-channel/v21.0/playback/source {"channelId"}` → 3 CDN 360p/480p/**720p** H.264, token ~4h; segment VTV1 720p 200 `video/mp2t` 0x47. |
+| **VTV Go VIP** | ✅ **1080p** (trả phí + đăng nhập) | Cùng API trả mode `1080p` (`isVip:1`, profile 1920×1080@3650k) khi tài khoản mua gói: **VTVGO PLUS 20.000đ/30 ngày**, **ONE VTV SPORT 56.000đ/30 ngày** (đo `payment/v21.0/payment-plan/plans?platform=6`). Kênh SCTV15/FTV → 401 `LOGIN_REQUIRED`. |
+| **TV360 (VTV1, VTV…) — FHD 1080p MIỄN PHÍ** | ✅ **1080p** nhưng API khóa Origin | Mở `https://tv360.vn/tv/vtv1?ch=2` bằng Chromium: stream master có **1920×1080 H.264** (4.0 & 6.1 Mbps) + 720p + 480p. Gọi `GET /public/v1/composite/get-link?sq=…&secured=true` từ curl (Origin `https://tv360.vn`) → mã hóa AES-128-ECB (khóa tĩnh trích từ JS public env: `SHA1("eNdtOeNDeNcRyPteDsCREt#2022")` 16 byte đầu), params `id=2&type=live&mod=LIVE&t=<unix>&secured=true&…` → `data` giải mã ra `urlStreaming` (`https://fo-hlc.tv360.vn/bpk-tv/154/output/index.m3u8?auth=…` hoặc `rr1-ateme.tv360.vn/...`), master có 1920×1080; **id=2 VTV1, id=9 HTV4, id=11–13 HTVC…** free; id=6 → 401 cần đăng nhập. **Cảnh báo:** API trả **403 khi `Origin` khác `https://tv360.vn`** (đã thử `http://localhost`, `null`, `file://`, `https://example.com`) → Tizen WebView **không gọi trực tiếp được**, cần proxy nhỏ (Cloudflare Worker) hoặc dùng VTV Go VIP. CDN phát trực tiếp `fo-hlc.tv360.vn` (không chặn Origin khi đã có URL). |
+| **Cáp/địa phương FHD 1080p** | ✅ 36 stream | TV360/freem3u (HTV1–5, HTV9, HTVC Plus/Pure/Travel, ON 14 kênh, Đồng Nai, An Ninh, Quảng Nam, Vĩnh Long 5, HiTV, YouTV, Da Vinci…) — master có variant 1920×1080, CORS reflect/`*`, segment 200 `video/MP2T`. SCTV2–20 720p. |
+| **Disney / thiếu nhi** | ✅ 1080p (feed quốc tế) | 15 HLS thật: **1080p** Disney Channel Poland, Disney Channel LA North, Disney International HD (Ấn Độ), Disney Jr LA ×3; 576p Disney EMEA/Czech/Hungary/Romania/XD PL; kèm Cartoon Network UK/LA 1080p, Boomerang UK 1080p, CBeebies, BabyTV, Da Vinci… (phần lớn HTTP, không có Disney VN, chưa có phụ đề Việt). |
+| **4K/UHD** | ❌ Không có nguồn công khai | Không tìm thấy kênh VN/Disney nào có variant ≥2160p (VTV Go VIP cũng chỉ 1080p). Sẽ tự nhận diện & gắn badge `4K` nếu nguồn/M3U riêng có 2160p + TV 4K/HEVC. |
+
+→ **Trả lời "Không có nguồn VTV Full HD sao?": CÓ 2 đường 1080p** — (1) **TV360 miễn phí 1080p** (VTV1, HTV4, HTVC…) nhưng API bị khóa Origin nên app Tizen cần **proxy nhỏ** (Cloudflare Worker, miễn phí) để lấy link; (2) **VTV Go VIP 1080p** (20k–56k/30 ngày, đăng nhập trực tiếp, CORS `*`, không cần proxy). Nếu không dùng cả hai → mặc định VTV Go 720p. **4K thì chưa có nguồn công khai.**
 
 ---
 
-## 1. Quyết định cần user chốt trước khi code
+## 1. Quyết định đã chốt theo user (2026-12-19)
 
-1. **Lộ trình version:** Pha A = `2.5.0` (Thể thao), Pha B = `2.6.0` (Truyền hình), Pha C = `2.7.0` (FHD VIP/UHD) — *đề xuất*; hay gộp A+B thành một bản `2.5.0`.
-2. **Vị trí Truyền hình:** thêm **tab thứ 9 "Truyền hình"** trên Top Navbar — *đề xuất*; hay gộp chung trong mục Thể Thao (2 tab con Thể thao / Truyền hình).
-3. **Phạm vi Thể thao:** mở **toàn bộ môn/giải** Keovip (Bóng đá, Bóng rổ, Khác: tennis/volleyball/MMA/NFL/NHL) — *đề xuất*; hay chỉ bóng đá + thêm Champions League/V-League/Bundesliga/Serie A/NBA.
-4. **Disney:** chấp nhận **feed quốc tế 1080p** (Disney Channel Poland/LA/International, Disney Jr LA; tiếng Anh/PL/ES, HTTP, có thể đổi) — *đề xuất có*, ghi rõ quốc gia trên tên kênh.
-5. **VTV 1080p:** dùng VTV Go free **720p** ở Pha B; mở 1080p ở Pha C bằng tài khoản VTV Go VIP do user cung cấp — *đề xuất*.
-6. **Nguồn M3U tùy chỉnh:** thêm ô nhập URL M3U trong Cài đặt (Pha B) để dùng playlist riêng/4K — *đề xuất có*.
-
-> Nếu user không chốt khác, thực hiện theo các *đề xuất* trên, bắt đầu Pha A.
+- **Chia 2 pha:** Pha 1 = Thể thao + xem lại (`2.5.0`); Pha 2 = Truyền hình + FHD/UHD + ổn định (`2.6.0`). (Pha C cũ gộp vào Pha 2.)
+- **Thực hiện theo đề xuất mặc định** (không hỏi lại):
+  1. Tab **Truyền hình** riêng trên Top Navbar (9 tab), ở giữa Thể Thao và Cài đặt.
+  2. Thể thao mở **toàn bộ môn/giải** Keovip, lọc môn/giải/ngày.
+  3. Disney: nhận **feed quốc tế 1080p** (ghi rõ quốc gia trong tên kênh).
+  4. Custom **M3U tùy chỉnh** trong Cài đặt.
+  5. VTV FHD: làm **cả 2 adapter** — VTV Go VIP (login) + TV360 (qua proxy cấu hình được); mặc định free 720p, tự nâng FHD khi có nguồn.
+  6. **Xem lại:** ScoreBat miễn phí (mặc định) + VTV Go VOD 1080p (khi đăng nhập VIP).
+- Proxy TV360 (Cloudflare Worker): chỉ cần nếu user muốn VTV TV360 FHD miễn phí mà không mua VTV Go VIP — Pha 2 sẽ có adapter + tài liệu deploy worker ~30 dòng; nếu không deploy thì dùng VIP hoặc 720p.
 
 ---
 
 ## 2. Global Constraints (kế thừa v2.4.0 + Netflix UI)
 
-- **ES5 strict** mọi file `app/js/*.js`: cấm `const/let`, arrow `=>`, template literal, `class`, `async/await`, `for...of`, `.includes()`, `Array.from()`, `Object.assign`, `?.`, `??` (build fail nếu vi phạm).
+- **ES5 strict** mọi file `app/js/*.js`: cấm `const/let`, arrow `=>`, template literal, `class`, `async/await`, `for...of`, `.includes()`, `Array.from()`, `Object.assign`, `?.`, `??`.
 - **CSS Chromium 47:** cấm `display:grid`, `var(--*)`, `backdrop-filter`, `gap`, `aspect-ratio`; transition chỉ `opacity`/`transform`.
-- **Network:** chỉ `XMLHttpRequest` (trừ JSONP fallback dùng `<script>` cho Socolive), mọi request có handle `{abort}` + timeout, TTL cache, in-flight dedupe, failover nguồn; **không** `innerHTML` dữ liệu nguồn (chỉ `textContent`/`setAttribute`).
-- **Playback:** `webapis.avplay` ưu tiên, HTML5 `<video>` fallback; live mode không tua/không resume/không Skip Intro/Next/không lưu lịch sử; luôn `close()` trước `open()` khi đổi kênh/nguồn.
+- **Network:** `XMLHttpRequest` (JSONP `<script>` chỉ cho Socolive), mọi request có handle `{abort}` + timeout, TTL cache, in-flight dedupe, failover; **không** `innerHTML` dữ liệu nguồn (chỉ `textContent`/`setAttribute`).
+- **Playback:** `webapis.avplay` ưu tiên, HTML5 `<video>` fallback; live mode không tua/resume/Skip Intro/Next/không lưu lịch sử; luôn `close()` trước `open()` khi đổi kênh/nguồn.
 - **An toàn dữ liệu:** không nhúng secret/token/credential vào repo hay log; fixtures thay token bằng `STREAM_TOKEN`; URL chỉ nhận `http://`/`https://`.
-- **Giữ nguyên:** app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`, anime flows, sports 2.4.0 contracts cũ (test cũ pass hoặc update có lý do), Top Navbar/Home fast-path **0 layout read**.
+- **Giữ nguyên:** app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`, anime flows, sports 2.4.0 contract cũ (test cũ pass hoặc update có lý do), Top Navbar/Home fast-path **0 layout read**.
 - **Timezone:** mọi giờ hiển thị GMT+7.
-- **Không hạ phạm vi:** không tuyên bố PASS TV/AVPlay khi chưa test trên TV thật; ghi rõ phần chưa nghiệm thu.
+- **Không tuyên bố PASS TV/AVPlay khi chưa test trên TV thật.**
 
 ---
 
@@ -53,18 +73,18 @@
 
 | File | Vai trò |
 |---|---|
-| `app/js/config.js` | `WGT_CONFIG.sports` (brand, refreshMs, cacheTtl, `leagues` 2 giải, `sources` Keovip mirrors); `keys` đã có `CH_UP: 427`, `CH_DOWN: 428`; `tizenKeyNames` đã khai báo `ChannelUp/ChannelDown` |
-| `app/js/sports_parser.js` | `normalizeStatus`, `leagueIdForRawLeague`, `buildMatch`, `parseSchedule`, `parseDetail` — hiện map league theo config 2 giải |
-| `app/js/sports_api.js` | `fetchSchedule(leagueId, cb)`, `fetchDetail(matchId, cb)`, cache TTL, dedupe, failover Keovip mirror, stale fallback |
+| `app/js/config.js` | `WGT_CONFIG.sports` (brand, refreshMs, cacheTtl, `leagues` 2 giải, `sources` Keovip); `keys` đã có `CH_UP: 427`, `CH_DOWN: 428`; `tizenKeyNames` có `ChannelUp/ChannelDown` |
+| `app/js/sports_parser.js` | `normalizeStatus`, `leagueIdForRawLeague`, `buildMatch`, `parseSchedule`, `parseDetail` |
+| `app/js/sports_api.js` | `fetchSchedule(leagueId, cb)`, `fetchDetail(matchId, cb)`, cache TTL, dedupe, failover Keovip, stale |
 | `app/js/sports_views.js` | `renderSportsHub`, `renderSportsMatch`, loading/error; `clearNode` reset `#nf-main` class + `releaseHomeNav()` |
 | `app/js/app.js` | routes `sports`, `sportsMatch`, `sportsTimer`/`sportsAbort`/`sportsReqToken`, `pollSportsRoute`, `openSportsMatch`, `launchSportsStream`, `bindRailAndModal.routesMap` |
 | `app/js/player.js` | `liveMode`, `liveRetryCount`, `handleLiveStreamFailure`, `showLiveFailure`, `applyLiveUi`, `liveMeta`, OSD, drawer `Chọn BLV` |
-| `app/js/remote.js` | spatial nav tổng quát `.nf-focusable`, `clearHomeGrid`, `restoreFocusState`, D-pad; live key handling gọi `WGT_PLAYER` |
+| `app/js/remote.js` | spatial nav `.nf-focusable`, `clearHomeGrid`, `restoreFocusState`, D-pad; live key handling gọi `WGT_PLAYER` |
 | `app/index.html` | Top Navbar `#nf-rail-menu` (8 nút + SVG), script tags cuối file |
 | `scripts/verify.js` | 24 suite assert-based; tests sports `testSportsParserV240`, `testSportsApiV240`, `testSportsViewsV240`, `testSportsRoutesV240`, `testLivePlayerModeV240`, `testLivePlayerReconnectV240` |
-| `scripts/fixtures/sports/` | payload Keovip đã sanitize; sẽ thêm fixture multi-sport + VTV Go + M3U + Disney |
-| `app/css/app.css` | ~2972 dòng; sports styles từ dòng ~2266; compact 720p `@media (max-width:1499px),(max-height:849px)` |
-| `app/js/views.js` | Netflix UI nền; `clearNode`/class handling cho route không phải home |
+| `scripts/fixtures/sports/` | payload Keovip sanitize |
+| `app/css/app.css` | ~2972 dòng; sports từ ~2266; compact 720p `@media (max-width:1499px),(max-height:849px)` |
+| `app/js/views.js` | Netflix UI nền; settings; `clearNode`/class handling |
 
 ---
 
@@ -75,7 +95,7 @@
 // Match (tương thích ngược + thêm trường)
 {
   id: 'stt_keovip_23760376',
-  sourceId: 'keovip',
+  sourceId: 'keovip' | 'socolive',
   sport: 'football' | 'basketball' | 'tennis' | 'volleyball' | 'fighting' | 'amfootball' | 'hockey' | 'other',
   leagueId: 'nba' | 'epl' | 'laliga' | 'serie-a' | 'bundesliga' | 'v-league' | 'europa-conference-league' | ...,
   leagueName: 'NBA' | 'Ngoại hạng Anh' | ...,
@@ -84,304 +104,285 @@
   streams: [{ id, label, url, format: 'hls', quality: 'FHD'|'HD'|'SD', isVi }],
   sportLabel: 'Bóng rổ' | 'Bóng đá' | ...
 }
+// Highlight (ScoreBat)
+{
+  id: 'sb_69eede64541f0', source: 'scorebat',
+  title: 'Angers - PSG', competition: 'FRANCE: Ligue 1', leagueKey: 'ligue-1',
+  dateIso, dateMs, thumbnail, embedUrl: 'https://www.scorebat.com/embed/v/69eede64541f0/'
+}
+// VTV Go sports VOD (VIP)
+{ id: 'vtv_58oZ', source: 'vtvgo', title, description, definition: 'fhd', durationSec, planIds: ['vtvsport'], requireLogin, thumbnail, availableDate }
 ```
-- `leagueId` sinh từ slug hoá `league.title`/`league.code` (giữ alias cũ `epl`, `laliga`).
-- `sport` suy từ `raw.type` (`football`, `basketball`, ...) + fallback theo tên giải (NBA/CBA/KBL → basketball; NFL → amfootball; NHL → hockey; WPT/tennis → tennis; Volleyball → volleyball; ONE/PFL/Rizin/RAF/LION → fighting).
-- `quality` stream đọc từ URL/độ phân giải (`1080`/`fhd` → FHD; `720`/`hd` → HD).
 
 ### 4.2. Live TV
 ```js
 // Channel
 {
-  id: 'vtvgo:1' | 'hls:htv1' | 'm3u:<hash>',
+  id: 'vtvgo:1' | 'tv360:2' | 'hls:htv1' | 'm3u:<hash>',
   name: 'VTV1', shortName: 'VTV1',
   group: 'vtv' | 'local' | 'cable' | 'kids' | 'international' | 'sport',
   groupLabel: 'VTV' | 'Địa phương' | 'Cáp & Giải trí' | 'Thiếu nhi & Quốc tế' | 'Thể thao',
-  logo: 'https://...', language: 'vi' | 'en' | 'pl' | 'es' | 'other',
+  logo, language: 'vi' | 'en' | 'pl' | 'es' | 'other',
   qualityMax: '4K' | 'FHD' | 'HD' | 'SD',
   sources: [
     { kind: 'vtvgo', channelId: '1', label: 'VTV Go', qualityHint: 'HD' },
-    { kind: 'hls', url: 'https://.../master.m3u8', label: 'TV360 FHD', qualityHint: 'FHD' }
+    { kind: 'tv360', channelId: '2', label: 'TV360 FHD', qualityHint: 'FHD' },
+    { kind: 'hls', url: 'https://...', label: 'TV360 FHD', qualityHint: 'FHD' },
+    { kind: 'proxy', path: '/tv360-link?id=2', label: 'TV360 FHD' } // tùy chọn cấu hình proxyBase
   ],
-  epgId: '1' | null, tags: ['disney', 'fhd'], isFavorite: false
+  epgId: '1' | null, tags: ['vtv', 'fhd'], isFavorite: false
 }
-
-// EpgNow
-{ [vtvgoChannelId]: { title, description, startTime, endTime, progressPercent } }
-
-// TvStream resolved
-{ url: '...', variantUrl?: '...', quality: 'FHD'|'HD'|'SD'|'4K', sourceLabel: 'VTV Go'|'TV360 FHD'|..., expiresAtMs?: 0 }
+// EpgNow: { [vtvgoChannelId]: { title, description, startTime, endTime, progressPercent } }
+// TvStream resolved: { url, variantUrl?, quality: '4K'|'FHD'|'HD'|'SD', sourceLabel, expiresAtMs? }
 ```
-- `resolveStream(channel, prefQuality, cb)`: với `vtvgo` → gọi `POST /playback/source` mới (token ~4h), chọn source mode free; với `hls` → tải master playlist (XHR timeout 4s) parse variant theo `RESOLUTION`/`CODECS`, chọn variant cao nhất ≤ preference (Auto: 1080p nếu TV không phải 4K, 2160p nếu TV 4K & preference 4K); nếu master fetch lỗi → trả URL gốc cho AVPlay ABR.
+- `resolveStream(channel, prefQuality, cb)`:
+  - `vtvgo` → gọi `POST /live-channel/v21.0/playback/source` mới (token ~4h); chọn mode free, hoặc mode VIP (1080p) nếu đã đăng nhập & gói còn hạn. Cache theo `expire` − 60s.
+  - `tv360` → gọi proxy (nếu có `proxyBase`) hoặc bỏ qua (không gọi trực tiếp do 403 origin).
+  - `hls` → XHR master (timeout 4s) parse variant theo `RESOLUTION`/`CODECS`, chọn cao nhất ≤ preference (Auto: 1080p nếu TV không 4K, 2160p nếu TV 4K & pref 4k); lỗi master → trả URL gốc cho AVPlay ABR.
+- `tv360Link` (dùng trong worker hoặc Node tool): AES-128-ECB key = hex của `SHA1(PASS)` 16 byte đầu; `sq = base64(AES-ECB-PKCS7("id=<id>&type=live&mod=LIVE&t=<unix>&secured=true&drm=3%2C4&price=0&subInfo=3&llc=1&groupChannel=0"))`; gọi `get-link?sq=…&secured=true` với header `Origin: https://tv360.vn`; giải mã `data` → JSON → `urlStreaming`.
 
 ---
 
 ## 5. UX Flow tổng thể
 
-- **Top Navbar:** thêm tab **Truyền hình** (`data-route="tv"`, icon TV) — 9 tab; compact 720p giảm padding/font, ẩn pill nguồn nếu tràn; route `tv`, `tvChannel`.
+- **Top Navbar:** thêm tab **Truyền hình** (`data-route="tv"`, icon TV) — 9 tab; compact 720p giảm padding/font, ẩn pill nguồn nếu tràn.
 - **Thể thao hub v2:**
-  - Header `Siêu Thể Thao` + badge LIVE count + giờ cập nhật.
+  - Header `Siêu Thể Thao` + badge LIVE count + giờ cập nhật; sub `Ngoại hạng Anh, La Liga, Champions League, NBA… • BLV tiếng Việt`.
   - Hàng chip môn: `Tất cả` / `Bóng đá` / `Bóng rổ` / `Khác`; hàng chip giải (cuộn ngang): `Tất cả giải` + các giải có trận trong ngày (EPL, La Liga, Champions League, V-League, NBA…).
-  - Dải ngày: `Hôm qua` / `Hôm nay` / `Ngày mai` / `+2…` (từ dữ liệu `all.json`), mặc định `Hôm nay`.
-  - Live hero (trận live đầu tiên): scoreboard lớn + phút + tỷ số + `▶ Xem ngay` / `Chi tiết`.
-  - Khối `Đang trực tiếp` (thẻ live: LIVE + phút + tỷ số + N BLV, nút xem nhanh), `Sắp diễn ra` (giờ HH:mm, crest, BLV pill nếu biết), `Kết thúc` (chỉ cùng ngày GMT+7).
-  - Empty/loading/error/stale như cũ; scale 1080p/720p; focus ring trắng.
-- **Trang trận v2:** scoreboard + meta giải/môn + trạng thái; tự poll 30s khi live/sắp đá (cập nhật tỷ số/phút, refresh danh sách BLV nếu rỗng hoặc stream 403/404); danh sách BLV có chip chất lượng `FHD/HD` + `Tiếng Việt`; CTA `▶ Xem trực tiếp`; nút `🔔 Nhắc tôi` (lưu localStorage, hiện toast khi trận live nếu app đang mở); thông báo rõ khi trận chưa có luồng.
+  - Dải ngày: `Hôm qua` / `Hôm nay` / `Ngày mai` / `+2…`; mặc định `Hôm nay`.
+  - **Live hero** (trận live đầu tiên): scoreboard lớn + phút + tỷ số + `▶ Xem ngay` / `Chi tiết`.
+  - Khối `Đang trực tiếp` (thẻ live: LIVE + phút + tỷ số + N BLV), `Sắp diễn ra`, `Kết thúc` (cùng ngày GMT+7).
+  - **Xem lại / Highlights** (`nf-sports-highlights`): horizontal row thẻ highlight ScoreBat (thumbnail 16:9, tiêu đề trận, giải, ngày); focus mở iframe player overlay (`nf-highlight-player`) hoặc trình duyệt; chip lọc giải; thông báo nếu WebView không phát được thì mở ngoài. Nếu user đã đăng nhập VTV Go VIP: thêm row **VTV Go Thể Thao** (full trận/highlights LaLiga, Ligue 1 1080p).
+- **Trang trận v2:** scoreboard + meta giải/môn + trạng thái; tự poll 30s khi live/sắp đá; danh sách BLV có chip `FHD/HD` + `Tiếng Việt`; CTA `▶ Xem trực tiếp`; nút `🔔 Nhắc tôi`; nút `Xem lại / Highlights` (tìm clip ScoreBat theo tên đội; nếu có VTV Go VIP mở VOD). Thông báo rõ khi trận chưa có luồng.
 - **Truyền hình hub:**
   - Header `Truyền hình` + sub `VTV • Địa phương • Cáp & Giải trí • Thiếu nhi & Quốc tế`; dòng "Đang phát" (VTV1/VTV3/VTV6… từ EPG: logo, tên chương trình, progress).
   - Chip nhóm: `Tất cả` / `VTV` / `Địa phương` / `Cáp & Giải trí` / `Thiếu nhi & Quốc tế` / `Thể thao`.
-  - Hàng `Kênh yêu thích` (nếu có) + lưới kênh: ô logo 16:9 nền tối, tên kênh, badge chất lượng `4K`/`FHD`/`HD`, chấm LIVE nếu có EPG; focus ring trắng scale 1.06.
-  - Channel page: logo + tên + nhóm + EPG đang phát (progress) + danh sách nguồn (VD `VTV Go • HD 720p`, `TV360 • FHD 1080p`) + `▶ Xem trực tiếp` + `★ Yêu thích`.
-  - Cài đặt thêm: `Chất lượng kênh TV` (Tự động / Ưu tiên FHD / Tiết kiệm dữ liệu 720p), `Nguồn M3U tùy chỉnh`.
-- **TV player:** OSD trên (logo + tên kênh + `TRỰC TIẾP` + badge chất lượng), dưới (EPG đang phát + tiến độ), nút `Danh sách kênh` (drawer chuyển kênh), CH+/CH- chuyển kênh trước/sau có OSD toast; lỗi → reconnect 3 lần → `Thử lại` / `Đổi nguồn`; tự reset token VTV Go khi lỗi 403/expired; Back về channel page giữ focus.
+  - Hàng `Kênh yêu thích` (nếu có) + lưới kênh: logo 16:9 nền tối, tên kênh, badge `4K`/`FHD`/`HD`, chấm LIVE nếu có EPG; focus ring trắng.
+  - Channel page: logo + tên + nhóm + EPG đang phát (progress) + danh sách nguồn (`VTV Go • HD 720p`, `TV360 • FHD 1080p`, …) + `▶ Xem trực tiếp` + `★ Yêu thích`.
+  - Cài đặt thêm: `Chất lượng kênh TV` (Tự động / Ưu tiên FHD / 720p / 4K nếu TV hỗ trợ), `Nguồn M3U tùy chỉnh`, `Proxy TV360` (tùy chọn), `Đăng nhập VTV Go VIP` (tùy chọn).
+- **TV player:** OSD trên (logo + tên kênh + `TRỰC TIẾP` + badge chất lượng), dưới (EPG đang phát + tiến độ); nút `Danh sách kênh` (drawer chuyển kênh), CH+/CH- chuyển kênh trước/sau có toast; lỗi → reconnect 3 lần → refresh token/đổi nguồn; Back về channel page giữ focus.
 
 ---
 
 ## 6. Review Focus (ca dễ vỡ — mỗi dòng phải có test)
 
 1. **Race đổi môn/giải/ngày liên tục:** response cũ về muộn ghi đè tab mới → abort + token phiên (`sportsReqToken`).
-2. **Token VTV Go hết hạn (~4h):** `playback/source` phải gọi lại mỗi lần phát/reconnect; không cache URL stream quá hạn; dùng `expire` để tính `expiresAtMs`.
-3. **Stream Keovip 403/404 trước giờ bóng lăn:** trước khi báo lỗi phải re-fetch detail 1 lần (token mới); auto-refresh danh sách BLV nếu rỗng.
-4. **Channel switch AVPlay:** `close()` xong mới `open()`, không chồng tiếng; nhanh tay CH+/CH- nhiều lần không rò timer/request.
-5. **EPG timezone/lệch phút:** `startTime/endTime` ISO UTC → hiển thị GMT+7; `progressPercent` clamp 0–100; EPG lỗi không làm hỏng lưới kênh.
-6. **M3U parser:** dòng `#EXTINF` có dấu phẩy trong tên, attribute có/không ngoặc kép, `group-title`, BOM, CRLF, URL tương đối, dòng rác; giới hạn 400 kênh; chỉ nhận http/https.
-7. **HTTP stream trên Tizen:** nhiều nguồn FHD/Disney là `http://` — cần xác nhận AVPlay/Tizen widget cho phép; nếu chặn, ưu tiên nguồn HTTPS hoặc note rõ.
-8. **9 tab Top Navbar ở 1280×720:** không tràn ngang (`scrollWidth === clientWidth`), tab active và focus box đúng; cập nhật test đếm SVG 8 → 9.
-9. **Home fast-path 0 layout read** vẫn giữ nguyên sau khi thêm route/tab.
-10. **Version consistency:** `package.json`, `app/config.xml`, `app/js/config.js`, `scripts/verify.js` đồng bộ từng pha.
+2. **Token VTV Go hết hạn (~4h):** luôn gọi lại `playback/source` trước phát/reconnect; không cache quá `expire`; test mode VIP 1080p fallback 720p.
+3. **Stream Keovip 403/404 trước giờ bóng lăn:** phải re-fetch detail 1 lần trước khi báo lỗi; auto-refresh danh sách BLV nếu rỗng.
+4. **Channel switch AVPlay:** `close()` xong mới `open()`; CH+/CH- nhanh không rò timer/request.
+5. **EPG timezone/lệch phút:** ISO UTC → GMT+7; `progressPercent` clamp 0–100; EPG lỗi không làm hỏng lưới kênh.
+6. **M3U parser:** tên có dấu phẩy, attribute có/không ngoặc kép, `group-title`, BOM, CRLF, URL tương đối, dòng rác; giới hạn 400 kênh; chỉ nhận http/https.
+7. **HTTP stream trên Tizen:** nhiều nguồn FHD/Disney là `http://` → xác nhận AVPlay/Tizen widget cho phép; ưu tiên HTTPS nếu bị chặn.
+8. **9 tab Top Navbar ở 1280×720:** không tràn ngang (`scrollWidth === clientWidth`); đếm SVG 8 → 9.
+9. **Home fast-path 0 layout read** giữ nguyên.
+10. **Highlight iframe:** CSP/`allow-navigation` trong `config.xml`; nếu WebView không phát iframe → fallback mở trình duyệt, không treo UI.
+11. **TV360 proxy/AES:** key & params đúng; 403 origin xử lý rõ; không log token; URL `urlStreaming` có hạn (~6h) → cache ngắn, refresh khi lỗi.
+12. **Version consistency:** `package.json`, `app/config.xml`, `app/js/config.js`, `scripts/verify.js` đồng bộ từng pha.
 
 ---
 
-## 7. Pha A — Nâng cấp Siêu Thể Thao → **v2.5.0**
+## 7. PHA 1 — Nâng cấp Siêu Thể Thao + Xem lại → **v2.5.0**
 
-### Task A0.1: Khảo sát bổ sung & fixtures đa môn
-**Files:** Create `scripts/fixtures/sports/keovip_all_multi_20261219.json` (hoặc bản rút gọn 15–20 trận đại diện môn/giải), `keovip_detail_nba.json`, `socolive_rooms.json` (sanitize token/URL token); Update `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` nếu phát hiện mới.
+### Task 1.1: Khảo sát bổ sung & fixtures
+**Files:** Create `scripts/fixtures/sports/keovip_all_multi_20261219.json` (rút gọn ~20 trận đại diện EPL, La Liga, Conference League, Serie A, Bundesliga, V-League, NBA, CBA, NFL, NHL, EuroLeague, volleyball, MMA, tennis), `keovip_detail_nba.json` (URL stream thay `STREAM_TOKEN`), `socolive_rooms.json` (3 phòng, không token), `scorebat_highlights.json` (5–10 item thật, bỏ utm), `vtvgo_sports_vod_fixture.json` (2 item paid).
+- [ ] Lưu fixtures sanitize từ dữ liệu thật trong `/data/data/com.termux/files/usr/tmp/` (`keo_all_today.json`, `keo_nba_detail.json`, `soco_rooms.txt`, `sb.json`, `vtvgo_laliga_highlights.json`, `vtv_vod_detail_58oZ.json`).
+- [ ] Ghi rõ `type` raw + quy tắc suy `sport` từ `league.title`.
 
-- [ ] Chụp `all.json` thật (đã có `/data/data/com.termux/files/usr/tmp/keo_all_today.json`, 87 trận) → rút gọn còn ~20 trận đại diện: EPL, La Liga, Champions League Nữ, Europa Conference, Serie A, Bundesliga, V-League, NBA, CBA, NFL, NHL, EuroLeague, volleyball, MMA, tennis; giữ nguyên shape (không có token stream trong list).
-- [ ] Lưu `keovip_detail_nba.json` (từ `api/fixtures/23760376`, thay URL stream thành `STREAM_TOKEN`).
-- [ ] Lưu `socolive_rooms.json` rút gọn (3 phòng, không token).
-- [ ] Ghi rõ `type` thực tế của raw (nếu có) và quy tắc suy `sport` từ `league.title`.
+### Task 1.2: Task TV Tizen (không chặn code, chặn release)
+- [ ] Trên TV: mở v2.4.0 xác nhận XHR `live-api.keovip88.net` + AVPlay `.m3u8` (ghi `State.md`).
+- [ ] Trên TV: thử 1 URL HLS VTV Go 720p + 1 URL TV360/freem3u 1080p + 1 URL Disney 1080p (nếu HTTP bị chặn → danh sách HTTPS-only).
 
-### Task A0.2: Kiểm chứng TV Tizen (không chặn code, chặn release)
-- [ ] Trên TV: mở app v2.4.0 hiện tại, xác nhận XHR tới `live-api.keovip88.net` + AVPlay phát `.m3u8` (Task 4.3 cũ) — ghi kết quả thật vào `State.md`.
-- [ ] Trên TV: mở thử 1 URL HLS trong trình phát test/AVPlay (VTV Go 720p + freem3u 1080p + Disney PL 1080p) để xác nhận HTTPS/HTTP + CORS + codec H.264/AAC.
-- [ ] Ghi rõ nếu HTTP bị chặn mixed-content → quyết định danh sách nguồn HTTPS-only.
-
-### Task A1.1: Config sports v2 + bump 2.5.0
+### Task 1.3: Config sports v2 + bump 2.5.0
 **Files:** `app/js/config.js`, `app/config.xml`, `package.json`, `scripts/verify.js`
+- [ ] `WGT_CONFIG.sports.version = 2`; `sports.sports` map nhãn môn (`football: 'Bóng đá'`, `basketball: 'Bóng rổ'`, `fighting: 'Võ thuật'`, `tennis: 'Tennis'`, `volleyball: 'Bóng chuyền'`, `amfootball: 'Bóng bầu dục'`, `hockey: 'Khúc côn cầu'`, `other: 'Khác'`); `defaultSport: 'all'`; `maxLeagues: 30`; giữ `leagues` cũ & `sources`; thêm `sourcesJsonp` (Socolive `https://json.vnres.co`), `detailPollMs: 30000`, `reminderLeadMin: 15`; `highlights: { scorebatUrl: 'https://www.scorebat.com/video-api/v3/', ttlMs: 600000, max: 50 }`; `vtvgoVodNodes: { laligaFull: '532641', laligaHighlights: '533519', ligue1Highlights: '532138' }`.
+- [ ] Bump `2.5.0` đồng bộ 4 file; cập nhật assert version; `npm test`.
 
-- [ ] `WGT_CONFIG.sports.version = 2`; thêm `sports.sports` map nhãn môn (`football: 'Bóng đá'`, `basketball: 'Bóng rổ'`, ...), `sports.defaultSport: 'all'`; `sports.maxLeagues = 30`; giữ `leagues` cũ (epl/laliga) và `sources`; thêm `sports.sourcesJsonp` (Socolive base `https://json.vnres.co`), `sports.pollMs` (30000), `sports.detailPollMs = 30000`, `sports.reminderLeadMin = 15`.
-- [ ] Bump version `2.5.0` đồng bộ 4 file; cập nhật assert version trong `scripts/verify.js`.
-- [ ] `npm test` → phải fail ở các assert version cũ trước khi sửa test; sửa test → xanh.
-
-### Task A1.2: `sports_parser.js` đa môn/đa giải
+### Task 1.4: `sports_parser.js` đa môn/đa giải
 **Files:** `app/js/sports_parser.js`, `scripts/verify.js`
+- [ ] `slugifyLeague(title, code)` + `sportForRaw(raw)` + `leagueDisplayName` fallback title gốc; giữ `leagueIdForRawLeague` trả `epl`/`laliga` cũ.
+- [ ] `parseSchedule` trả thêm `leagues: [{id,name,sport,count}]`, `sports: [{id,label,count}]`, `days: [{key,label,count}]` (giữ `{items, stale, fetchedAt}`); không lọc chỉ epl/laliga khi `options.allSports !== false`.
+- [ ] `parseDetail` nhận detail mọi môn; map `blv[]` → `streams[]` (format hls, quality `FHD` nếu URL chứa 1080/fhd).
+- [ ] `parseSocoliveRooms(text)` (strip JSONP → rooms → match live tối giản, `stream.hdM3u8`).
+- [ ] `parseScorebatHighlights(json)`: trích `id` từ embed iframe `src`, `embedUrl`, `leagueKey` từ competition, lọc chỉ https; `matchHighlightsFor(highlights, homeName, awayName)` fuzzy so khớp tên đội.
+- [ ] `parseVtvgoSportsVod(json)` → item có `planIds`, `definition`, `requireLogin`.
+- [ ] Tests `testSportsV250Parser`: fixture ≥12 trận → đúng sport/leagueId/slug; EPL/La Liga giữ id cũ; sort GMT+7; ngày 00:00–05:00 không lệch; Socolive; ScoreBat; VTV Go VOD.
 
-- [ ] Thêm `slugifyLeague(title, code)` + `sportForRaw(raw)` + `leagueDisplayName` fallback giữ title gốc; giữ `leagueIdForRawLeague` trả `epl`/`laliga` cũ.
-- [ ] `parseSchedule` trả `{ items, leagues: [{id, name, sport, count}], sports: [{id,label,count}], days: [{key,label,count}], updatedAt }` — hoặc giữ shape `{items, stale, fetchedAt}` + thêm các mảng tổng hợp; **không** lọc chỉ epl/laliga nữa khi `options.allSports !== false`.
-- [ ] `parseDetail` nhận detail bất kỳ môn nào, map `blv[]` → `streams[]` (giữ format hls, thêm quality `FHD` nếu URL chứa 1080/fhd).
-- [ ] `parseSocoliveRooms(text)` (JSONP strip wrapper → rooms live, map title `League: Home vs Away` → match live tối giản, `stream.hdM3u8`).
-- [ ] Tests mới `testSportsV250Parser`: fixture đa môn (≥12 trận) → đúng sport/leagueId/slug; EPL/La Liga vẫn `epl`/`laliga`; sort GMT+7; ngày 00:00–05:00 không lệch; Socolive parse.
-
-### Task A1.3: `sports_api.js` v2
+### Task 1.5: `sports_api.js` v2
 **Files:** `app/js/sports_api.js`, `scripts/verify.js`
+- [ ] `fetchSchedule(optsOrLeagueId, cb)` tương thích ngược; thêm `fetchAll(cb)` (gộp live.json + all.json, normalize đa môn, cache key `all`).
+- [ ] `fetchDetail(matchId, cb, opts)` + `forceRefresh`.
+- [ ] `fetchSocoliveLive(cb)` JSONP `<script>` (timeout 8s, cleanup).
+- [ ] `markStreamFailed(url)` / `isStreamFailed(url)` (cooldown 15s).
+- [ ] `fetchHighlights(cb, opts)` (ScoreBat, TTL 10 phút, cache localStorage, abort, timeout 8s, stale fallback).
+- [ ] `fetchVtvgoSportsVod(cb, opts)` (3 node ids, list-vod, timeout 8s; lỗi → bỏ qua không chặn hub).
+- [ ] Tests `testSportsV250Api`: dedupe live+all, abort, stale, JSONP, forceRefresh, highlights cached/timeout, VTV VOD.
 
-- [ ] `fetchSchedule(optsOrLeagueId, cb)` tương thích ngược: nếu arg1 là string league cũ vẫn hoạt động; thêm `fetchAll(cb)` (gộp live.json + all.json, normalize đa môn, cache key `all`).
-- [ ] `fetchDetail(matchId, cb, opts)` giữ nguyên + `forceRefresh` để re-fetch khi stream lỗi/trận chuyển live.
-- [ ] `fetchSocoliveLive(cb)` dùng JSONP `<script>` (timeout 8s, callback cố định, cleanup thẻ script) → fallback khi Keovip fail (chỉ hiện live rooms, gắn `sourceId: 'socolive'`).
-- [ ] Stream health: `markStreamFailed(url)` + `isStreamFailed(url)` (cooldown 15s) để detail refresh/ưu tiên BLV khác.
-- [ ] Tests `testSportsV250Api`: gộp live+all dedupe, filter môn/giải/ngày từ metadata, abort, stale, Socolive JSONP fallback, forceRefresh detail.
-
-### Task A2.1: `sports_views.js` — Hub v2
-**Files:** `app/js/sports_views.js`, `app/css/app.css` (block `.nf-sports-*`), `scripts/verify.js`
-
-- [ ] `renderSportsHub(data, state, handlers)`: nhận `state = { activeSport, activeLeague, activeDay, nowMs, ... }`; thêm handlers `onSelectSport`, `onSelectLeague`, `onSelectDay`.
-- [ ] Header: brand + tagline mới (`Trực tiếp bóng đá, bóng rổ & nhiều môn • BLV tiếng Việt`) + badge `N LIVE` nếu có; stale pill giữ nguyên.
-- [ ] Row chip môn (cuộn ngang, `nf-focusable`, `data-sports-sport`), row chip giải (`data-sports-league`, chỉ giải có ≥1 trận theo môn/ngày), row chip ngày (`data-sports-day`).
-- [ ] Live hero (`nf-sports-hero`): trận live đầu tiên; crest lớn, tên đội, tỷ số, phút LIVE, CTA `▶ Xem ngay` (`#nf-sports-hero-watch`) + `Chi tiết`; không có live thì ẩn.
-- [ ] Thẻ trận dùng chung `renderCard(match)`: giữ class cũ (`nf-sports-card`, `nf-sports-live-badge`, `nf-sports-blv-pill`, `nf-sports-score`, `nf-sports-crest-fallback`); thêm `data-sport`, `data-league`, nút/CTA xem ngay cho live (`nf-sports-card-watch`?) — bảo đảm D-pad vào được.
-- [ ] Sections: `live`, `upcoming`, `finished` (chỉ cùng ngày GMT+7 như cũ); empty message phù hợp (`Chưa có trận nào trong ngày`).
-- [ ] CSS 1080p + compact 720p mới; giữ skeleton/spinner/error; focus trắng (`.nf-focused`), transition transform/opacity.
-- [ ] Cập nhật test `testSportsV250Views`: render fixture đa môn → đúng chip/section/hero; lọc sport/league/day; card không lỗi khi thiếu logo; live hero CTA; badge `LIVE`; focus selectors.
-
-### Task A2.2: Match page v2 + CSS
+### Task 1.6: `sports_views.js` Hub v2 + Xem lại + CSS
 **Files:** `app/js/sports_views.js`, `app/css/app.css`, `scripts/verify.js`
+- [ ] `renderSportsHub(data, state, handlers)` nhận state `{ activeSport, activeLeague, activeDay, nowMs, highlights, highlightsState, vtvVod, focusKey }`; handlers thêm `onSelectSport`, `onSelectLeague`, `onSelectDay`, `onOpenHighlight`, `onOpenVtvVod`.
+- [ ] Header mới + badge LIVE; chip môn/giải/ngày (`nf-focusable`, `data-sports-sport|league|day`), chip active có style rõ.
+- [ ] Live hero (`nf-sports-hero`): trận live đầu tiên; crest, tên đội, tỷ số, phút, CTA `▶ Xem ngay` (`#nf-sports-hero-watch`) + `Chi tiết`; ẩn nếu không có live.
+- [ ] Card giữ class cũ (`nf-sports-card`, `nf-sports-live-badge`, `nf-sports-blv-pill`, `nf-sports-score`, `nf-sports-crest-fallback`), thêm `data-sport`, `data-league`.
+- [ ] Sections live/upcoming/finished (finished cùng ngày GMT+7); empty text rõ.
+- [ ] **Highlights row** (`nf-sports-highlights`): thẻ `nf-hl-card` (thumb, tiêu đề, giải, ngày, badge `▶ Xem lại`), loading/empty/error; chip lọc giải highlight; `data-hl-id`; focus ring trắng.
+- [ ] Row **VTV Go Thể Thao** (chỉ khi có dữ liệu VOD): thẻ `nf-vod-card` badge `FHD` + `VIP` (`vtvsport`); bấm → mở VOD (nếu chưa đăng nhập → thông báo VIP).
+- [ ] CSS mới 1080p + compact 720p, Chromium 47-safe, transition chỉ opacity/transform; giữ skeleton/spinner/error.
+- [ ] Tests `testSportsV250Views`: chip/section/hero/filter; card thiếu logo; highlights row; VOD row; focus selectors.
 
-- [ ] Hiển thị thêm: badge môn + giải (`nf-match-sport`, `nf-match-league`), round nếu có; giữ `nf-match-scoreboard`, `nf-match-back`, `nf-stream-item`, `nf-stream-quality`, `nf-match-play`, `nf-match-retry`.
-- [ ] Chip chất lượng stream thật (`FHD`/`HD`), giữ `Tiếng Việt`; thêm nút `🔔 Nhắc tôi` (`#nf-match-remind`) khi trận `scheduled`, đổi trạng thái `Đã nhắc` khi bật (dựa `state.reminders`).
-- [ ] Thông báo thay đổi: `live` cập nhật score/minute không reset danh sách BLV đang chọn; stream rỗng → `Chưa có luồng BLV, thử lại sau` + `Thử lại` (giữ).
-- [ ] CSS match page theo tinh thần mới (scoreboard lớn, chips, nút trắng); responsive 720p.
-- [ ] Tests bổ sung trong `testSportsViewsV250`: sports badge, remind toggle, stream quality chip, dynamic live update.
+### Task 1.7: Trang trận v2 + highlight overlay + CSS
+**Files:** `app/js/sports_views.js`, `app/css/app.css`, `scripts/verify.js`
+- [ ] Thêm badge môn/giải (`nf-match-sport`, `nf-match-league`), round nếu có; giữ `nf-match-scoreboard`, `nf-match-back`, `nf-stream-item`, `nf-stream-quality`, `nf-match-play`, `nf-match-retry`.
+- [ ] Chip chất lượng stream (`FHD`/`HD`) + `Tiếng Việt`; nút `🔔 Nhắc tôi` (`#nf-match-remind`) đổi `Đã nhắc`.
+- [ ] Nút/khu `Xem lại / Highlights` (`#nf-match-highlights`): list clip ScoreBat khớp tên 2 đội; nếu không có → ẩn; nếu có VOD VTV VIP → nút mở VOD.
+- [ ] `renderHighlightOverlay(hl, onClose)`: overlay iframe `embedUrl` (sandbox/allowfullscreen), nút Đóng; lỗi tải → nút `Mở trong trình duyệt` (nếu có API) và thông báo; focus trap D-pad.
+- [ ] Live update: score/minute update không reset danh sách BLV/focus; stream rỗng → `Chưa có luồng BLV, thử lại sau` + `Thử lại`.
+- [ ] Tests: badge, remind toggle, quality chip, dynamic update, highlight list + overlay, escape/close.
 
-### Task A3.1: Routes + polling v2
+### Task 1.8: Routes + polling + highlights state + reminder
 **Files:** `app/js/app.js`, `scripts/verify.js`
+- [ ] Route `sports` giữ state `{sport:'all', league:'all', day:'today'}`; `loadSportsRoute` gọi `fetchAll` (fallback Socolive khi lỗi) + `fetchHighlights` + `fetchVtvgoSportsVod` (không chặn nhau); filter ở view/state, không fetch lại theo chip.
+- [ ] Poll 30s khi `!document.hidden` và không ở player; giữ focus theo `data-*`.
+- [ ] `checkSportsReminders()`: localStorage `avswgt_v2_sports_reminders`, trận chuyển live → toast (không tự mở player).
+- [ ] Route `sportsMatch`: poll detail 30s khi scheduled (trong 30 phút trước giờ) hoặc live/halftime; cập nhật score/status/streams không reset focus; dừng khi rời/ẩn.
+- [ ] `launchSportsStream`: stream chọn + `forceRefresh` khi lỗi; `liveMeta` mở rộng `{scoreText, minute, round, sportLabel, onRefreshStream}`.
+- [ ] Highlight overlay state + open/close; VOD open handler (chưa login → toast `Cần đăng nhập VTV Go VIP`).
+- [ ] Tests `testSportsV250Routes`: đổi chip giữ data; poll 30s; detail poll; reminder toast; abort khi rời; highlight overlay mở/đóng.
 
-- [ ] `route.type === 'sports'` giữ state `{ sport:'all', league:'all', day:'today' }` (lưu tạm trong `route` + `sportsLeague` storage cho tab giải gần nhất).
-- [ ] `loadSportsRoute` gọi `WGT_SPORTS_API.fetchAll` (có fallback Socolive khi lỗi); filter ở view/state (không fetch lại theo từng chip — tránh nhấp nháy); polling 30s khi `!document.hidden` và không ở player; giữ focus theo selector (chip active/card).
-- [ ] Reminder: `checkSportsReminders()` khi poll: trận `scheduled` có trong `localStorage` (`avswgt_v2_sports_reminders`) chuyển `live` → toast "Trận … đã bắt đầu" (không mở player tự động).
-- [ ] Route `sportsMatch`: tự poll detail 30s khi `status` là `scheduled` (trong 30 phút trước giờ đá) hoặc `live`/`halftime`; cập nhật score/status/streams, không reset focus BLV; dừng khi rời route/ẩn app.
-- [ ] `launchSportsStream`: nhận stream đã chọn + `forceRefresh` khi lỗi; truyền `liveMeta` mở rộng (score/round/sport) cho player.
-- [ ] Tests `testSportsV250Routes`: đổi sport/league/day giữ data; poll 30s; detail poll khi live; reminder toast; abort khi rời route.
-
-### Task A3.2: Player live mode v2
+### Task 1.9: Player live mode v2
 **Files:** `app/js/player.js`, `app/js/remote.js`, `scripts/verify.js`
+- [ ] OSD dòng phụ `LIVE 67' • 2-1` (nếu có `liveMeta.scoreText`/`minute`).
+- [ ] `handleLiveStreamFailure`: trước retry lần 2 gọi `onRefreshStream` 1 lần; nếu URL mới khác cũ → thử luôn; giữ 3 retry + failure UI `Thử lại` / `Đổi BLV`.
+- [ ] Giữ hành vi live không seek/resume/Next; CH_UP/CH_DOWN không đổi ở sports.
+- [ ] Tests `testLivePlayerModeV250` / `testLivePlayerReconnectV250`.
 
-- [ ] `liveMeta` thêm `{ scoreText, minute, round, sportLabel, onRefreshStream }`: OSD dòng phụ hiển thị `LIVE 67' • 2-1` (nếu có).
-- [ ] `handleLiveStreamFailure`: trước khi retry lần 2, gọi `onRefreshStream` 1 lần (re-fetch detail token mới); nếu URL mới khác URL cũ → thử luôn; giữ 3 retry/1.5s–3s + failure UI `Thử lại` / `Đổi BLV`.
-- [ ] Giữ nguyên hành vi live không seek/resume/Next; CH_UP/CH_DOWN không đổi gì ở sports (chỉ TV dùng).
-- [ ] Tests cập nhật `testLivePlayerModeV250` / `testLivePlayerReconnectV250`: OSD score, refreshStream trước failure, retry budget.
-
-### Task A4: QA + Build/Sign v2.5.0 + TV checklist
-- [ ] `npm test` toàn bộ PASS (24 suite cũ + suite mới); build + sign; cập nhật `README.md`, `State.md`.
-- [ ] Preview bằng `headless_shell` (mock API + ảnh thật nếu có) các màn: Sports hub (live hero + chips), Match page, 720p.
-- [ ] Checklist nghiệm thu TV thật (ghi rõ PASS/chưa đo): vào **Thể Thao** đúng dữ liệu đa môn; đổi chip môn/giải/ngày bằng D-pad mượt; mở trận live → AVPlay phát + OSD `LIVE`; lỗi mạng → reconnect/Thử lại/Đổi BLV; Back giữ focus; 0 lag.
+### Task 1.10: QA + Build/Sign v2.5.0 + preview
+- [ ] `npm test` toàn bộ PASS (24 suite cũ + suite mới); ES5 lint + CSS 47 check.
+- [ ] Bump version `2.5.0`; build + sign; copy WGT sang `Download/`; cập nhật `README.md`, `State.md`.
+- [ ] Preview `headless_shell`: Sports hub (live hero + chips + highlights row, 1080p + 720p), Match page, highlight overlay.
+- [ ] Checklist TV thật (ghi rõ PASS/chưa đo): đa môn hiển thị; chip lọc D-pad; live hero xem ngay; OSD tỷ số; highlight iframe phát được; Back giữ focus.
 
 ---
 
-## 8. Pha B — Truyền hình trực tiếp (VTV, cáp, Disney…) → **v2.6.0**
+## 8. PHA 2 — Truyền hình (VTV, cáp, Disney) + FHD/UHD + Ổn định → **v2.6.0**
 
-### Task B0.1: Chốt catalog & fixtures TV
-**Files:** Create `scripts/fixtures/tv/vtvgo_channels.json`, `vtvgo_epg.json`, `vtvgo_playback_vtv1.json` (token URL thay `STREAM_TOKEN`), `m3u_sample.m3u` (VN + Disney + kids, sanitize), `tv_sources_test_report.md`.
+### Task 2.1: Fixtures & catalog chốt
+**Files:** Create `scripts/fixtures/tv/vtvgo_channels.json`, `vtvgo_epg.json`, `vtvgo_playback_vtv1.json`, `m3u_sample.m3u`, `scorebat_highlights.json` (đã có), `tv_sources_report.md`.
+- [ ] Lưu payload VTV Go thật đã sanitize (`vtvgo_channels.json`, `vtvgo_home.json`, `vtvgo_now.json`, `vtv1_source.json` thay token).
+- [ ] Tạo M3U mẫu: VTV Go (`vtvgo`), TV360 FHD (HTV1, ON Movies…), SCTV, Disney PL/LA/Intl/Jr, Cartoon Network/Boomerang; ghi host, chất lượng, HTTP/HTTPS.
+- [ ] **TV360 adapter (Node tool, dùng chung):** viết `tools/tv360_link.js` (AES-128-ECB bằng `crypto` Node) để lấy/kiểm tra URL stream; ghi rõ 403 origin → chỉ dùng qua proxy hoặc server-side. (Kèm worker mẫu `tools/tv360_worker.js` ~40 dòng cho Cloudflare Worker: nhận `?id=`, gọi get-link với Origin `https://tv360.vn`, trả JSON `{url}` — user tự deploy nếu muốn TV360 FHD miễn phí.)
 
-- [ ] Lưu payload thật VTV Go (catalog, EPG, playback VTV1 + 1 kênh địa phương) đã sanitize.
-- [ ] Lưu M3U mẫu gồm: VTV Go (source `vtvgo`), TV360 FHD (HTV1, ON Movies, …), SCTV, Disney PL/LA/Intl/Jr, Cartoon Network/Boomerang; ghi rõ host, chất lượng, HTTPS/HTTP.
-- [ ] Chạy lại probe định kỳ trước release (script ở B2.2) để loại link chết.
-
-### Task B1.1: `tv_parser.js` (thuần, không DOM/XHR)
+### Task 2.2: `tv_parser.js` (thuần, không DOM/XHR)
 **Files:** Create `app/js/tv_parser.js`, `scripts/verify.js`
+- [ ] `parseM3u(text)` → `{channels}`: attrs `tvg-id/tvg-logo/group-title/tvg-chno`, tên sau dấu phẩy cuối, bỏ comment/rác, URL tương đối, chỉ http/https, dedupe, giới hạn 400.
+- [ ] `normalizeVtvgoChannel(raw)` + `parseVtvgoCatalogs(json)`: map group: "Kênh VTV" → `vtv`, "Kênh thiết yếu và địa phương" → `local`, "Chuỗi nội dung VTVgo" → `cable`/FAST, bỏ Radio/kênh `enabled:false`.
+- [ ] `parseVtvgoEpg(json)` → `{[id]: {title, description, startTime, endTime, progressPercent}}`; clamp progress.
+- [ ] `parseMasterPlaylist(text, baseUrl)` → `{variants: [{bandwidth,width,height,codecs,url}], mediaSequence, encrypted}`; `qualityLabel(width,height)` (`4K` ≥2160 / `FHD` ≥1920 / `HD` ≥1280 / `SD`); `pickBestVariant(variants, pref, deviceSupports4k)` (Auto ưu tiên ≤1080p; 4K chỉ khi pref 4k + device + có variant; tránh HEVC nếu không hỗ trợ).
+- [ ] `resolveUrl(relative, base)`.
+- [ ] `parseVtvgoPlayback(json)` → `{sources:[{url,quality,label,isVip}], expireSec, channelId, channelName}`: chọn mode free trước; nếu `opts.vip` chọn mode 1080p; fallback mode có source.
+- [ ] `parseTv360Payload(json)` (JSON `{urlStreaming}` từ proxy/tool) → `{url, quality?}`; `parseVtvgoVodDetail(json)` → guard `planIds`/`requireLogin`.
+- [ ] Tests `testTvParserV260`: M3U edge cases; VTV Go catalog/EPG/playback; master variant 480/720/1080/2160 + HEVC; TV360 payload; VOD guard.
 
-- [ ] `parseM3u(text)` → `{ channels: [...] }`: parse `#EXTINF` attrs `tvg-id`, `tvg-logo`, `group-title`, `tvg-chno`, tên sau dấu phẩy cuối; bỏ qua comment/rác; chuẩn hoá URL tương đối; bỏ URL không http/https; dedupe theo id; giới hạn 400.
-- [ ] `normalizeVtvgoChannel(raw)` + `parseVtvgoCatalogs(json)` → map groups: catalog "Kênh VTV" → `vtv`, "Kênh thiết yếu và địa phương" → `local`, "Chuỗi nội dung VTVgo" → `cable`/FAST, "Kênh Radio" bỏ; bỏ kênh `enabled:false`.
-- [ ] `parseVtvgoEpg(json)` → `{ [id]: { title, description, startTime, endTime, progressPercent } }`; clamp progress.
-- [ ] `parseMasterPlaylist(text, baseUrl)` → `{ variants: [{ bandwidth, width, height, codecs, url }], mediaSequence, encrypted }`; `qualityLabel(width, height)` → `4K` (≥2160) / `FHD` (≥1920) / `HD` (≥1280) / `SD`; `pickBestVariant(variants, pref, deviceSupports4k)` (Auto ưu tiên ≤1080p, không chọn HEVC nếu không hỗ trợ; 4K chỉ khi pref 4k + device).
-- [ ] `resolveUrl(relative, base)` (xử lý `../`, `/...`, `http(s)`).
-- [ ] `parseVtvgoPlayback(json)` → `{ sources: [{url, quality, label}], expireSec, channelId, channelName }`: chọn `sourceModes` free (`isVip === 0`) trước; fallback mode khác nếu có source; lấy tất cả `multiSource` HLS.
-- [ ] Tests `testTvParserV260`: M3U edge cases (dấu phẩy trong tên, BOM, CRLF, attrs thiếu ngoặc, relative URL, URL xấu); VTV Go catalog/EPG/playback; master playlist variant selection (480/720/1080/2160, HEVC/H.264).
-
-### Task B1.2: `tv_api.js` (XHR + JSONP + cache + abort)
+### Task 2.3: `tv_api.js` (XHR + JSONP + cache + abort)
 **Files:** Create `app/js/tv_api.js`, `scripts/verify.js`
+- [ ] `fetchVtvgoCatalog(cb)` (TTL 6h, cache localStorage), `fetchVtvgoEpg(cb)` (TTL 60s), `fetchVtvgoSource(channelId, cb, opts)` (POST JSON `{"channelId": id}`, TTL theo `expire-60s`, `forceRefresh`, `vip` tùy chọn).
+- [ ] `resolveHlsStream(url, cb, opts)` (XHR master, timeout 4s, TTL 10 phút → `{variantUrl, quality}`, lỗi → URL gốc).
+- [ ] `fetchTv360Source(channelId, cb, opts)`: gọi `proxyBase + '/tv360-link?id=' + channelId` (chỉ khi user cấu hình proxyBase); lỗi → trả lỗi rõ, không chặn nguồn khác.
+- [ ] `fetchCustomM3u(url, cb)` (XHR GET text, timeout 10s, abort; báo lỗi CORS/timeout).
+- [ ] `getCatalog(cb)` = merge catalog curated (`tv_catalog.js`) + custom M3U + VTV Go động; dedupe; sort group/order.
+- [ ] Health cooldown cho nguồn HLS (fail 2 lần → ưu tiên nguồn kế trong 60s); `clearCache()`.
+- [ ] Tests `testTvApiV260`: mock XHR catalog/EPG/playback/master/custom; abort; dedupe; fallback; token expiry refresh; proxy TV360.
 
-- [ ] `fetchVtvgoCatalog(cb)` (GET catalog, TTL 6h, cache localStorage optional) + `fetchVtvgoEpg(cb)` (GET current-programs, TTL 60s) + `fetchVtvgoSource(channelId, cb, opts)` (POST JSON `{"channelId": id}`, TTL ngắn theo `expire`, **không** cache lâu hơn `expire-60s`, `forceRefresh`).
-- [ ] `resolveHlsStream(url, cb, opts)` (XHR master playlist, timeout 4s, TTL 10 phút, trả `variantUrl` + quality; lỗi → trả URL gốc).
-- [ ] `fetchCustomM3u(url, cb)` (XHR GET text, timeout 10s, abort handle; báo lỗi CORS/timeout rõ ràng).
-- [ ] `getCatalog(cb)` = merge curated catalog (từ `tv_catalog.js`) + custom M3U channels (nếu có trong storage) + VTV Go catalog động nếu cần; dedupe theo id; sort theo group + order.
-- [ ] Health cooldown cho nguồn HLS (fail 2 lần → ưu tiên nguồn kế tiếp trong 60s), `clearCache()`.
-- [ ] Tests `testTvApiV260`: XHR mock cho catalog/EPG/playback/master/custom M3U; abort; dedupe; fallback nguồn; token expiry refresh.
+### Task 2.4: `tv_catalog.js` — catalog kênh tĩnh
+**Files:** Create `app/js/tv_catalog.js` (`WGT_TV_CATALOG`), `scripts/verify.js`
+- [ ] **Nhóm `vtv`:** VTV1–VTV10, VTV5 Tây Nam Bộ, VTV5 Tây Nguyên, Vietnam Today — nguồn `vtvgo` (channelId 1..163), `epgId`, `qualityHint: 'HD'`, tags `['vtv']`; bổ sung nguồn `tv360` (channelId) cho VTV1… với `qualityHint: 'FHD'` (chỉ phát khi có proxy hoặc VIP? TV360 free 1080p qua proxy).
+- [ ] **Nhóm `local`:** 38 kênh địa phương VTV Go + nguồn FHD TV360/direct cho kênh trùng (Đồng Nai 1/2, An Ninh, Quảng Nam, Vĩnh Long 1/5, HiTV, YouTV…).
+- [ ] **Nhóm `cable`:** HTV1–5, HTV9, HTVC Plus/Pure/Travel, ON 14 kênh (TV360 1080p), SCTV2–20 720p, 8 FAST.
+- [ ] **Nhóm `kids`:** Disney Channel (PL FHD, LA North FHD, EMEA/Czech/Hungary/Romania SD, Mexico/Center), Disney International HD (India FHD), Disney Jr (LA ×3 FHD, Czech/Romania), Disney XD PL; Cartoon Network UK/LA FHD/Asia, Boomerang UK FHD, Cartoonito, CBeebies, BabyTV, Da Vinci Asia VN FHD; tags `['disney']`, language, quốc gia trong tên.
+- [ ] **Nhóm `sport`:** ON Golf FHD, Outdoor Channel VN FHD.
+- [ ] Fallback logo chữ cái (onerror), không innerHTML.
+- [ ] Tests `testTvCatalogV260`: id duy nhất, name, group hợp lệ, ≥1 source, số kênh mỗi nhóm, không URL rỗng, Disney có tag.
 
-### Task B2.1: `tv_catalog.js` — catalog kênh tĩnh (curated từ Pha 0)
-**Files:** Create `app/js/tv_catalog.js` (ES5, dữ liệu tĩnh `WGT_TV_CATALOG`), `scripts/verify.js`
+### Task 2.5: Tool health-check nguồn TV
+**Files:** Create `tools/check_tv_sources.js`, update `README.md`
+- [ ] Đọc `app/js/tv_catalog.js` bằng VM/regex; probe song song (limit 8, timeout 10s) từng source HLS: HTTP 200, `#EXTM3U`, RESOLUTION max; với `vtvgo` gọi `playback/source` kiểm mode free + profile max; với `tv360` dùng `tools/tv360_link.js` kiểm nếu gọi được.
+- [ ] Xuất bảng PASS/FAIL + chất lượng ra `docs/sports/TV_SOURCE_HEALTH.md` (hoặc `--json`).
+- [ ] Chạy thật trước build/sign mỗi bản.
 
-- [ ] **Nhóm `VTV` (13+):** VTV1–VTV10, VTV5 Tây Nam Bộ, VTV5 Tây Nguyên, Vietnam Today — nguồn `vtvgo` (channelId 1..163), `epgId` tương ứng, `qualityHint: 'HD'`, `tags: ['vtv']`.
-- [ ] **Nhóm `local`:** 38 kênh địa phương VTV Go (channelId lấy từ catalog thật) + bổ sung nguồn FHD TV360/direct cho các kênh trùng (Đồng Nai 1/2, An Ninh, Quảng Nam, Vĩnh Long 1/5, HiTV, YouTV…) — nguồn `vtvgo` đứng trước (ổn định), nguồn FHD đứng sau.
-- [ ] **Nhóm `cable`:** HTV1–5, HTV9, HTVC Plus/Pure Vietnamese/Travel & Life, ON BiBi/Cine/E Channel/Golf/Info/Kids/Life/Movies/Music/O2TV/Style/Trending/Vie Dramas/Vie Giải Trí (TV360 1080p), SCTV2–20 (vtvgolive-sctvdrm 720p), 8 kênh VTVgo FAST (vtvgo). Logo dùng URL trong M3U iptv-org hoặc ảnh local fallback chữ cái.
-- [ ] **Nhóm `kids` (Disney & thiếu nhi quốc tế):** Disney Channel (Poland FHD, Latin America North FHD, EMEA/Czech/Hungary/Romania SD, Mexico/Center), Disney International HD (India FHD), Disney Jr. (LA FHD ×3, Czech/Romania), Disney XD (Poland); kèm Cartoon Network (UK/LA FHD, Asia), Boomerang (UK FHD), Cartoonito, CBeebies, BabyTV, Da Vinci Asia VN FHD. Gắn `tags: ['disney']`, `language`, ghi quốc gia trong tên (`Disney Channel (PL)`…).
-- [ ] **Nhóm `sport`:** ON Golf FHD (TV360), Outdoor Channel VN FHD; ghi chú kênh thể thao khác chưa có HLS ổn định.
-- [ ] **Fallback logo:** chữ cái đầu tên kênh nếu logo lỗi (onerror), không dùng innerHTML.
-- [ ] Test `testTvCatalogV260`: mọi kênh có id duy nhất, name, group hợp lệ, ≥1 source; số kênh mỗi nhóm; không có URL rỗng; kênh Disney có tag `disney`.
+### Task 2.6: Top Navbar 9 tab + route `tv`/`tvChannel`
+**Files:** `app/index.html`, `app/js/app.js`, `app/js/remote.js`, `app/js/views.js`, `scripts/verify.js`, `app/css/app.css`
+- [ ] Thêm nút `#rail-tv` (`data-route="tv"`, SVG icon TV) vào `#nf-rail-menu` (sau Thể Thao, trước Cài đặt); label `Truyền hình` (compact 720p dùng `TV` nếu tràn — đo thực tế).
+- [ ] Load script `tv_catalog.js`, `tv_parser.js`, `tv_api.js`, `tv_views.js` trước `app.js`; test đếm SVG 8 → 9 + script order.
+- [ ] `routesMap` thêm `tv: renderTvRoute`, `tvChannel: renderTvChannelRoute`; clear timer/abort khi rời/ẩn.
+- [ ] CSS Top Navbar compact cho 9 tab (đo `scrollWidth === clientWidth` ở 1280/1920); ẩn pill nguồn nếu cần.
+- [ ] TV hub poll EPG 60s khi mở route & `!document.hidden` & không ở player.
+- [ ] Tests: routes tv/tvChannel render/abort/focus restore; nav 9 nút; compact không tràn.
 
-### Task B2.2: Tool kiểm tra sức khỏe nguồn TV
-**Files:** Create `tools/check_tv_sources.js` (Node, không bundle vào app), update `README.md`.
+### Task 2.7: `tv_views.js` — Hub Truyền hình + Channel page
+**Files:** Create `app/js/tv_views.js`, `app/css/app.css`, `scripts/verify.js`
+- [ ] `renderTvHub(data, state, handlers)`: header `Truyền hình` + sub; chip nhóm (`data-tv-group`); strip `Đang phát` (VTV1/VTV3/VTV6/VTV8 + progress bar scaleX + LIVE dot); row `Kênh yêu thích`; lưới kênh (`nf-tv-card`, logo 16:9, tên, badge `4K`/`FHD`/`HD`, chip nhóm, focus trắng, `data-channel-id`, `data-focus-row/col`); empty/loading/error/stale; `releaseHomeNav()` + reset class.
+- [ ] `renderTvChannelPage(channel, epgNow, state, handlers)`: logo lớn, tên, nhóm, language, EPG đang phát (title + progress + giờ GMT+7), danh sách nguồn (label + qualityHint, chọn được), CTA `▶ Xem trực tiếp` (`#nf-tv-play`), `★ Yêu thích` (`#nf-tv-fav`), `← Quay lại`.
+- [ ] CSS 1080p + compact 720p, Chromium 47-safe, focus selectors `#nf-main .nf-tv-chip-active, #nf-main .nf-tv-card, #nf-main .nf-tv-play`.
+- [ ] Tests `testTvViewsV260`: hub + EPG, chip lọc nhóm, badge, favorites, channel page, thiếu logo fallback.
 
-- [ ] Đọc `app/js/tv_catalog.js` (bằng VM/regex), probe song song (limit 8, timeout 10s) từng source HLS: HTTP 200, `#EXTM3U`, đọc RESOLUTION max; với `vtvgo` gọi `playback/source` kiểm mode free + profile max.
-- [ ] In bảng PASS/FAIL + chất lượng; xuất `docs/sports/TV_SOURCE_HEALTH.md` (hoặc in console `--json`).
-- [ ] Chạy thật trước khi build/sign mỗi bản TV.
-
-### Task B3.1: Top Navbar 9 tab + route `tv` / `tvChannel`
-**Files:** `app/index.html`, `app/js/app.js`, `app/js/remote.js`, `app/js/views.js`, `app/js/sports_views.js`, `scripts/verify.js`, `app/css/app.css`
-
-- [ ] Thêm nút `#rail-tv` (`data-route="tv"`) với SVG icon TV vào `#nf-rail-menu` (sau Thể Thao, trước Cài đặt); label `Truyền hình` (compact 720p có thể dùng `TV` nếu tràn — đo thực tế).
-- [ ] Load script `tv_catalog.js`, `tv_parser.js`, `tv_api.js`, `tv_views.js` đúng thứ tự trước `app.js`; cập nhật test đếm SVG 8 → 9 + script order.
-- [ ] `routesMap` thêm `tv: renderTvRoute`, `tvChannel: renderTvChannelRoute`; back stack như sports; `clearTvTimer()`/`abortTvRequests()` khi rời route/ẩn app.
-- [ ] CSS Top Navbar compact: giảm padding/font cho 9 tab (đo `scrollWidth === clientWidth` ở 1280 và 1920); ẩn pill nguồn ở compact nếu cần.
-- [ ] TV hub poll EPG 60s khi đang mở route & `!document.hidden`; không poll khi player active.
-- [ ] Tests: routes `tv`/`tvChannel` render/abort/focus restore; nav 9 nút; compact không tràn (CSS assert).
-
-### Task B3.2: `tv_views.js` — Hub Truyền hình
-**Files:** Create `app/js/tv_views.js`, `app/css/app.css` (block `.nf-tv-*`), `scripts/verify.js`
-
-- [ ] `renderTvHub(data, state, handlers)`:
-  - Header `Truyền hình` + sub; chip nhóm (`Tất cả`, `VTV`, `Địa phương`, `Cáp & Giải trí`, `Thiếu nhi & Quốc tế`, `Thể thao`) `data-tv-group`.
-  - `Đang phát` strip: 3–5 kênh VTV có EPG (VTV1/VTV3/VTV6/VTV8…) — logo, tên kênh, tên chương trình hiện tại, progress bar (`scaleX`), LIVE dot; click → channel page/play.
-  - `Kênh yêu thích` row nếu có favorites.
-  - Lưới kênh (6 cột 1920, 5 cột 1280? đo thực tế; `nf-tv-grid`): thẻ `nf-tv-card`, logo box 16:9, tên kênh, badge chất lượng `4K`/`FHD`/`HD`, chip `Thiếu nhi`/`VTV`…; focus ring trắng; `data-channel-id`, `data-focus-row/col` cho D-pad.
-  - Empty/loading/error/stale states; giữ `releaseHomeNav()` + reset class `#nf-main`.
-- [ ] `renderTvChannelPage(channel, epgNow, state, handlers)`: logo lớn, tên, nhóm, language, EPG đang phát (title + progress + giờ GMT+7), danh sách nguồn (label + qualityHint, chọn được), CTA `▶ Xem trực tiếp` (`#nf-tv-play`), nút `★ Yêu thích` (`#nf-tv-fav`), `← Quay lại`.
-- [ ] CSS 1080p + compact 720p, Chromium 47-safe; skeleton hub; focus selectors `#nf-main .nf-tv-chip-active, #nf-main .nf-tv-card, #nf-main .nf-tv-play`.
-- [ ] Tests `testTvViewsV260`: render hub với catalog fixture + EPG; chip lọc nhóm; thẻ kênh đúng badge; favorites row; channel page EPG/nguồn/CTA; thiếu logo fallback.
-
-### Task B4.1: Cài đặt TV + custom M3U + favorites
+### Task 2.8: Cài đặt TV + custom M3U + favorites + VIP
 **Files:** `app/js/views.js` (settings), `app/js/storage.js`, `app/js/config.js`, `app/js/app.js`, `scripts/verify.js`
-
-- [ ] `WGT_STORAGE`: thêm `tvFavorites` (mảng channel id), `tvQualityPref` (`auto`|`fhd`|`720`|`4k`), `tvCustomM3u` (URL), `tvCustomChannels` cache; keys `avswgt_v2_tv_*`; migrate an toàn.
-- [ ] Settings: mục `Truyền hình`: chọn chất lượng (Tự động / Ưu tiên FHD / 720p / 4K nếu TV hỗ trợ), dòng `Nguồn M3U tùy chỉnh` (dùng IME helper hiện có; lưu URL; nút `Tải lại danh sách`; hiển thị lỗi CORS/timeout rõ ràng).
+- [ ] `WGT_STORAGE`: `tvFavorites`, `tvQualityPref` (`auto`|`fhd`|`720`|`4k`), `tvCustomM3u`, `tvCustomChannels`, `tvProxyBase` (tùy chọn), `tvVtvgoSession` (token VIP nếu có — không log); keys `avswgt_v2_tv_*`; migrate an toàn.
+- [ ] Settings: mục `Truyền hình`: chất lượng (Tự động / Ưu tiên FHD / 720p / 4K nếu TV hỗ trợ), `Nguồn M3U tùy chỉnh` (IME helper, lưu URL, nút `Tải lại danh sách`, lỗi CORS/timeout rõ), `Proxy TV360` (URL worker — tùy chọn), `Đăng nhập VTV Go VIP` (điện thoại/mật khẩu hoặc token — lưu localStorage, có `Đăng xuất`; không ghi vào log/transcript).
 - [ ] Favorites toggle trên channel page + hub; sắp xếp favorites lên đầu.
-- [ ] Tests: storage keys/migration, toggle favorite, quality pref, custom M3U validate URL + merge + lỗi.
+- [ ] VIP flow: gọi API auth VTV Go (khảo sát thêm ở Task 2.10; nếu API phức tạp/OTP → cho nhập token thủ công hoặc bỏ qua, ghi rõ).
+- [ ] Tests: storage keys/migration, favorite toggle, quality pref, custom M3U validate URL + merge + lỗi, proxyBase, VIP session guard, không log token (grep).
 
-### Task B5.1: TV player (live mode mở rộng)
+### Task 2.9: TV player (live mode mở rộng)
 **Files:** `app/js/player.js`, `app/js/remote.js`, `app/js/app.js`, `scripts/verify.js`
+- [ ] `WGT_PLAYER.openTvChannel({channel, source, epgNow, channelList, index, onSwitch, onFailRefresh})`: `liveMode=true`, `liveKind='tv'`.
+- [ ] OSD: top `logo + tên kênh + TRỰC TIẾP + badge chất lượng`, bottom `Đang phát: <EPG title>`; ẩn scrubber/Next/Skip Intro; nút `Danh sách kênh` mở drawer chuyển kênh (tái dùng pattern `Chọn BLV`).
+- [ ] CH_UP/CH_DOWN (427/428): chuyển kênh kế/trước, OSD toast 2s, `close()` rồi `open()` sạch, debounce khi bấm nhanh.
+- [ ] Failover: reconnect 3 lần (1.5s/3s) → `onFailRefresh` (VTV Go re-fetch token; TV360 qua proxy; HLS chuyển nguồn kế trong `channel.sources`) → vẫn lỗi hiện `Thử lại` + `Đổi nguồn` (drawer nguồn).
+- [ ] Không lưu lịch sử/resume; Back về channel page giữ focus.
+- [ ] Tests `testTvPlayerV260`: OSD fields, CH+/CH- wrap-around, switch close-before-open, retry/reconnect, failover source, no seek/no history, back cleanup.
 
-- [ ] `WGT_PLAYER.openTvChannel({ channel, source, epgNow, channelList, index, onSwitch, onFailRefresh })` (hoặc mở rộng `openLive`): `liveMode=true`, `liveKind='tv'`.
-- [ ] OSD: top `logo + tên kênh + TRỰC TIẾP + badge chất lượng` (`#nf-osd-title` / sub), bottom `Đang phát: <EPG title>`; ẩn scrubber/Next/Skip Intro; nút `Danh sách kênh` mở drawer chuyển kênh (tái dùng drawer pattern `Chọn BLV`), nút Back.
-- [ ] CH_UP/CH_DOWN (`ChannelUp` 427 / `ChannelDown` 428): chuyển kênh kế/trước trong danh sách hiện tại, hiện toast OSD tên kênh 2s, `close()` rồi `open()` sạch; debounce khi bấm nhanh.
-- [ ] Failover: lỗi stream → reconnect 3 lần (1.5s/3s) → gọi `onFailRefresh` (VTV Go re-fetch token; HLS chuyển nguồn kế tiếp trong `channel.sources`) 1 lần → nếu vẫn lỗi hiện `Thử lại` + `Đổi nguồn` (drawer nguồn).
-- [ ] Không lưu lịch sử/resume/Continue Watching; Back về channel page giữ focus kênh/nguồn.
-- [ ] Tests `testTvPlayerV250/V260`: OSD fields, CH+/CH- wrap-around, switch closes before open, retry/reconnect, failover source, no seek/no history, back cleanup.
+### Task 2.10: VTV FHD (VIP + TV360 proxy) & 4K detect
+**Files:** `app/js/tv_api.js`, `app/js/tv_parser.js`, `app/js/player.js`, `tools/tv360_worker.js`, `scripts/verify.js`
+- [ ] Khảo sát API login VTV Go (auth/token, OTP) — nếu khả thi: `tv_api.loginVtvgo(...)`; nếu OTP phức tạp: nhập token thủ công từ trình duyệt (hướng dẫn rõ), không lưu mật khẩu.
+- [ ] Với VIP: `fetchVtvgoSource(id, {vip:true})` chọn mode 1080p (`isVip:1`); nếu token hết hạn/401 → fallback 720p + thông báo.
+- [ ] `deviceSupports4k()`: heuristic từ `webapis.systeminfo`/`getAVPlayVersion`/model (ghi rõ chưa đo TV thật); pref `4k` chỉ chọn variant 2160p khi TV hỗ trợ + nguồn có; ngược lại fallback 1080p; badge `4K`/`FHD` đúng.
+- [ ] `tools/tv360_worker.js`: Cloudflare Worker mẫu (nhận `id`, gọi get-link với Origin `https://tv360.vn`, trả `{url}`; CORS `*`; validate id số) + README hướng dẫn deploy 3 bước. Không nhúng key bí mật nào khác; key TV360 là public env trong JS của họ.
+- [ ] Tests: variant 2160p/HEVC + fallback; VIP 1080p/fallback 720p; proxy URL builder; worker logic (Node test tách hàm thuần).
 
-### Task B6: QA + Build/Sign v2.6.0 + TV checklist
-- [ ] `npm test` toàn bộ PASS (suite cũ + `testTvParserV260`, `testTvApiV260`, `testTvCatalogV260`, `testTvViewsV260`, `testTvRoutesV260`, `testTvPlayerV260`, `testTvStorageV260`); ES5 lint + CSS Chromium 47 pass.
-- [ ] Cập nhật version 2.6.0 đồng bộ; build + sign; copy Download; cập nhật `README.md`, `State.md`.
-- [ ] Preview `headless_shell`: TV hub (1080p + 720p), channel page, player OSD (nếu mô phỏng được), settings TV; kiểm 9 tab navbar 1280 không tràn.
-- [ ] Checklist TV Tizen thật: mở **Truyền hình**; VTV1–VTV10 phát được 720p; HTV1/ON Movies 1080p; Disney 1080p; EPG hiển thị đúng giờ; CH+/CH-; lỗi mạng reconnect; đổi nguồn; Back/focus; không rò timer.
-
----
-
-## 9. Pha C — FHD VIP, UHD & Ổn định → **v2.7.0** (sau khi B xong)
-
-### Task C1: VTV Go VIP 1080p (tùy chọn tài khoản user)
-- [ ] Khảo sát API đăng nhập VTV Go (`/user-core-api/v21.0/auth/...`: đăng nhập SĐT/email + OTP/password) bằng tài khoản do user cung cấp; **không** ghi credential vào repo/log.
-- [ ] Lưu phiên (token) an toàn trong localStorage có nút `Đăng xuất`; gọi lại `playback/source` để lấy mode `1080p` (`isVip:1` → `1920x1080@3650k`).
-- [ ] Hiển thị badge `FHD` cho VTV khi đăng nhập VIP; fallback 720p khi token hết hạn; thông báo rõ trong Cài đặt.
-- [ ] Tests với fixture login/playback 1080p; không log token/password (security test grep).
-
-### Task C2: Hỗ trợ 4K/UHD (nếu nguồn có)
-- [ ] Phát hiện variant `2160p`/HEVC trong master; `deviceSupports4k()` kiểm tra model/Tizen (`webapis.systeminfo` / `getAVPlayVersion` / `productType` heuristic — đo trên TV thật).
-- [ ] Preference `4K`: chỉ chọn 2160p khi TV hỗ trợ & nguồn có; ngược lại fallback 1080p; badge `4K`/`FHD` đúng.
-- [ ] Khảo sát thêm nguồn 4K công khai (test streams/kênh quốc tế) và hỗ trợ custom M3U 4K; ghi rõ nguồn nào thực sự 2160p.
-- [ ] Tests parser variant 2160p/HEVC + fallback; TV test thiết bị 4K (nếu có).
-
-### Task C3: Ổn định nguồn & tự động hoá
-- [ ] Cron/tool `tools/update_tv_catalog.js` (chạy tay hoặc CI): đọc iptv-org VN/kids mới, đối chiếu URL hiện có, đề xuất URL thay thế; không tự đẩy nếu chưa kiểm.
-- [ ] Tự động chọn nguồn dự phòng khi phát hiện nguồn chính chết (dựa health cooldown); ghi log nội bộ không chứa token.
-- [ ] Rà soát hiệu năng chuyển kênh nhanh, rò timer/abort, bộ nhớ cache.
+### Task 2.11: QA + Build/Sign v2.6.0 + preview + TV checklist
+- [ ] `npm test` toàn bộ PASS (suite cũ + TV suites); ES5 lint + CSS 47.
+- [ ] Bump `2.6.0`; build + sign; copy Download; cập nhật `README.md`, `State.md`.
+- [ ] Preview `headless_shell`: TV hub (1080p + 720p), channel page, settings TV, 9 tab navbar 1280 không tràn.
+- [ ] Checklist TV Tizen thật: VTV1–VTV10 720p; TV360 FHD (nếu proxy) hoặc VTV Go VIP 1080p; HTV1/ON Movies 1080p; Disney 1080p; EPG đúng giờ; CH+/CH-; reconnect; đổi nguồn; Back/focus; không rò timer.
+- [ ] Chạy `tools/check_tv_sources.js` → `docs/sports/TV_SOURCE_HEALTH.md`.
 
 ---
 
-## 10. Thứ tự thực thi & ước lượng
+## 9. Thứ tự thực thi & ước lượng
 
-| Pha | Nội dung | Version | Ước lượng task | Điều kiện xong |
+| Pha | Nội dung | Version | Tasks | Điều kiện xong |
 |---|---|---|---|---|
-| **A** | Thể thao đa môn + hub/match/player v2 | 2.5.0 | A0–A4 (~10 tasks) | Tests 24 cũ + suite sports mới PASS; build/sign; preview; checklist TV ghi nhận |
-| **B** | Truyền hình VTV + địa phương + cáp + Disney + EPG + custom M3U + TV player | 2.6.0 | B0–B6 (~12 tasks) | Tests TV suites PASS; 9 tab navbar không tràn; build/sign; preview; checklist TV |
-| **C** | VTV VIP 1080p + 4K detect + tool health | 2.7.0 | C1–C3 (~5 tasks) | Có tài khoản/nhu cầu user; tests + TV 4K (nếu có) |
-
-**Thứ tự đề xuất:** A → B → C. Có thể đổi B → A nếu user ưu tiên Truyền hình trước.
+| **1** | Thể thao đa môn/đa giải + lọc + live hero + poll/refresh + OSD tỷ số + nhắc trận + **Xem lại (ScoreBat + VTV Go VOD)** | **2.5.0** | 1.1–1.10 (~10) | Tests cũ + suite sports mới PASS; build/sign; preview; checklist TV ghi nhận |
+| **2** | Truyền hình: 9 tab, VTV/địa phương/cáp/Disney, EPG, yêu thích, CH+/CH-, M3U tùy chỉnh, **FHD (TV360 proxy + VTV Go VIP)**, 4K detect, TV player, health tool | **2.6.0** | 2.1–2.11 (~11) | Tests TV PASS; 9 tab không tràn; build/sign; preview; checklist TV |
 
 ---
 
-## 11. Rủi ro & phương án lùi
+## 10. Rủi ro & phương án lùi
 
-- **Nguồn IPTV public đổi/xoá:** giảm thiểu bằng catalog tĩnh + tool health-check + nhiều source/kênh + custom M3U; không phụ thuộc 1 host.
-- **VTV Go token ~4h / URL 403:** luôn re-fetch `playback/source` trước phát/reconnect; dùng `expire` để refresh sớm; lỗi 401 (login-required) → báo rõ kênh cần đăng nhập VTV Go.
-- **HTTP stream trên Tizen:** nhiều nguồn FHD/Disney là HTTP → test TV ở A0.2/B0.1; nếu bị chặn, ưu tiên nguồn HTTPS (VTV Go, TV360 qua `https://freem3u.xyz`, SCTV) và chỉ giữ kênh Disney có HTTPS (hoặc ghi rõ giới hạn).
-- **CORS M3U tùy chỉnh:** nhiều URL M3U không trả CORS → báo lỗi hướng dẫn; có thể bổ sung proxy worker ở Pha C nếu cần.
-- **9 tab trên 1280×720:** đo thực tế; nếu tràn → compact dùng label `TV`, giảm padding/font, ẩn pill nguồn.
-- **Tizen/AVPlay chưa test:** mọi kết quả curl/headless chỉ là curl-level; checklist TV là điều kiện bắt buộc trước khi gọi PASS phát hành.
-- **Bản quyền/nội dung nguồn công khai:** các stream là nguồn public trên internet, không ổn định; catalog ghi rõ nguồn + cho phép M3U riêng; không nhúng kho nội dung vào app.
+- **Nguồn IPTV public đổi/xoá:** catalog tĩnh + health tool + nhiều source/kênh + custom M3U.
+- **VTV Go token ~4h / 401:** luôn re-fetch `playback/source` trước phát/reconnect; 401 `LOGIN_REQUIRED` (SCTV15/FTV) → báo rõ cần đăng nhập.
+- **TV360 403 Origin:** chỉ dùng qua proxy (worker mẫu) hoặc bỏ; không cố gọi trực tiếp từ Tizen. Proxy chết → fallback VTV Go 720p/VIP.
+- **HTTP stream trên Tizen:** nhiều nguồn FHD/Disney là HTTP → test TV (Task 1.2); nếu bị chặn → ưu tiên HTTPS.
+- **ScoreBat iframe trong WebView Tizen:** chưa test; fallback mở trình duyệt; nếu iframe không dùng được → hiển thị danh sách highlight + nút mở ngoài (không chặn phần còn lại).
+- **VTV Go VOD VIP:** playback endpoint VOD chưa xác định (chỉ live-session + playback/source đã đo); nếu không lấy được stream VOD → chỉ hiển thị highlight ScoreBat + link mở VTV Go.
+- **Disney feed quốc tế:** không phải Disney VN, phần lớn HTTP, có thể geo-block.
+- **4K:** không có nguồn công khai; chỉ detect qua M3U riêng.
+- **Tizen/AVPlay chưa test:** mọi kết quả curl/headless chỉ là curl-level.
+- **Bản quyền:** stream public trên internet, không ổn định; ghi rõ nguồn + cho phép M3U riêng; không nhúng kho nội dung.
 
 ---
 
-## 12. Acceptance Criteria tổng
+## 11. Acceptance Criteria tổng
 
-- **Pha A:** vào Thể Thao thấy trận của nhiều môn/giải (không chỉ EPL/La Liga); lọc được môn/giải/ngày; live hero + xem ngay; trang trận tự cập nhật & re-fetch stream; player live vẫn ổn định; toàn bộ test cũ pass + suite mới; WGT 2.5.0 build/sign OK.
-- **Pha B:** Top Navbar có tab Truyền hình; xem được VTV1–VTV10 (720p VTV Go) + kênh địa phương + cáp FHD 1080p (HTV/ON/TV360) + Disney/kids 1080p; EPG hiện tại hiển thị đúng giờ; chuyển kênh CH+/CH-; đổi nguồn khi lỗi; yêu thích + chất lượng + custom M3U; WGT 2.6.0 build/sign OK.
-- **Pha C:** VTV VIP 1080p (nếu có tài khoản) + nhận diện/hiển thị 4K khi nguồn & TV hỗ trợ + tool kiểm tra nguồn.
+- **Pha 1 (v2.5.0):** vào Thể Thao thấy trận nhiều môn/giải (không chỉ EPL/La Liga); lọc môn/giải/ngày bằng D-pad; live hero + xem ngay; trang trận tự cập nhật tỷ số, re-fetch stream khi lỗi, nhắc trận; player OSD tỷ số/phút; mục **Xem lại / Highlights** hiển thị clip ScoreBat (mở overlay/mở ngoài) + row VTV Go VOD (badge VIP); toàn bộ test cũ + suite mới PASS; WGT 2.5.0 build/sign OK.
+- **Pha 2 (v2.6.0):** Top Navbar tab **Truyền hình**; xem VTV1–VTV10 720p + địa phương + cáp (HTV/ON/SCTV) + Disney/kids 1080p; **VTV FHD 1080p** qua TV360 proxy hoặc VTV Go VIP; EPG hiển thị đúng giờ; CH+/CH-; đổi nguồn khi lỗi; yêu thích + chất lượng + custom M3U + proxy setting; badge 4K khi nguồn 2160p + TV hỗ trợ; health tool chạy thật; 9 tab không tràn 1280×720; WGT 2.6.0 build/sign OK.

@@ -5,7 +5,15 @@
 - Tôn trọng `AGENTS.md` gốc; không tự hạ phạm vi (plan → code → test/build/sign thật khi được duyệt).
 - Feature `Siêu Thể Thao` là hạng mục mới (không biến thành audit tĩnh); mọi thay đổi phải kèm test thật và build/sign thật.
 
-## Kế hoạch mới (2026-12-19) — Nâng cấp Thể thao + Truyền hình (VTV, cáp, Disney, FHD/UHD)
+## Kế hoạch 2 pha (chốt theo user 2026-12-19) — Thể thao+xem lại (v2.5.0) → Truyền hình+FHD/UHD (v2.6.0)
+- **Plan 2 pha:** `docs/superpowers/plans/2026-12-19-sports-upgrade-live-tv.md` (viết lại theo yêu cầu "Tách 2 pha"): Pha 1 = Thể thao v2 + Xem lại (ScoreBat free + VTV Go VOD VIP) → 2.5.0; Pha 2 = Truyền hình (VTV/địa phương/cáp/Disney) + FHD/UHD + health tool → 2.6.0 (gộp Pha C cũ).
+- **Bổ sung đo thật 11:15–11:55** (đã ghi vào `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` §4):
+  - **TV360 VTV1 free = 1080p** (master 1920×1080 4.0/6.1Mbps H.264), HTV4/HTVC 1080p free; API `get-link` mã hóa AES-128-ECB (key từ `SHA1("eNdtOeNDeNcRyPteDsCREt#2022")` 16B đầu), nhưng **403 với Origin khác `https://tv360.vn`** → Tizen cần proxy worker nhỏ; CDN `fo-hlc.tv360.vn` phát khi có URL.
+  - **VTV Go VIP:** VTVGO PLUS 20k/30d, ONE VTV SPORT 56k/30d → 1080p; VOD thể thao LaLiga full/highlights + Ligue 1 highlights 60/60 item đều `planIDs:["vtvsport"]` (trả phí).
+  - **Xem lại free:** ScoreBat `https://www.scorebat.com/video-api/v3/` HTTP 200 CORS `*`, 50 highlight bóng đá (iframe embed; chưa test WebView TV).
+  - Keovip/Socolive không có replay; 4K công khai vẫn không có.
+
+## Kế hoạch cũ 3 pha — Nâng cấp Thể thao + Truyền hình (VTV, cáp, Disney, FHD/UHD)
 - **Pha 0 xong:** `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` — đo thật nguồn + audit thể thao.
   - Thể thao: Keovip `all.json` hôm nay **87 trận / 35+ giải/môn** (NBA 7, Conference League 7, J-League 6, CBA 5, KBL 4, Serie A 4, Bundesliga 2, La Liga 2, V-League 1, NFL/NHL/EuroLeague/MMA/tennis/volleyball…), detail NBA có BLV HLS — app v2.4.0 chỉ lọc EPL/La Liga nên bỏ phí ~97% dữ liệu.
   - Truyền hình: **VTV Go API chính thức** (`api.vtvdigital.org`, CORS `*`, không auth) — 13 kênh VTV + 8 FAST + 38 địa phương + EPG 120 kênh; playback HLS 720p free (segment 0x47 OK), mode **1080p VIP** cần login. **36 stream 1080p** VN đo được qua TV360/freem3u (HTV1–5, HTV9, HTVC, ON 14 kênh, địa phương…), SCTV2–20 720p. **Disney/kids**: 15 HLS thật, 1080p (Disney Channel PL/LA North/International HD, Disney Jr LA ×3), 576p (EMEA/Czech/Hungary/Romania/XD PL). **Không có 4K/UHD công khai** cho kênh VN/Disney; FPT Play CDN 403 token; dethich.pw chết.
