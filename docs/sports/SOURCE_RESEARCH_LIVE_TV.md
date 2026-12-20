@@ -192,3 +192,26 @@ curl -sS -H "Origin: http://localhost" https://live-api.keovip88.net/storage/liv
 - **VTV FHD 1080p:** có 2 nguồn thật — TV360 free (cần proxy do khóa Origin) + VTV Go VIP (20k–56k/30 ngày, CORS `*`). Mặc định không mua/không proxy = VTV Go 720p.
 - **Thể thao xem lại:** Keovip/Socolive không có; VTV Go VOD 1080p cần gói ONE VTV SPORT; ScoreBat miễn phí (CORS `*`) có 50 highlight bóng đá mới nhất dạng iframe.
 - **4K/UHD:** vẫn không tìm thấy nguồn công khai nào ≥2160p.
+
+---
+
+## 5. Pha 1 đã triển khai (v2.5.0, 2026-12-20) — Thể thao v2 + Xem lại
+
+### 5.1. Fixtures & quy tắc chuẩn hóa
+- Fixture sanitize trong `scripts/fixtures/sports/` (mọi token thật thay bằng `STREAM_TOKEN`):
+  - `keovip_all_multi_20261219.json` — 21 trận thật cắt từ `keo_all_today.json` (7 môn / 12 giải: EPL, La Liga, Serie A, Bundesliga, V-League, Conference League, VĐQG Nhật, NBA, CBA, EuroLeague, NFL, NHL, SV.League, LION Championship, WPT).
+  - `keovip_detail_nba.json` — detail NBA Charlotte Hornets vs Portland Trail Blazers (môn `basketball`, giải `National Basketball Association`, BLV HLS).
+  - `socolive_rooms.json` — 3 phòng JSONP `json.vnres.co/all_live_rooms.json` (không token).
+  - `scorebat_highlights.json` — 10 highlight thật (Ligue 1, Bundesliga, La Liga, Premier League, Serie A, FA Cup), `thumbnail` http(s), `embed` iframe `www.scorebat.com/embed/v/<id>/`.
+  - `vtvgo_sports_vod_fixture.json` — 2 item VOD thật (`planIDs:["vtvsport"]`, `definition:"fhd"`).
+  - `expected_epl.json` / `expected_laliga.json` — sinh lại kèm `sport`, `sportLabel`, `leagueCode`, `round`.
+- **Quy tắc suy `sport`:** ưu tiên `raw.type` (`basketball`, `tennis`, `volleyball`, `bongchuyen`, `vothuat`, `football`, `rugby`, `esport`, `hockey`…); thiếu `type` → suy từ `league.title`/`league.code` bằng bảng từ khóa (`sports_parser.js` `sportForRaw`), mặc định `other`.
+- **Quy tắc `leagueId/slug`:** `leagueIdForRawLeague` giữ `epl`/`laliga` cho tương thích v2.4.0; giải khác slug hóa từ `league.code` rồi `league.title` (bỏ dấu tiếng Việt), fallback `other`; `showcaseLeagues` trong config cung cấp tên hiển thị đẹp (NBA, Serie A, V-League…).
+- **Ngày/giờ:** mọi mốc kickoff quy đổi **GMT+7**; khóa ngày `YYYY-MM-DD` theo GMT+7; meta `days` gồm Hôm qua / Hôm nay / Ngày mai.
+
+### 5.2. Kết quả kiểm chứng
+- `npm test` → **27/27 suite PASS**, `ALL V2.5.0 VERIFICATION CHECKS PASSED` (rc=0), gồm parser/API/views/routes v2.5, live player v2, remote cuộn ngang hàng chip/thẻ, signed WGT v2.5.0.
+- Build/sign v2.5.0: `dist/AnimeVietsubTV-2.5.0.wgt` (124,571 B), `dist/AnimeVietsubTV.wgt` (131,216 B, CRYPTO PASS), `dist/AnimeVietsubTV-Tizen7Plus.wgt` (131,870 B); bản copy `/storage/emulated/0/Download/AnimeTV2.wgt` + `AnimeTV2-v2.5.0.wgt`.
+- Preview `headless_shell`: `sports-01..08-*.png` tại `/storage/emulated/0/Download/AnimeTV-Preview/` (hub 1080p/720p, highlights, VTV VOD, trang trận, overlay).
+- **Chưa test TV Tizen thật** (`[TV]`): XHR Keovip/ScoreBat/VTV trong WebView, AVPlay live + refresh URL, OSD tỷ số, iframe ScoreBat, D-pad cuộn ngang trên remote thật. Không có mục nào được gọi PASS.
+- **Chưa nối:** đăng nhập VTV Go VIP + endpoint playback VOD (Pha 2); TV360 proxy worker (Pha 2).

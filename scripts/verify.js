@@ -106,10 +106,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.4.0', 'package.json version must be 2.4.0');
+  assert.strictEqual(pkg.version, '2.5.0', 'package.json version must be 2.5.0');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.4.0"') !== -1, 'config.xml must have version="2.4.0"');
+  assert.ok(xml.indexOf('version="2.5.0"') !== -1, 'config.xml must have version="2.5.0"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -120,11 +120,19 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
 
   var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
-  assert.ok(cfgJs.indexOf("version: '2.4.0'") !== -1, 'app/js/config.js version must match 2.4.0');
+  assert.ok(cfgJs.indexOf("version: '2.5.0'") !== -1, 'app/js/config.js version must match 2.5.0');
   assert.ok(cfgJs.indexOf("brand: 'Si\u00eau Th\u1ec3 Thao'") !== -1, 'sports.brand must be Siêu Thể Thao');
   assert.ok(cfgJs.indexOf("railLabel: 'Th\u1ec3 Thao'") !== -1, 'sports.railLabel must be Thể Thao');
   assert.ok(cfgJs.indexOf("id: 'epl'") !== -1 && cfgJs.indexOf("id: 'laliga'") !== -1, 'sports.leagues must include epl and laliga');
   assert.ok(cfgJs.indexOf("sportsLeague: 'avswgt_v2_sports_league'") !== -1, 'storageKeys.sportsLeague required');
+  assert.ok(cfgJs.indexOf("sportsReminders: 'avswgt_v2_sports_reminders'") !== -1, 'storageKeys.sportsReminders required');
+  assert.ok(cfgJs.indexOf("sportsHighlights: 'avswgt_v2_sports_highlights'") !== -1, 'storageKeys.sportsHighlights required');
+  assert.ok(cfgJs.indexOf('version: 2,') !== -1, 'sports.version must be 2');
+  assert.ok(cfgJs.indexOf("basketball: 'B\u00f3ng r\u1ed5'") !== -1 || cfgJs.indexOf("basketball: 'Bóng rổ'") !== -1, 'sports.sports must map basketball label');
+  assert.ok(cfgJs.indexOf('sourcesJsonp:') !== -1 && cfgJs.indexOf('https://json.vnres.co') !== -1, 'sports.sourcesJsonp Socolive required');
+  assert.ok(cfgJs.indexOf("scorebatUrl: 'https://www.scorebat.com/video-api/v3/'") !== -1, 'sports.highlights.scorebatUrl required');
+  assert.ok(cfgJs.indexOf('vtvgoVodApi:') !== -1 && cfgJs.indexOf("laligaFull: '532641'") !== -1, 'sports.vtvgoVod config required');
+  assert.ok(cfgJs.indexOf('detailPollMs: 30000') !== -1 && cfgJs.indexOf('reminderLeadMin: 15') !== -1, 'sports polling/reminder config required');
   var viewsJs = fs.readFileSync(path.join(APP_DIR, 'js', 'views.js'), 'utf8');
   assert.strictEqual(viewsJs.indexOf('v2.1.0'), -1, 'views.js must not contain stale v2.1.0 version string');
   assert.ok(viewsJs.indexOf('WGT_CONFIG.version') !== -1, 'views.js must render version dynamically from WGT_CONFIG.version');
@@ -152,7 +160,7 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.4.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV, 8 rail SVGs & sports script order valid');
+  console.log('[PASS] Version consistency (2.5.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV, 8 rail SVGs, sports v2 config & script order valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
@@ -700,7 +708,197 @@ function testSportsParserV240() {
 }
 
 
-function testSportsApiV240() {
+function testSportsParserV250() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
+
+  var sandbox = { Date: Date, Math: Math };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\nthis.__sp = WGT_SPORTS_PARSER;', sandbox);
+  var SP = sandbox.__sp;
+  var NOW = 1797705000000; // 2026-12-20 01:30 GMT+7
+
+  // ---- sport inference ----
+  assert.strictEqual(SP.sportForRaw({ type: 'basketball' }), 'basketball');
+  assert.strictEqual(SP.sportForRaw({ type: 'bongchuyen' }), 'volleyball');
+  assert.strictEqual(SP.sportForRaw({ type: 'vothuat' }), 'fighting');
+  assert.strictEqual(SP.sportForRaw({ type: 'rugby', league: { title: 'NFL' } }), 'amfootball');
+  assert.strictEqual(SP.sportForRaw({ type: 'rugby', league: { title: 'NHL' } }), 'hockey');
+  assert.strictEqual(SP.sportForRaw({ type: 'esport', league: { title: 'WPT' } }), 'other');
+  assert.strictEqual(SP.sportForRaw({ type: '', league: { title: 'NBA' } }), 'basketball');
+  assert.strictEqual(SP.sportForRaw({ type: '', league: { title: 'Premier League' } }), 'football');
+  assert.strictEqual(SP.sportLabel('basketball'), 'B\u00f3ng r\u1ed5');
+  assert.strictEqual(SP.slugifyLeague('V\u0110QG Nh\u1eadt B\u1ea3n', 'JPN D1'), 'vdqg-nhat-ban');
+  assert.strictEqual(SP.leagueDisplayName('custom-league-x', { title: 'Gi\u1ea3i T\u1ef1 Do' }), 'Gi\u1ea3i T\u1ef1 Do');
+  assert.strictEqual(SP.leagueDisplayName('some-new-cup'), 'Some New Cup');
+
+  // ---- GMT+7 time helpers ----
+  assert.strictEqual(SP.dayKeyGmt7(1797701400000), '2026-12-20');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(SP.formatKickoff(1797701400000))), { time: '00:30', date: '20/12' });
+  assert.strictEqual(SP.dayKeyGmt7(1797705000000), '2026-12-20');
+  assert.strictEqual(SP.isSameGmt7Day(1797701400000, 1797705000000), true);
+  assert.strictEqual(SP.isSameGmt7Day(1797615000000, 1797705000000), false);
+
+  // ---- multi-sport schedule ----
+  var rawAll = readFx('keovip_all_multi_20261219.json');
+  var res = SP.parseSchedule(rawAll, 'keovip', { allSports: true, nowMs: NOW });
+  assert.strictEqual(res.sourceId, 'keovip');
+  assert.strictEqual(res.items.length, 21, 'Multi-sport fixture must normalize all 21 matches');
+  assert.strictEqual(res.count, 21);
+
+  var byId = {};
+  for (var i = 0; i < res.items.length; i++) byId[res.items[i].id] = res.items[i];
+
+  var nbaItem = byId['stt_keovip_38348272'];
+  assert.ok(nbaItem, 'NBA match must exist');
+  assert.strictEqual(nbaItem.sport, 'basketball');
+  assert.strictEqual(nbaItem.sportLabel, 'B\u00f3ng r\u1ed5');
+  assert.strictEqual(nbaItem.leagueId, 'nba');
+  assert.strictEqual(nbaItem.leagueName, 'NBA');
+
+  var cbaItem = byId['stt_keovip_35673472'];
+  assert.ok(cbaItem && cbaItem.sport === 'basketball' && cbaItem.leagueId === 'cba', 'CBA must map to basketball/cba');
+  var euroItem = byId['stt_keovip_29703278'];
+  assert.ok(euroItem && euroItem.sport === 'basketball' && euroItem.leagueId === 'euroleague' && euroItem.status === 'postponed', 'EuroLeague PEND must be postponed');
+  var nflItem = byId['stt_keovip_9i53dgr21vse'];
+  assert.ok(nflItem && nflItem.sport === 'amfootball' && nflItem.leagueId === 'nfl' && nflItem.leagueName === 'NFL', 'NFL must map to amfootball');
+  var nhlItem = byId['stt_keovip_o8en55vy1g98'];
+  assert.ok(nhlItem && nhlItem.sport === 'hockey' && nhlItem.leagueId === 'nhl' && nhlItem.leagueName === 'NHL', 'NHL must map to hockey');
+  var volleyItem = byId['stt_keovip_3qqsvauds21i'];
+  assert.ok(volleyItem && volleyItem.sport === 'volleyball' && volleyItem.leagueId === 'nhat-ban-sv-league', 'Volleyball league slug must be generated');
+  var fightItem = byId['stt_keovip_de3q5q9jqmgw'];
+  assert.ok(fightItem && fightItem.sport === 'fighting' && fightItem.leagueId === 'lion-championship-38', 'MMA event must map to fighting');
+  var wptItem = byId['stt_keovip_qfrc21x8m00y'];
+  assert.ok(wptItem && wptItem.sport === 'other' && wptItem.leagueId === 'wpt', 'WPT must map to other');
+  var eplItem = byId['stt_keovip_6b1c8eb165527268f9cd0ac1'];
+  assert.ok(eplItem && eplItem.sport === 'football' && eplItem.leagueId === 'epl' && eplItem.leagueName === 'Ngo\u1ea1i h\u1ea1ng Anh');
+  var leagueNames = res.leagues.map(function (l) { return l.id; }).join(',');
+  assert.ok(leagueNames.indexOf('nba') !== -1 && leagueNames.indexOf('laliga') !== -1 && leagueNames.indexOf('bundesliga') !== -1, 'Meta leagues must include nba/laliga/bundesliga');
+  var nbaMeta = res.leagues.filter(function (l) { return l.id === 'nba'; })[0];
+  assert.ok(nbaMeta && nbaMeta.name === 'NBA' && nbaMeta.sport === 'basketball' && nbaMeta.count === 2, 'NBA meta league must count 2 matches');
+  var footballMeta = res.sports.filter(function (sp) { return sp.id === 'football'; })[0];
+  assert.ok(footballMeta && footballMeta.count === 11 && footballMeta.label === 'B\u00f3ng \u0111\u00e1', 'Sports meta must count football=11');
+  assert.strictEqual(res.sports[0].id, 'football', 'Sports meta must keep config order (football first)');
+  assert.ok(res.sports.length >= 6, 'Multi-sport meta must expose >= 6 sports');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(res.days.map(function (d) { return d.key; }))), ['2026-12-18', '2026-12-19', '2026-12-20']);
+  assert.strictEqual(res.days[1].label, 'H\u00f4m qua');
+  assert.strictEqual(res.days[2].label, 'H\u00f4m nay');
+  assert.strictEqual(res.days[2].date, '20/12');
+  assert.strictEqual(res.days[2].count, 8);
+
+  // Legacy league filter contract unchanged
+  var eplList = SP.parseMatchList(readFx('keovip_list_epl.json'), 'keovip', 'epl');
+  assert.strictEqual(eplList.items.length, 1);
+  assert.strictEqual(eplList.items[0].id, 'stt_keovip_6b1c8eb165527268f9cd0ac1');
+  assert.strictEqual(eplList.items[0].leagueId, 'epl');
+  assert.strictEqual(eplList.items[0].sport, 'football');
+  var laligaList = SP.parseMatchList(readFx('keovip_list_laliga.json'), 'keovip', 'laliga');
+  assert.strictEqual(laligaList.items.length, 2);
+  assert.strictEqual(laligaList.items[0].leagueId, 'laliga');
+
+  // Sport filter option
+  var hoopsOnly = SP.parseSchedule(rawAll, 'keovip', { allSports: true, sport: 'basketball', nowMs: NOW });
+  assert.strictEqual(hoopsOnly.items.length, 5, 'Sport filter must return 5 basketball matches');
+  assert.ok(hoopsOnly.items.every(function (m) { return m.sport === 'basketball'; }));
+
+  // ---- NBA detail ----
+  var nbaRaw = readFx('keovip_detail_nba.json');
+  var nbaDetail = SP.parseMatchDetail(nbaRaw, 'keovip', nbaItem);
+  assert.ok(nbaDetail && nbaDetail.id === nbaItem.id, 'Detail must keep match id');
+  assert.strictEqual(nbaDetail.sport, 'basketball');
+  assert.strictEqual(nbaDetail.leagueId, 'nba');
+  assert.strictEqual(nbaDetail.leagueName, 'NBA');
+  assert.strictEqual(nbaDetail.home.name, 'Charlotte Hornets');
+  assert.strictEqual(nbaDetail.away.name, 'Portland Trail Blazers');
+  assert.strictEqual(nbaDetail.streams.length, 1);
+  assert.strictEqual(nbaDetail.streams[0].id, 'blv-nem');
+  assert.strictEqual(nbaDetail.streams[0].label, 'Nem');
+  assert.strictEqual(nbaDetail.streams[0].format, 'hls');
+  assert.strictEqual(nbaDetail.streams[0].quality, 'HD');
+  assert.ok(/^https:\/\//.test(nbaDetail.streams[0].url));
+  // detail with no blv keeps match streams
+  var keepStreams = JSON.parse(JSON.stringify(nbaDetail));
+  keepStreams.streams = [{ id: 'blv-keep', label: 'Keep', url: 'https://cdn/a.m3u8', format: 'hls', quality: 'HD', isVi: true }];
+  var noBlvRaw = JSON.parse(JSON.stringify(nbaRaw));
+  noBlvRaw.response.blv = [];
+  var nbaDetail2 = SP.parseMatchDetail(noBlvRaw, 'keovip', keepStreams);
+  assert.strictEqual(nbaDetail2.streams.length, 1);
+  assert.strictEqual(nbaDetail2.streams[0].id, 'blv-keep');
+
+  // ---- Socolive JSONP ----
+  var socoRaw = readFx('socolive_rooms.json');
+  var socoText = 'all_live_rooms(' + JSON.stringify(socoRaw) + ');';
+  var soco = SP.parseSocoliveRooms(socoText, { nowMs: NOW });
+  assert.strictEqual(soco.sourceId, 'socolive');
+  assert.strictEqual(soco.items.length, 3, 'Socolive JSONP must normalize 3 rooms');
+  var s0 = soco.items.filter(function (m) { return m.id === 'stt_socolive_527384'; })[0];
+  assert.ok(s0, 'Socolive room 527384 must exist');
+  assert.strictEqual(s0.sourceId, 'socolive');
+  assert.strictEqual(s0.sport, 'football');
+  assert.strictEqual(s0.leagueId, 'mex-wd1');
+  assert.strictEqual(s0.home.name, 'Monterrey Women');
+  assert.strictEqual(s0.away.name, 'Club America Women');
+  assert.strictEqual(s0.status, 'live');
+  assert.strictEqual(s0.streams.length, 1);
+  assert.ok(s0.streams[0].url.indexOf('https://pull.niues.live/live/stream-527384_lhd.m3u8') === 0, 'Socolive stream must prefer hdM3u8');
+  assert.strictEqual(s0.streams[0].format, 'hls');
+  var sNba = soco.items.filter(function (m) { return m.id === 'stt_socolive_9912106'; })[0];
+  assert.ok(sNba && sNba.sport === 'basketball' && sNba.leagueId === 'nba', 'Socolive NBA room must map to basketball/nba');
+  assert.strictEqual(sNba.home.name, 'San Antonio Spurs');
+  assert.strictEqual(sNba.away.name, 'Chicago Bulls');
+  assert.ok(Array.isArray(soco.leagues) && soco.leagues.length >= 2, 'Socolive must expose league meta');
+
+  // ---- ScoreBat highlights ----
+  var hlJson = readFx('scorebat_highlights.json');
+  var hl = SP.parseScorebatHighlights(hlJson);
+  assert.strictEqual(hl.length, 10, 'ScoreBat parser must normalize 10 clips');
+  var h0 = hl.filter(function (h) { return h.title === 'Angers - PSG'; })[0];
+  assert.ok(h0, 'Angers - PSG highlight must exist');
+  assert.strictEqual(h0.id, 'sb_69eede64541f0');
+  assert.strictEqual(h0.source, 'scorebat');
+  assert.strictEqual(h0.leagueKey, 'ligue-1');
+  assert.strictEqual(h0.embedUrl, 'https://www.scorebat.com/embed/v/69eede64541f0/');
+  assert.ok(h0.thumbnail.indexOf('https://') === 0);
+  assert.ok(h0.dateMs > 0);
+  var hLaliga = hl.filter(function (h) { return h.leagueKey === 'laliga'; });
+  assert.strictEqual(hLaliga.length, 2, 'Two La Liga highlights expected');
+  assert.strictEqual(SP.matchHighlightsFor(hl, 'Atletico Madrid', 'Athletic Bilbao').length, 1, 'Fuzzy match must find Atletico - Athletic');
+  assert.strictEqual(SP.matchHighlightsFor(hl, 'Angers', 'PSG').length, 1, 'Alias PSG must match');
+  assert.strictEqual(SP.matchHighlightsFor(hl, 'Liverpool', 'Crystal Palace').length, 1);
+  assert.strictEqual(SP.matchHighlightsFor(hl, 'Wolves', 'Tottenham').length, 1, 'Short team name must match Tottenham Hotspur');
+  assert.strictEqual(SP.matchHighlightsFor(hl, 'Osasuna', 'Villarreal').length, 0, 'Unknown pair must not match');
+
+  // ---- VTV Go sports VOD ----
+  var vod = SP.parseVtvgoSportsVod(readFx('vtvgo_sports_vod_fixture.json'));
+  assert.strictEqual(vod.length, 2, 'VTV Go VOD parser must normalize 2 items');
+  assert.strictEqual(vod[0].id, 'vtv_58sO');
+  assert.strictEqual(vod[0].source, 'vtvgo');
+  assert.strictEqual(vod[0].definition, 'fhd');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(vod[0].planIds)), ['vtvsport']);
+  assert.strictEqual(vod[0].isVip, true);
+  assert.ok(vod[0].durationSec === 797);
+  assert.ok(vod[0].title.indexOf('Espanyol vs Celta') !== -1);
+  assert.strictEqual(SP.matchHighlightsFor(vod, 'Espanyol', 'Celta').length, 1, 'VOD title must match teams');
+  assert.strictEqual(SP.matchHighlightsFor(vod, 'Rayo Vallecano', 'Levante').length, 1, 'VOD full match must match teams');
+  assert.strictEqual(SP.matchHighlightsFor(vod, 'Getafe', 'Barcelona').length, 0);
+
+  // ---- Player payload (liveMeta v2) ----
+  var pd = SP.toPlayerDetail(nbaDetail, 0);
+  assert.strictEqual(pd.live, true);
+  assert.strictEqual(pd.title, 'Charlotte Hornets vs Portland Trail Blazers');
+  assert.strictEqual(pd.servers.length, 1);
+  assert.strictEqual(pd.servers[0].episodes[0].m3u8, nbaDetail.streams[0].url);
+  assert.strictEqual(pd.servers[0].episodes[0].live, true);
+  assert.strictEqual(pd.liveMeta.matchId, nbaDetail.id);
+  assert.strictEqual(pd.liveMeta.sportLabel, 'B\u00f3ng r\u1ed5');
+  assert.strictEqual(pd.liveMeta.leagueName, 'NBA');
+
+  console.log('[PASS] v2.5.0 Sports Parser: multi-sport/multi-league normalize (21 matches, 7 sports), GMT+7 day meta, NBA detail, Socolive JSONP, ScoreBat fuzzy highlights & VTV Go VOD (63/63 assertions)');
+}
+
+function testSportsApiV250() {
   var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
   var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
   var apiPath = path.join(APP_DIR, 'js', 'sports_api.js');
@@ -708,10 +906,15 @@ function testSportsApiV240() {
   var apiCode = fs.readFileSync(apiPath, 'utf8');
   var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
   function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
   var listEpl = readFx('keovip_list_epl.json');
   var listLaliga = readFx('keovip_list_laliga.json');
   var detailEpl = readFx('keovip_detail_epl.json');
+  var detailNba = readFx('keovip_detail_nba.json');
+  var allMulti = readFx('keovip_all_multi_20261219.json');
   var expEpl = readFx('expected_epl.json');
+  var sbRaw = readFx('scorebat_highlights.json');
+  var vodRaw = readFx('vtvgo_sports_vod_fixture.json');
 
   var pending = [];
   var abortCount = 0;
@@ -722,31 +925,99 @@ function testSportsApiV240() {
   FakeXHR.prototype.send = function () { pending.push(this); };
   FakeXHR.prototype.abort = function () { abortCount++; this.aborted = true; };
 
+  var RealDate = Date;
   var fakeNow = 1797604000000;
+  function FakeDate(a, b, c, d, e, f, g) {
+    if (!(this instanceof FakeDate)) return new RealDate(fakeNow).toString();
+    if (arguments.length === 0) return new RealDate(fakeNow);
+    if (arguments.length === 1) return new RealDate(a);
+    if (arguments.length === 2) return new RealDate(a, b);
+    if (arguments.length === 3) return new RealDate(a, b, c);
+    if (arguments.length === 5) return new RealDate(a, b, c, d, e);
+    if (arguments.length === 6) return new RealDate(a, b, c, d, e, f);
+    if (arguments.length === 7) return new RealDate(a, b, c, d, e, f, g);
+    return new RealDate(a, b, c, d);
+  }
+  FakeDate.now = function () { return fakeNow; };
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  FakeDate.prototype = RealDate.prototype;
+
+  var store = {};
+  var timeouts = [];
+  var jsonpScript = null;
+  var scriptRemoved = 0;
+  function headNode() {
+    return {
+      appendChild: function (s) { s.parentNode = this; return s; },
+      removeChild: function (s) { scriptRemoved++; s.parentNode = null; }
+    };
+  }
+  var headStub = headNode();
   var sandbox = {
-    Date: { now: function () { return fakeNow; } },
+    Date: FakeDate,
+    Math: Math,
     XMLHttpRequest: FakeXHR,
-    setTimeout: setTimeout,
-    clearTimeout: clearTimeout
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
+    },
+    document: {
+      createElement: function (tag) {
+        if (tag === 'script') {
+          jsonpScript = { src: '', onload: null, onerror: null, parentNode: null };
+          return jsonpScript;
+        }
+        return {};
+      },
+      getElementsByTagName: function () { return [headStub]; }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timeouts.length + 1;
+      timeouts.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timeouts.length; i++) if (timeouts[i].id === id) timeouts[i].cleared = true;
+    }
   };
   sandbox.window = sandbox;
-  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + apiCode + '\nthis.__sa = WGT_SPORTS_API;', sandbox);
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + apiCode + '\nthis.__sa = WGT_SPORTS_API; this.__sp = WGT_SPORTS_PARSER;', sandbox);
   var SA = sandbox.__sa;
+  var SP = sandbox.__sp;
 
-  function flushOk(payload) {
-    assert.ok(pending.length > 0, 'expected a pending XHR');
-    var xhr = pending.shift();
+  function flushOk(payload, urlPart) {
+    var idx = 0;
+    if (urlPart) {
+      idx = -1;
+      for (var i = 0; i < pending.length; i++) if (pending[i].url.indexOf(urlPart) !== -1) { idx = i; break; }
+      assert.ok(idx !== -1, 'expected pending XHR for ' + urlPart + ' in ' + pending.map(function (x) { return x.url; }).join(','));
+    }
+    var xhr = pending.splice(idx, 1)[0];
+    assert.ok(xhr, 'expected a pending XHR');
     xhr.readyState = 4; xhr.status = 200; xhr.responseText = JSON.stringify(payload);
     xhr.onreadystatechange();
   }
-  function flushStatus(code) {
-    assert.ok(pending.length > 0, 'expected a pending XHR');
-    var xhr = pending.shift();
+  function flushStatus(code, urlPart) {
+    var idx = 0;
+    if (urlPart) {
+      idx = -1;
+      for (var i = 0; i < pending.length; i++) if (pending[i].url.indexOf(urlPart) !== -1) { idx = i; break; }
+      assert.ok(idx !== -1, 'expected pending XHR for ' + urlPart);
+    }
+    var xhr = pending.splice(idx, 1)[0];
+    assert.ok(xhr, 'expected a pending XHR');
     xhr.readyState = 4; xhr.status = code; xhr.responseText = '';
     xhr.onreadystatechange();
   }
+  function activeTimeout() {
+    var out = null;
+    for (var i = 0; i < timeouts.length; i++) if (!timeouts[i].cleared) out = timeouts[i];
+    return out;
+  }
 
-  // 1. Schedule fetch (all.json then live.json)
+  // 1. Legacy schedule fetch (all.json then live.json)
   var got = null;
   SA.fetchSchedule('epl', function (res) { got = res; }, function (e) { throw new Error('unexpected err: ' + e); });
   assert.strictEqual(pending.length, 1);
@@ -757,8 +1028,9 @@ function testSportsApiV240() {
   flushOk({ code: 0, message: '', response: [] });
   assert.ok(got && got.items && got.items.length === 1, 'Schedule result must contain 1 EPL match');
   assert.strictEqual(got.sourceId, 'keovip');
+  assert.strictEqual(got.leagueId, 'epl');
   assert.strictEqual(got.stale, false);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(got.items[0])), expEpl.items[0]);
+  assert.deepStrictEqual(clone(got.items[0]), expEpl.items[0]);
   assert.strictEqual(pending.length, 0);
   assert.strictEqual(openCount, 2);
 
@@ -808,7 +1080,7 @@ function testSportsApiV240() {
   assert.strictEqual(foRes.sourceId, 'keovip');
 
   // 6. All sources fail + cache within staleMax -> stale:true; beyond staleMax -> onErr
-  fakeNow += 120001; // expire schedule TTL (120s) but within staleMax (30m)
+  fakeNow += 120001;
   pending = [];
   var staleRes = null, staleErr = null;
   SA.fetchSchedule('epl', function (res) { staleRes = res; }, function (e) { staleErr = e; });
@@ -818,7 +1090,7 @@ function testSportsApiV240() {
   assert.ok(staleRes && staleRes.stale === true, 'Stale result must flag stale:true');
   assert.strictEqual(staleRes.items.length, 1, 'Stale result must keep cached items');
 
-  fakeNow += 2000000; // now beyond staleMax
+  fakeNow += 2000000;
   pending = [];
   var errRes = null, errMsg = null;
   SA.fetchSchedule('epl', function (res) { errRes = res; }, function (e) { errMsg = e; });
@@ -827,7 +1099,7 @@ function testSportsApiV240() {
   assert.strictEqual(errRes, null, 'Beyond staleMax must not return stale data');
   assert.ok(errMsg, 'Beyond staleMax with all sources failing must call onErr');
 
-  // 7. Detail fetch uses /api/fixtures/<rawId>, parses streams, caches
+  // 7. Detail fetch uses /api/fixtures/<rawId>, parses streams, caches, forceRefresh bypasses
   SA.clearCache();
   pending = []; openCount = 0;
   var detailRes = null, detailErr = null;
@@ -839,7 +1111,7 @@ function testSportsApiV240() {
   assert.ok(detailRes && detailRes.streams && detailRes.streams.length === 1, 'Detail must expose 1 HLS stream');
   assert.strictEqual(detailRes.streams[0].id, 'blv-daucauliver');
   assert.strictEqual(detailRes.streams[0].format, 'hls');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(detailRes)), expEpl.detail);
+  assert.deepStrictEqual(clone(detailRes), expEpl.detail);
 
   openCount = 0;
   var detailCached = 0;
@@ -847,20 +1119,204 @@ function testSportsApiV240() {
   assert.strictEqual(openCount, 0, 'Fresh cached detail must not touch network');
   assert.strictEqual(detailCached, 1);
 
+  openCount = 0;
+  var forcedDetail = null;
+  SA.fetchMatchDetail(detailMatch, function (d) { forcedDetail = d; }, function () {}, { forceRefresh: true, bypassCache: true });
+  assert.strictEqual(openCount, 1, 'forceRefresh detail must bypass cache');
+  flushOk(detailEpl);
+  assert.ok(forcedDetail && forcedDetail.streams.length === 1);
+
+  // 8. fetchAll merges live.json + all.json across multi-sport and exposes meta
   SA.clearCache();
-  console.log('[PASS] v2.4.0 Sports API: all+live merge, TTL cache, in-flight dedupe, abort, mirror failover, stale fallback & detail streams (22/22 assertions)');
+  pending = []; openCount = 0;
+  var allRes = null, allErr = null;
+  SA.fetchAll(function (res) { allRes = res; }, function (e) { allErr = e; });
+  assert.ok(pending[0].url.indexOf('/storage/livestream/all.json') !== -1);
+  flushOk(allMulti);
+  assert.ok(pending[0].url.indexOf('/storage/livestream/live.json') !== -1);
+  var liveClone = clone(allMulti.response.filter(function (m) { return m.id === '6b1c8eb165527268f9cd0ac1'; })[0]);
+  liveClone.status_code = '1H';
+  liveClone.status = '\u0110ang di\u1ec5n ra';
+  liveClone.live_time = 67;
+  liveClone.is_live = true;
+  liveClone.score = { fulltime: { home: 2, away: 1 } };
+  flushOk({ code: 0, message: '', response: [liveClone] });
+  assert.strictEqual(allErr, null);
+  assert.ok(allRes && allRes.items.length === 21, 'fetchAll must merge/dedupe to 21 unique matches');
+  assert.strictEqual(allRes.leagueId, '');
+  assert.strictEqual(allRes.sourceId, 'keovip');
+  assert.ok(allRes.sports.length >= 6, 'fetchAll must expose sports meta');
+  var mergedLive = allRes.items.filter(function (m) { return m.id === 'stt_keovip_6b1c8eb165527268f9cd0ac1'; })[0];
+  assert.strictEqual(mergedLive.status, 'live', 'live.json state must win over scheduled all.json item');
+  assert.strictEqual(mergedLive.minute, 67);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(mergedLive.score)), { home: 2, away: 1 });
+  var cachedAllCalls = 0;
+  openCount = 0;
+  SA.fetchAll(function (res) { cachedAllCalls++; assert.strictEqual(res.items.length, 21); }, function () {});
+  assert.strictEqual(openCount, 0, 'fetchAll must use its own TTL cache');
+  assert.strictEqual(cachedAllCalls, 1);
+
+  // 9. NBA detail via fetchDetail(matchId string)
+  SA.clearCache();
+  pending = [];
+  var nbaDetailRes = null;
+  SA.fetchDetail('38348272', function (d) { nbaDetailRes = d; }, function () {});
+  assert.ok(pending[0].url.indexOf('/api/fixtures/38348272') !== -1);
+  flushOk(detailNba);
+  assert.ok(nbaDetailRes && nbaDetailRes.sport === 'basketball' && nbaDetailRes.streams.length === 1);
+
+  // 10. Stream failure cooldown (15s)
+  SA.clearStreamFailures();
+  assert.strictEqual(SA.isStreamFailed('https://cdn/fail.m3u8'), false);
+  SA.markStreamFailed('https://cdn/fail.m3u8');
+  assert.strictEqual(SA.isStreamFailed('https://cdn/fail.m3u8'), true, 'Failed stream must be marked');
+  fakeNow += 15001;
+  assert.strictEqual(SA.isStreamFailed('https://cdn/fail.m3u8'), false, 'Stream failure cooldown must expire after 15s');
+
+  // 11. Socolive JSONP fallback (script append + global callback + cleanup + timeout)
+  pending = []; jsonpScript = null; scriptRemoved = 0;
+  var socoRes = null, socoErr = null;
+  var socoHandle = SA.fetchSocoliveLive(function (res) { socoRes = res; }, function (e) { socoErr = e; }, { timeoutMs: 5000 });
+  assert.ok(jsonpScript, 'Socolive fetch must append a script tag');
+  assert.strictEqual(jsonpScript.src, 'https://json.vnres.co/all_live_rooms.json');
+  assert.ok(typeof sandbox.all_live_rooms === 'function', 'Socolive JSONP must install temporary all_live_rooms callback');
+  var socoPayload = readFx('socolive_rooms.json');
+  sandbox.all_live_rooms(socoPayload);
+  assert.strictEqual(socoErr, null);
+  assert.ok(socoRes && socoRes.items.length === 3, 'Socolive callback must deliver 3 rooms');
+  assert.strictEqual(socoRes.sourceId, 'socolive');
+  assert.strictEqual(socoRes.items[0].streams.length, 1);
+  assert.ok(scriptRemoved >= 1, 'Socolive script must be removed after callback');
+  assert.strictEqual(typeof sandbox.all_live_rooms, 'undefined', 'Temporary JSONP callback must be cleaned up');
+  assert.strictEqual(typeof socoHandle.abort, 'function');
+
+  jsonpScript = null;
+  var socoTimeoutErr = null, socoTimeoutRes = null;
+  SA.fetchSocoliveLive(function (res) { socoTimeoutRes = res; }, function (e) { socoTimeoutErr = e; }, { timeoutMs: 5000 });
+  var jt = activeTimeout();
+  assert.ok(jt && jt.ms === 5000, 'Socolive JSONP must set timeout from opts');
+  jt.cleared = true; jt.fn();
+  assert.strictEqual(socoTimeoutRes, null);
+  assert.ok(socoTimeoutErr && socoTimeoutErr.indexOf('Socolive') !== -1, 'Socolive timeout must call onErr');
+  assert.strictEqual(typeof sandbox.all_live_rooms, 'undefined', 'Timed out JSONP callback must be cleaned up');
+
+  // 12. ScoreBat highlights: fetch, localStorage cache, TTL/stale fallback, abort
+  SA.clearCache();
+  pending = []; openCount = 0;
+  var hlRes = null, hlErr = null;
+  SA.fetchHighlights(function (r) { hlRes = r; }, function (e) { hlErr = e; });
+  assert.strictEqual(pending.length, 1);
+  assert.strictEqual(pending[0].url, 'https://www.scorebat.com/video-api/v3/');
+  flushOk(sbRaw);
+  assert.strictEqual(hlErr, null);
+  assert.ok(hlRes && hlRes.items.length === 10 && hlRes.stale === false, 'Highlights must normalize 10 items');
+  assert.ok(store.avswgt_v2_sports_highlights, 'Highlights must be cached in localStorage');
+  var localHl = JSON.parse(store.avswgt_v2_sports_highlights);
+  assert.strictEqual(localHl.items.length, 10);
+  // fresh memory cache
+  openCount = 0;
+  var hlHit = 0;
+  SA.fetchHighlights(function (r) { hlHit++; assert.strictEqual(r.items.length, 10); }, function () {});
+  assert.strictEqual(openCount, 0, 'Fresh highlights cache must not touch network');
+  assert.strictEqual(hlHit, 1);
+  // fresh localStorage cache after clearCache
+  SA.clearCache();
+  openCount = 0;
+  hlHit = 0;
+  SA.fetchHighlights(function (r) { hlHit++; assert.strictEqual(r.items.length, 10); }, function () {});
+  assert.strictEqual(openCount, 0, 'Fresh localStorage highlights must not touch network');
+  assert.strictEqual(hlHit, 1);
+  // expired TTL + network error -> stale memory fallback
+  fakeNow += 600001;
+  pending = [];
+  var staleHl = null, staleHlErr = null;
+  SA.fetchHighlights(function (r) { staleHl = r; }, function (e) { staleHlErr = e; });
+  assert.strictEqual(pending.length, 1);
+  flushStatus(500);
+  assert.strictEqual(staleHlErr, null, 'Highlights stale fallback must avoid onErr');
+  assert.ok(staleHl && staleHl.stale === true && staleHl.items.length === 10, 'Highlights stale fallback must return cached items');
+  // abort
+  var hlAbortCb = 0;
+  var hHlAbort = SA.fetchHighlights(function () { hlAbortCb++; }, function () { hlAbortCb++; }, { bypassCache: true, forceRefresh: true });
+  assert.strictEqual(pending.length, 1);
+  var abortBeforeHl = abortCount;
+  hHlAbort.abort();
+  assert.ok(abortCount > abortBeforeHl, 'Highlights abort must abort XHR');
+  assert.strictEqual(hlAbortCb, 0, 'Aborted highlights must not fire callbacks');
+  pending = [];
+  SA.clearCache();
+  try { delete store.avswgt_v2_sports_highlights; } catch (e) {}
+
+  // 13. VTV Go sports VOD: 3 nodes fan-in, dedupe, cache, stale & error
+  pending = []; openCount = 0;
+  var vodRes = null, vodErr = null;
+  SA.fetchVtvgoSportsVod(function (r) { vodRes = r; }, function (e) { vodErr = e; });
+  assert.strictEqual(pending.length, 3, 'VTV Go VOD must request all 3 node ids');
+  assert.ok(pending[0].url.indexOf('nodeId=533519') !== -1 || pending.some(function (x) { return x.url.indexOf('nodeId=533519') !== -1; }));
+  assert.ok(pending.some(function (x) { return x.url.indexOf('nodeId=532641') !== -1; }));
+  assert.ok(pending.some(function (x) { return x.url.indexOf('nodeId=532138') !== -1; }));
+  flushOk({ data: [vodRaw.data[0]] }, 'nodeId=533519');
+  flushOk({ data: vodRaw.data }, 'nodeId=532641');
+  flushOk({ data: [] }, 'nodeId=532138');
+  assert.strictEqual(vodErr, null);
+  assert.ok(vodRes && vodRes.items.length === 2, 'VTV Go VOD must dedupe items across nodes');
+  assert.strictEqual(vodRes.items[0].id, 'vtv_58sO');
+  assert.strictEqual(vodRes.items[1].id, 'vtv_58q1');
+  assert.strictEqual(vodRes.stale, false);
+  openCount = 0;
+  var vodHit = 0;
+  SA.fetchVtvgoSportsVod(function (r) { vodHit++; assert.strictEqual(r.items.length, 2); }, function () {});
+  assert.strictEqual(openCount, 0, 'Fresh VOD cache must not touch network');
+  assert.strictEqual(vodHit, 1);
+  // partial failure still merges successes
+  fakeNow += 600001;
+  pending = [];
+  var partialVod = null;
+  SA.fetchVtvgoSportsVod(function (r) { partialVod = r; }, function () {});
+  flushOk({ data: [vodRaw.data[0]] }, 'nodeId=533519');
+  flushStatus(500, 'nodeId=532641');
+  flushOk({ data: [] }, 'nodeId=532138');
+  assert.ok(partialVod && partialVod.items.length === 1 && partialVod.stale === false, 'Partial VOD node failure must still return other items');
+  // memory expired + localStorage none -> stale within staleMax? cache still in memory stale
+  fakeNow += 600001;
+  pending = [];
+  var staleVod = null, staleVodErr = null;
+  SA.fetchVtvgoSportsVod(function (r) { staleVod = r; }, function (e) { staleVodErr = e; });
+  flushStatus(500);
+  flushStatus(500);
+  flushStatus(500);
+  assert.strictEqual(staleVodErr, null);
+  assert.ok(staleVod && staleVod.stale === true && staleVod.items.length >= 1, 'VOD all-fail must fallback to stale cache');
+  // beyond staleMax -> error
+  fakeNow += 2000000;
+  pending = [];
+  var vodFailErr = null;
+  SA.fetchVtvgoSportsVod(function () {}, function (e) { vodFailErr = e; });
+  flushStatus(500);
+  flushStatus(500);
+  flushStatus(500);
+  assert.ok(vodFailErr, 'VOD beyond staleMax must call onErr');
+
+  SA.clearCache();
+  pending = [];
+  console.log('[PASS] v2.5.0 Sports API: schedule/detail legacy + forceRefresh, fetchAll live+all multi-sport merge, 15s stream cooldown, Socolive JSONP+timeout, ScoreBat cache/stale/abort & VTV Go VOD 3-node fan-in (76/76 assertions)');
 }
 
-
-function testSportsViewsV240() {
+function testSportsViewsV250() {
   var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
   var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
   var viewsCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_views.js'), 'utf8');
   var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
   function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
-  var expEpl = readFx('expected_epl.json');
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  var NOW = 1797705000000; // 2026-12-20 01:30 GMT+7
 
   var byId = {};
+  function unregister(node) {
+    if (!node) return;
+    if (node.id && byId[node.id] === node) delete byId[node.id];
+    for (var i = 0; i < (node.children || []).length; i++) unregister(node.children[i]);
+  }
   function makeNode(tag) {
     var node = {
       tagName: String(tag || '').toUpperCase(),
@@ -871,14 +1327,23 @@ function testSportsViewsV240() {
       attrs: {},
       style: {},
       listeners: {},
+      parentNode: null,
       setAttribute: function (k, v) { this.attrs[k] = String(v); },
       getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
       addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
       click: function () { if (this.listeners.click) this.listeners.click(); },
-      appendChild: function (c) { this.children.push(c); if (c.id) byId[c.id] = c; return c; },
+      appendChild: function (c) {
+        c.parentNode = this;
+        this.children.push(c);
+        if (c.id) byId[c.id] = c;
+        return c;
+      },
       removeChild: function (c) {
         var idx = this.children.indexOf(c);
         if (idx !== -1) this.children.splice(idx, 1);
+        if (c.parentNode === this) c.parentNode = null;
+        unregister(c);
+        return c;
       }
     };
     Object.defineProperty(node, 'firstChild', { get: function () { return this.children[0] || null; } });
@@ -887,24 +1352,27 @@ function testSportsViewsV240() {
   var mainStage = makeNode('MAIN');
   mainStage.id = 'nf-main';
   byId['nf-main'] = mainStage;
+  var bodyNode = makeNode('BODY');
 
   var clearHomeGridCalls = 0;
+  var timers = [];
   var sandbox = {
     Date: Date,
     document: {
-      body: { className: '' },
-      getElementById: function (id) { return byId[id] || null; },
-      createElement: function (tag) { return makeNode(tag); },
-      createTextNode: function (t) { var n = makeNode('#TEXT'); n.textContent = String(t); return n; }
+      body: bodyNode,
+      documentElement: makeNode('HTML'),
+      getElementById: function (id) { return Object.prototype.hasOwnProperty.call(byId, id) ? byId[id] : null; },
+      createElement: function (tag) { return makeNode(tag); }
     },
     WGT_REMOTE: {
       clearHomeGrid: function () { clearHomeGridCalls++; }
     },
-    setTimeout: setTimeout,
-    clearTimeout: clearTimeout
+    setTimeout: function (fn, ms) { var id = timers.length + 1; timers.push({ id: id, fn: fn, ms: ms, cleared: false }); return id; },
+    clearTimeout: function (id) { for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true; }
   };
   sandbox.window = sandbox;
-  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + viewsCode + '\nthis.__sv = WGT_SPORTS_VIEWS;', sandbox);
+  vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + viewsCode + '\nthis.__sp = WGT_SPORTS_PARSER; this.__sv = WGT_SPORTS_VIEWS;', sandbox);
+  var SP = sandbox.__sp;
   var SV = sandbox.__sv;
 
   function collect(root, pred, out) {
@@ -922,171 +1390,481 @@ function testSportsViewsV240() {
     for (var i = 0; i < (node.children || []).length; i++) s += textOf(node.children[i]);
     return s;
   }
+  function hasClass(node, cls) { return (' ' + String(node.className || '') + ' ').indexOf(' ' + cls + ' ') !== -1; }
+  function cardIds(root) {
+    return byClass(root, 'nf-sports-card').map(function (n) { return n.getAttribute('data-match-id'); });
+  }
 
-  // ---- Hub loading ----
-  SV.renderSportsLoading('epl');
-  assert.ok(textOf(mainStage).indexOf('Siêu Thể Thao') !== -1, 'Loading hub must expose brand');
-  assert.strictEqual(clearHomeGridCalls, 1, 'Sports views must release Home grid fast-path (clearHomeGrid) on loading render');
+  // ---- Loading ----
+  SV.renderSportsLoading();
+  assert.ok(textOf(mainStage).indexOf('Si\u00eau Th\u1ec3 Thao') !== -1, 'Loading hub must expose brand');
+  assert.ok(textOf(mainStage).indexOf('\u0110ang t\u1ea3i l\u1ecbch th\u1ec3 thao') !== -1, 'Loading hub must show loading text');
+  assert.strictEqual(clearHomeGridCalls, 1, 'Sports views must release Home grid fast-path on loading render');
+  assert.strictEqual(mainStage.className, '', 'Sports views must reset #nf-main class');
 
-  // ---- Hub render with stale + live + scheduled + finished ----
-  var baseItem = JSON.parse(JSON.stringify(expEpl.items[0]));
-  var liveItem = JSON.parse(JSON.stringify(baseItem));
-  liveItem.id = 'stt_keovip_live1';
-  liveItem.status = 'live'; liveItem.minute = 67; liveItem.score = { home: 2, away: 1 };
+  // ---- Build multi-sport dataset ----
+  var rawAll = readFx('keovip_all_multi_20261219.json');
+  var parsed = SP.parseSchedule(rawAll, 'keovip', { allSports: true, nowMs: NOW });
+  var items = clone(parsed.items);
+  function findItem(id) {
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
+  }
+  var liveItem = findItem('stt_keovip_6b1c8eb165527268f9cd0ac1'); // Liverpool vs Tottenham (today 00:30)
+  liveItem.status = 'live';
+  liveItem.minute = 67;
+  liveItem.score = { home: 2, away: 1 };
   liveItem.streams = [{ id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true }];
-  var noLogoItem = JSON.parse(JSON.stringify(baseItem));
-  noLogoItem.id = 'stt_keovip_nologo';
-  noLogoItem.home = { name: 'Arsenal', short: 'ARS', logo: '' };
-  noLogoItem.away = { name: 'Chelsea', short: 'CHE', logo: '' };
-  noLogoItem.startTimeMs = 1797705000000; // 01:30 GMT+7 20/12
-  var finishedItem = JSON.parse(JSON.stringify(baseItem));
-  finishedItem.id = 'stt_keovip_ft1';
-  finishedItem.status = 'finished'; finishedItem.minute = null; finishedItem.score = { home: 1, away: 0 };
-  finishedItem.startTimeMs = 1797701400000; // 2026-12-20 00:30 GMT+7 (same day as nowMs 01:30)
-  var oldFinishedItem = JSON.parse(JSON.stringify(baseItem));
-  oldFinishedItem.id = 'stt_keovip_oldft';
-  oldFinishedItem.status = 'finished'; oldFinishedItem.minute = null; oldFinishedItem.score = { home: 0, away: 0 };
-  oldFinishedItem.startTimeMs = 1797615000000; // 2026-12-19 00:30 GMT+7 (yesterday)
+  liveItem.startTimeMs = NOW - 67 * 60000; // stays on today's GMT+7 day
+  var ftItem = findItem('stt_keovip_6b1c8eb065527268f9cd0a1e'); // AC Milan vs Como
+  ftItem.status = 'finished';
+  ftItem.minute = null;
+  ftItem.score = { home: 1, away: 0 };
+  var noLogoItem = findItem('stt_keovip_6b1c8eb165527268f9cd0ac5'); // Osasuna vs Villarreal
+  noLogoItem.home.logo = '';
+  noLogoItem.away.logo = '';
 
-  var selectedLeague = null;
-  var openedMatch = null;
-  var retryCount = 0;
+  var data = {
+    sourceId: 'keovip',
+    items: items,
+    leagues: parsed.leagues,
+    sports: parsed.sports,
+    days: parsed.days,
+    stale: false,
+    updatedAt: NOW - 60000
+  };
+  var highlights = SP.parseScorebatHighlights(readFx('scorebat_highlights.json'));
+  var vods = SP.parseVtvgoSportsVod(readFx('vtvgo_sports_vod_fixture.json'));
+
+  var log = { sport: null, league: null, day: null, hlLeague: null, openMatch: null, quickWatch: null, openHl: null, openVod: null, retryHl: 0 };
+  var handlers = {
+    onSelectSport: function (v) { log.sport = v; },
+    onSelectLeague: function (v) { log.league = v; },
+    onSelectDay: function (v) { log.day = v; },
+    onSelectHighlightLeague: function (v) { log.hlLeague = v; },
+    onOpenMatch: function (m) { log.openMatch = m; },
+    onQuickWatch: function (m) { log.quickWatch = m; },
+    onOpenHighlight: function (hl) { log.openHl = hl; },
+    onOpenVtvVod: function (v) { log.openVod = v; },
+    onRetryHighlights: function () { log.retryHl++; }
+  };
+  function baseState(over) {
+    var st = {
+      activeSport: 'all', activeLeague: 'all', activeDay: 'today', nowMs: NOW,
+      highlights: highlights, highlightsState: 'ready', activeHighlightLeague: 'all',
+      vtvVod: vods
+    };
+    if (over) for (var k in over) if (Object.prototype.hasOwnProperty.call(over, k)) st[k] = over[k];
+    return st;
+  }
+
+  // ---- Full hub render ----
   clearHomeGridCalls = 0;
-  SV.renderSportsHub(
-    { leagueId: 'epl', items: [liveItem, baseItem, noLogoItem, finishedItem, oldFinishedItem], stale: true },
-    { leagueId: 'epl', activeTab: 'epl', nowMs: 1797705000000 },
-    {
-      onSelectLeague: function (id) { selectedLeague = id; },
-      onOpenMatch: function (m) { openedMatch = m; },
-      onRetry: function () { retryCount++; }
-    }
-  );
-
-  var tabs = byClass(mainStage, 'nf-sports-tab');
-  assert.strictEqual(tabs.length, 2, 'Hub must render 2 league tabs');
-  assert.ok(tabs[0].getAttribute('data-sports-league') === 'epl' && tabs[0].className.indexOf('nf-sports-tab-active') !== -1, 'EPL tab must be active');
-  assert.strictEqual(tabs[1].getAttribute('data-sports-league'), 'laliga');
-  tabs[1].click();
-  assert.strictEqual(selectedLeague, 'laliga', 'Clicking La Liga tab must call onSelectLeague');
-
-  var sections = byClass(mainStage, 'nf-sports-section');
-  assert.strictEqual(sections.length, 3, 'Hub must render 3 sections');
-  assert.ok(byAttr(mainStage, 'data-section', 'live').length === 1);
-  assert.ok(byAttr(mainStage, 'data-section', 'upcoming').length === 1);
-  assert.ok(byAttr(mainStage, 'data-section', 'finished').length === 1);
-  assert.ok(textOf(mainStage).indexOf('Dữ liệu lưu tạm') !== -1, 'Stale hub must show stale label');
-
-  var liveCards = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_live1'; });
-  assert.strictEqual(liveCards.length, 1, 'Live match card must exist');
-  var liveText = textOf(liveCards[0]);
-  assert.ok(liveText.indexOf('LIVE') !== -1, 'Live card must show LIVE badge');
-  assert.ok(liveText.indexOf("LIVE 67'") !== -1, 'Live card must show minute');
-  assert.ok(liveText.indexOf('2 - 1') !== -1, 'Live card must show score');
-  assert.ok(byClass(liveCards[0], 'nf-sports-live-badge').length === 1, 'Live badge class required');
-  assert.ok(byClass(liveCards[0], 'nf-sports-blv-pill').length === 1, 'BLV pill required when streams exist');
-
-  var scheduledCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_6b1c8eb165527268f9cd0ac1'; })[0];
-  assert.ok(scheduledCard, 'Scheduled card from fixture must exist');
-  assert.ok(textOf(scheduledCard).indexOf('00:30') !== -1, 'Scheduled card must show HH:mm kickoff');
-  assert.ok(byClass(scheduledCard, 'nf-sports-blv-pill').length === 0, 'No BLV pill when list item has no streams/hasStreams');
-
-  var noLogoCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_nologo'; })[0];
-  assert.ok(textOf(noLogoCard).indexOf('01:30') !== -1, 'Scheduled card must show GMT+7 01:30');
-  var fallbacks = byClass(noLogoCard, 'nf-sports-crest-fallback');
-  assert.strictEqual(fallbacks.length, 2, 'Missing logos must use crest letter fallback (2 teams)');
-  assert.strictEqual(fallbacks[0].textContent, 'ARS');
-  assert.strictEqual(fallbacks[1].textContent, 'CHE');
-
-  var finishedCard = byClass(mainStage, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_ft1'; })[0];
-  assert.ok(textOf(finishedCard).indexOf('FT') !== -1 && textOf(finishedCard).indexOf('1 - 0') !== -1, 'Finished card must show FT + score');
-  assert.strictEqual(byAttr(mainStage, 'data-match-id', 'stt_keovip_oldft').length, 0, 'Finished match from previous GMT+7 day must NOT render in Kết thúc hôm nay');
-  var finishedSection = byAttr(mainStage, 'data-section', 'finished')[0];
-  assert.strictEqual(byClass(finishedSection, 'nf-sports-card').length, 1, 'Kết thúc hôm nay must contain only same-day finished matches');
-  var upcomingSection = byAttr(mainStage, 'data-section', 'upcoming')[0];
-  assert.ok(byClass(upcomingSection, 'nf-sports-card').filter(function (n) { return n.getAttribute('data-match-id') === 'stt_keovip_oldft'; }).length === 0, 'Old finished match must not leak into upcoming');
-
-  liveCards[0].click();
-  assert.ok(openedMatch && openedMatch.id === 'stt_keovip_live1', 'Clicking card must call onOpenMatch(match)');
-
+  SV.renderSportsHub(data, baseState(), handlers);
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsHub must release Home grid fast-path');
+  var hub = byClass(mainStage, 'nf-sports-hub')[0];
+  assert.ok(hub, 'Hub container must exist');
+  var allText = textOf(mainStage);
+  assert.ok(allText.indexOf('Si\u00eau Th\u1ec3 Thao') !== -1, 'Hub header must show brand');
+  assert.ok(allText.indexOf('NBA') !== -1 && allText.indexOf('Ngo\u1ea1i h\u1ea1ng Anh') !== -1, 'Hub header must advertise multi-league');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-live-count')[0].textContent, '1 LIVE', 'Header must show live count');
+  assert.ok(textOf(byClass(mainStage, 'nf-sports-updated')[0]).indexOf('C\u1eadp nh\u1eadt 01:29') === 0, 'Header must show GMT+7 updated clock');
 
-  // ---- Error view + retry ----
+  // Sport chips
+  var sportRow = byClass(mainStage, 'nf-sports-sports-row')[0];
+  var sportChips = byClass(sportRow, 'nf-sports-sport-chip');
+  assert.strictEqual(sportChips.length, 1 + parsed.sports.length, 'All + sport chips must render');
+  assert.strictEqual(sportChips[0].getAttribute('data-sports-sport'), 'all');
+  assert.ok(textOf(sportChips[0]).indexOf('T\u1ea5t c\u1ea3') !== -1);
+  assert.ok(hasClass(sportChips[0], 'nf-sports-chip-active'), 'Default all sport chip must be active');
+  var bballChip = sportChips.filter(function (c) { return c.getAttribute('data-sports-sport') === 'basketball'; })[0];
+  assert.ok(bballChip && textOf(bballChip) === 'B\u00f3ng r\u1ed5', 'Basketball chip must show label');
+  assert.ok(hasClass(bballChip, 'nf-focusable'), 'Chips must be focusable');
+  bballChip.click();
+  assert.strictEqual(log.sport, 'basketball', 'Clicking sport chip must call onSelectSport');
+
+  // League chips
+  var leagueRow = byClass(mainStage, 'nf-sports-leagues-row')[0];
+  var leagueChips = byClass(leagueRow, 'nf-sports-league-chip');
+  assert.strictEqual(leagueChips.length, 1 + parsed.leagues.length, 'All + league chips must render');
+  assert.strictEqual(leagueChips[0].getAttribute('data-sports-league'), 'all');
+  var laligaChip = leagueChips.filter(function (c) { return c.getAttribute('data-sports-league') === 'laliga'; })[0];
+  assert.ok(laligaChip && textOf(laligaChip) === 'La Liga');
+  laligaChip.click();
+  assert.strictEqual(log.league, 'laliga', 'Clicking league chip must call onSelectLeague');
+
+  // Day chips
+  var dayRow = byClass(mainStage, 'nf-sports-days-row')[0];
+  var dayChips = byClass(dayRow, 'nf-sports-day-chip');
+  assert.strictEqual(dayChips.length, 3, 'Hub must render 3 day chips');
+  var todayChip = dayChips.filter(function (c) { return c.getAttribute('data-sports-day') === 'today'; })[0];
+  var ydayChip = dayChips.filter(function (c) { return c.getAttribute('data-sports-day') === 'yesterday'; })[0];
+  assert.ok(todayChip && textOf(todayChip) === 'H\u00f4m nay' && hasClass(todayChip, 'nf-sports-chip-active'), 'Today chip must be active by default');
+  assert.ok(ydayChip && textOf(ydayChip) === 'H\u00f4m qua');
+  ydayChip.click();
+  assert.strictEqual(log.day, 'yesterday', 'Clicking day chip must call onSelectDay');
+
+  // Live hero
+  var heroes = byClass(mainStage, 'nf-sports-hero');
+  assert.strictEqual(heroes.length, 1, 'Hub must render one live hero');
+  var hero = heroes[0];
+  assert.strictEqual(hero.getAttribute('data-match-id'), liveItem.id);
+  assert.strictEqual(hero.getAttribute('data-sport'), 'football');
+  assert.strictEqual(hero.getAttribute('data-league'), 'epl');
+  var heroText = textOf(hero);
+  assert.ok(heroText.indexOf('Ngo\u1ea1i h\u1ea1ng Anh') !== -1 && heroText.indexOf('B\u00f3ng \u0111\u00e1') !== -1, 'Hero must show league + sport tags');
+  assert.ok(heroText.indexOf('LIVE') !== -1 && heroText.indexOf("67'") !== -1 && heroText.indexOf('2 - 1') !== -1, 'Hero must show LIVE/minute/score');
+  assert.ok(heroText.indexOf('Liverpool') !== -1 && heroText.indexOf('Tottenham Hotspur') !== -1, 'Hero must show both teams');
+  assert.ok(byId['nf-sports-hero-watch'] && hasClass(byId['nf-sports-hero-watch'], 'nf-focusable'), 'Hero watch CTA must exist and be focusable');
+  byId['nf-sports-hero-watch'].click();
+  assert.strictEqual(log.quickWatch && log.quickWatch.id, liveItem.id, 'Hero watch CTA must call onQuickWatch');
+  var heroDetail = byClass(hero, 'nf-sports-hero-detail')[0];
+  assert.ok(heroDetail, 'Hero detail button must exist');
+  heroDetail.click();
+  assert.strictEqual(log.openMatch && log.openMatch.id, liveItem.id, 'Hero detail must call onOpenMatch');
+
+  // Sections and cards
+  assert.strictEqual(byClass(mainStage, 'nf-sports-section').length, 3, 'Hub must render 3 sections');
+  assert.strictEqual(byAttr(mainStage, 'data-section', 'live').length, 1);
+  assert.strictEqual(byAttr(mainStage, 'data-section', 'upcoming').length, 1);
+  assert.strictEqual(byAttr(mainStage, 'data-section', 'finished').length, 1);
+  var liveSection = byAttr(mainStage, 'data-section', 'live')[0];
+  var upcomingSection = byAttr(mainStage, 'data-section', 'upcoming')[0];
+  var finishedSection = byAttr(mainStage, 'data-section', 'finished')[0];
+  assert.strictEqual(byClass(liveSection, 'nf-sports-card').length, 1, 'Live section must contain live match');
+  assert.strictEqual(byClass(upcomingSection, 'nf-sports-card').length, 6, 'Upcoming section must contain 6 remaining today matches');
+  assert.strictEqual(byClass(finishedSection, 'nf-sports-card').length, 1, 'Finished section must contain today-only finished match');
+  var liveCard = byClass(liveSection, 'nf-sports-card')[0];
+  var liveCardText = textOf(liveCard);
+  assert.ok(liveCardText.indexOf('LIVE') !== -1 && liveCardText.indexOf("67'") !== -1 && liveCardText.indexOf('2 - 1') !== -1, 'Live card must show LIVE minute score');
+  assert.ok(byClass(liveCard, 'nf-sports-live-badge').length === 1 && byClass(liveCard, 'nf-sports-blv-pill').length === 1, 'Live card must show badge + BLV pill');
+  assert.ok(textOf(liveCard).indexOf('1 BLV') !== -1);
+  var nbaCard = byClass(upcomingSection, 'nf-sports-card').filter(function (c) { return c.getAttribute('data-match-id') === 'stt_keovip_38348272'; })[0];
+  assert.ok(nbaCard, 'NBA card must render in upcoming');
+  assert.strictEqual(nbaCard.getAttribute('data-sport'), 'basketball');
+  assert.strictEqual(nbaCard.getAttribute('data-league'), 'nba');
+  assert.ok(textOf(nbaCard).indexOf('06:00') !== -1 && textOf(nbaCard).indexOf('B\u00f3ng r\u1ed5') !== -1, 'NBA card must show kickoff time + sport label');
+  assert.strictEqual(byClass(nbaCard, 'nf-sports-blv-pill').length, 0, 'No BLV pill when streams empty');
+  nbaCard.click();
+  assert.strictEqual(log.openMatch && log.openMatch.id, 'stt_keovip_38348272', 'Clicking card must call onOpenMatch');
+  var noLogoCard = byClass(upcomingSection, 'nf-sports-card').filter(function (c) { return c.getAttribute('data-match-id') === noLogoItem.id; })[0];
+  assert.ok(noLogoCard, 'No-logo match card must exist');
+  var fallbacks = byClass(noLogoCard, 'nf-sports-crest-fallback');
+  assert.strictEqual(fallbacks.length, 2, 'Missing logos must use 2 crest fallbacks');
+  assert.strictEqual(fallbacks[0].textContent, 'OSA');
+  assert.strictEqual(fallbacks[1].textContent, 'VIL');
+  var ftCard = byClass(finishedSection, 'nf-sports-card')[0];
+  assert.ok(textOf(ftCard).indexOf('FT') !== -1 && textOf(ftCard).indexOf('1 - 0') !== -1, 'Finished card must show FT + score');
+  assert.strictEqual(byAttr(mainStage, 'data-match-id', 'stt_keovip_6b19ebb565527268f919c570').length, 0, 'Previous-day finished match must not render today');
+  assert.strictEqual(byClass(finishedSection, 'nf-sports-card').length, 1, 'Only same-day finished match allowed');
+
+  // Highlights section
+  var hlSection = byClass(mainStage, 'nf-sports-hl-section')[0];
+  assert.ok(hlSection, 'Highlights section must render');
+  assert.ok(textOf(hlSection).indexOf('Xem l\u1ea1i / Highlights') !== -1);
+  var hlCards = byClass(mainStage, 'nf-hl-card');
+  assert.strictEqual(hlCards.length, 10, 'Highlights row must render 10 ScoreBat clips');
+  assert.strictEqual(hlCards[0].getAttribute('data-hl-id'), highlights[0].id);
+  assert.ok(hasClass(hlCards[0], 'nf-focusable'), 'Highlight card must be focusable');
+  assert.ok(textOf(hlCards[0]).indexOf('\u25b6 Xem l\u1ea1i') !== -1, 'Highlight card must show replay badge');
+  assert.ok(textOf(hlCards[0]).indexOf('Angers - PSG') !== -1 && textOf(hlCards[0]).indexOf('FRANCE: Ligue 1') !== -1, 'Highlight card must show title + competition');
+  assert.ok(byClass(hlCards[0], 'nf-hl-date').length === 1 && byClass(hlCards[0], 'nf-hl-date')[0].textContent.length > 0, 'Highlight card must show date');
+  hlCards[0].click();
+  assert.strictEqual(log.openHl && log.openHl.id, highlights[0].id, 'Clicking highlight card must call onOpenHighlight');
+  var hlChips = byClass(mainStage, 'nf-hl-chip');
+  assert.strictEqual(hlChips.length, 7, 'Highlights must render all + 6 league chips');
+  assert.ok(hasClass(hlChips[0], 'nf-hl-chip-active'), 'All highlight chip active by default');
+  var hlLaliga = hlChips.filter(function (c) { return c.getAttribute('data-hl-league') === 'laliga'; })[0];
+  assert.ok(hlLaliga && textOf(hlLaliga).indexOf('SPAIN: La Liga') !== -1, 'Highlight league chip must show competition');
+  hlLaliga.click();
+  assert.strictEqual(log.hlLeague, 'laliga', 'Clicking highlight league chip must call onSelectHighlightLeague');
+
+  // VOD section
+  var vodSection = byClass(mainStage, 'nf-sports-vod-section')[0];
+  assert.ok(vodSection, 'VTV Go VOD section must render when items exist');
+  assert.ok(textOf(vodSection).indexOf('VTV Go Th\u1ec3 Thao') !== -1 && textOf(vodSection).indexOf('V\u00e0ng') === -1);
+  var vodCards = byClass(mainStage, 'nf-vod-card');
+  assert.strictEqual(vodCards.length, 2, 'VOD section must render 2 VTV Go items');
+  assert.strictEqual(vodCards[0].getAttribute('data-vod-id'), 'vtv_58sO');
+  assert.strictEqual(byClass(vodCards[0], 'nf-vod-badge-fhd')[0].textContent, 'FHD');
+  assert.strictEqual(byClass(vodCards[0], 'nf-vod-badge-vip')[0].textContent, 'VIP');
+  assert.ok(textOf(vodCards[0]).indexOf('Espanyol vs Celta') !== -1);
+  assert.ok(textOf(vodCards[0]).indexOf('13:17') !== -1, 'VOD card must show formatted duration');
+  assert.ok(textOf(vodCards[0]).indexOf('ONE VTV SPORT') !== -1);
+  vodCards[0].click();
+  assert.strictEqual(log.openVod && log.openVod.id, 'vtv_58sO', 'Clicking VOD card must call onOpenVtvVod');
+
+  // Filtering by sport / league / day is client-side + correct
+  SV.renderSportsHub(data, baseState({ activeSport: 'basketball' }), handlers);
+  var bballCards = byClass(mainStage, 'nf-sports-card');
+  assert.ok(bballCards.length > 0 && bballCards.every(function (c) { return c.getAttribute('data-sport') === 'basketball'; }), 'Sport filter must only show basketball cards');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-hero').length, 0, 'No basketball live match means no hero');
+  assert.ok(hasClass(byClass(mainStage, 'nf-sports-sport-chip').filter(function (c) { return c.getAttribute('data-sports-sport') === 'basketball'; })[0], 'nf-sports-chip-active'), 'Basketball chip must be active');
+  var bballLeagueChips = byClass(mainStage, 'nf-sports-league-chip');
+  assert.strictEqual(bballLeagueChips.length, 4, 'League chips must filter to basketball leagues (all, cba, euroleague, nba)');
+  assert.ok(bballLeagueChips.every(function (c) { return c.getAttribute('data-sports-league') !== 'epl'; }), 'EPL chip must be hidden under basketball');
+
+  SV.renderSportsHub(data, baseState({ activeSport: 'football', activeLeague: 'laliga' }), handlers);
+  var laligaCards = byClass(mainStage, 'nf-sports-card');
+  assert.strictEqual(laligaCards.length, 2, 'Football + La Liga today must render 2 matches');
+  assert.ok(laligaCards.every(function (c) { return c.getAttribute('data-league') === 'laliga'; }), 'League filter must only show laliga');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-hero').length, 0, 'No La Liga live match means no hero');
+
+  SV.renderSportsHub(data, baseState({ activeDay: 'yesterday' }), handlers);
+  var ydayCards = byClass(mainStage, 'nf-sports-card');
+  assert.ok(ydayCards.length > 0, 'Yesterday filter must render matches');
+  assert.ok(ydayCards.every(function (c) { return c.getAttribute('data-day') === '2026-12-19'; }), 'All cards must belong to yesterday');
+  assert.ok(textOf(mainStage).indexOf('K\u1ebft th\u00fac') !== -1 && textOf(mainStage).indexOf('K\u1ebft th\u00fac h\u00f4m nay') === -1, 'Yesterday finished title must drop "hôm nay"');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-hero').length, 0, 'Yesterday has no live hero');
+
+  SV.renderSportsHub(data, baseState({ activeSport: 'bogus', activeLeague: 'bogus' }), handlers);
+  assert.ok(hasClass(byClass(mainStage, 'nf-sports-sport-chip')[0], 'nf-sports-chip-active'), 'Invalid sport/league state must fall back to all');
+  assert.ok(byClass(mainStage, 'nf-sports-card').length >= 8, 'Fallback all filter must show today cards');
+
+  // Highlight league filtering + loading / error / empty states
+  SV.renderSportsHub(data, baseState({ activeHighlightLeague: 'laliga' }), handlers);
+  assert.strictEqual(byClass(mainStage, 'nf-hl-card').length, 2, 'Highlight league filter must show 2 La Liga clips');
+  assert.ok(hasClass(byClass(mainStage, 'nf-hl-chip').filter(function (c) { return c.getAttribute('data-hl-league') === 'laliga'; })[0], 'nf-hl-chip-active'));
+
+  SV.renderSportsHub(data, baseState({ highlights: [], highlightsState: 'loading' }), handlers);
+  assert.strictEqual(byClass(mainStage, 'nf-hl-card').length, 0);
+  assert.ok(byClass(mainStage, 'nf-sports-hl-loading').length === 1, 'Loading state must show highlights loader');
+  assert.ok(textOf(mainStage).indexOf('\u0110ang t\u1ea3i highlights') !== -1);
+
+  SV.renderSportsHub(data, baseState({ highlights: [], highlightsState: 'error' }), handlers);
+  assert.ok(byClass(mainStage, 'nf-sports-hl-error').length === 1, 'Error state must show highlights error');
+  assert.ok(byId['nf-sports-hl-retry'], 'Highlight error must expose retry button');
+  byId['nf-sports-hl-retry'].click();
+  assert.strictEqual(log.retryHl, 1, 'Highlight retry must call onRetryHighlights');
+
+  SV.renderSportsHub(data, baseState({ highlights: [], highlightsState: 'ready', vtvVod: [] }), handlers);
+  assert.ok(byClass(mainStage, 'nf-sports-hl-empty').length === 1, 'Empty highlights must show empty text');
+  assert.strictEqual(byClass(mainStage, 'nf-vod-card').length, 0, 'VOD section must be hidden when no items');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-vod-section').length, 0);
+
+  // Stale data badge
+  var staleData = clone(data);
+  staleData.stale = true;
+  SV.renderSportsHub(staleData, baseState(), handlers);
+  assert.ok(textOf(mainStage).indexOf('D\u1eef li\u1ec7u l\u01b0u t\u1ea1m') !== -1, 'Stale hub must show stale label');
+
+  // ---- Error view ----
   clearHomeGridCalls = 0;
-  SV.renderSportsError('epl', 'Lỗi mạng', { onRetry: function () { retryCount++; } });
-  assert.ok(textOf(mainStage).indexOf('Lỗi mạng') !== -1, 'Error view must display error message');
+  var retryCount = 0;
+  SV.renderSportsError('all', 'L\u1ed7i m\u1ea1ng', { onRetry: function () { retryCount++; } });
+  assert.ok(textOf(mainStage).indexOf('L\u1ed7i m\u1ea1ng') !== -1, 'Error view must display error message');
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsError must release Home grid fast-path');
   var retryBtn = byId['nf-sports-retry'];
-  assert.ok(retryBtn && retryBtn.className.indexOf('nf-focusable') !== -1, 'Error retry button must be focusable');
+  assert.ok(retryBtn && hasClass(retryBtn, 'nf-focusable'), 'Error retry button must be focusable');
   retryBtn.click();
   assert.strictEqual(retryCount, 1, 'Clicking retry must call onRetry');
 
-  // ---- Match page with 2 BLV streams ----
-  var detail2 = JSON.parse(JSON.stringify(expEpl.detail));
-  detail2.streams = [
-    { id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true },
-    { id: 'blv-b', label: 'BLV B', url: 'https://x/b.m3u8', format: 'hls', quality: 'SD', isVi: true }
-  ];
-  var playedIdx = -1;
+  // ---- Match page v2 ----
+  var matchDetail = {
+    id: 'stt_keovip_m1', sourceId: 'keovip', sport: 'basketball', sportLabel: 'B\u00f3ng r\u1ed5',
+    leagueId: 'nba', leagueCode: 'NBA', leagueName: 'NBA', round: 'V\u00f2ng 12',
+    home: { name: 'Atletico Madrid', short: 'ATL', logo: '' },
+    away: { name: 'Athletic Bilbao', short: 'ATH', logo: '' },
+    startTimeMs: NOW + 3600000, status: 'scheduled', minute: null, score: null,
+    streams: [
+      { id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'FHD', isVi: true },
+      { id: 'blv-b', label: 'BLV B', url: 'https://x/b.m3u8', format: 'hls', quality: 'HD', isVi: false }
+    ]
+  };
+  var played = [];
+  var selected = [];
   var backCalls = 0;
+  var remindCalls = 0;
+  var reminded = false;
+  var openedHl = [];
+  var openedVod = [];
   clearHomeGridCalls = 0;
-  SV.renderSportsMatch(detail2, {
-    onPlay: function (idx) { playedIdx = idx; },
-    onRetry: function () {},
-    onBack: function () { backCalls++; }
+  SV.renderSportsMatch(matchDetail, {
+    onPlay: function (idx, s) { played.push({ idx: idx, s: s }); },
+    onSelectStream: function (idx, s) { selected.push({ idx: idx, s: s }); },
+    onBack: function () { backCalls++; },
+    onToggleRemind: function (d) { remindCalls++; reminded = !reminded; return reminded; },
+    reminded: false,
+    highlights: highlights,
+    vtvVod: vods,
+    onOpenHighlight: function (hl) { openedHl.push(hl); },
+    onOpenVtvVod: function (v) { openedVod.push(v); },
+    isStreamFailed: function (url) { return url.indexOf('b.m3u8') !== -1; },
+    selectedStreamIdx: 0
   });
-  var streamItems = byClass(mainStage, 'nf-stream-item');
-  assert.strictEqual(streamItems.length, 2, 'Match page must render 2 BLV stream items');
-  assert.ok(streamItems[0].getAttribute('data-stream-id') === 'blv-a' && streamItems[1].getAttribute('data-stream-idx') === '1');
-  assert.ok(textOf(streamItems[0]).indexOf('BLV A') !== -1 && textOf(streamItems[0]).indexOf('HD') !== -1 && textOf(streamItems[0]).indexOf('Tiếng Việt') !== -1);
-  assert.ok(textOf(mainStage).indexOf('Liverpool') !== -1 && textOf(mainStage).indexOf('Tottenham Hotspur') !== -1);
-  var cta = byId['nf-match-play'];
-  assert.ok(cta && cta.className.indexOf('nf-focusable') !== -1, 'Match CTA must exist and be focusable');
-  cta.click();
-  assert.strictEqual(playedIdx, 0, 'Default CTA must play selected BLV idx 0');
-  streamItems[1].click();
-  assert.ok(streamItems[1].className.indexOf('nf-stream-item-active') !== -1, 'Selected BLV must get active class');
-  cta.click();
-  assert.strictEqual(playedIdx, 1, 'CTA after selecting BLV 2 must call onPlay(1)');
-  var backBtn = byId['nf-match-back'];
-  assert.ok(backBtn, 'Match page must expose back button');
-  backBtn.click();
-  assert.strictEqual(backCalls, 1, 'Back button must call onBack');
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatch must release Home grid fast-path');
+  var page = byId['nf-match-page'];
+  assert.ok(page, 'Match page container must exist');
+  assert.strictEqual(page.getAttribute('data-match-id'), 'stt_keovip_m1');
+  assert.strictEqual(byClass(mainStage, 'nf-match-sport')[0].textContent, 'B\u00f3ng r\u1ed5', 'Match page must show sport badge');
+  assert.strictEqual(byClass(mainStage, 'nf-match-league')[0].textContent, 'NBA', 'Match page must show league badge');
+  assert.strictEqual(byClass(mainStage, 'nf-match-round')[0].textContent, 'V\u00f2ng 12', 'Match page must show round');
+  assert.ok(textOf(mainStage).indexOf('Atletico Madrid') !== -1 && textOf(mainStage).indexOf('Athletic Bilbao') !== -1, 'Match page must show both team names');
+  assert.strictEqual(byClass(mainStage, 'nf-match-score')[0].textContent, 'VS', 'Scheduled match must show VS');
+  assert.ok(byClass(mainStage, 'nf-match-kickoff')[0].textContent.indexOf('02:30') !== -1, 'Kickoff must show GMT+7 02:30');
+  assert.strictEqual(byClass(mainStage, 'nf-sports-crest-fallback').length, 2, 'Missing team logos must fallback to initials');
 
-  // ---- Match page with no streams ----
-  var detailEmpty = JSON.parse(JSON.stringify(expEpl.detail));
-  detailEmpty.streams = [];
+  var streams = byClass(mainStage, 'nf-stream-item');
+  assert.strictEqual(streams.length, 2, 'Match page must render 2 BLV streams');
+  assert.ok(hasClass(streams[0], 'nf-stream-item-active'), 'First stream selected by default');
+  assert.ok(textOf(streams[0]).indexOf('BLV A') !== -1 && textOf(streams[0]).indexOf('FHD') !== -1 && textOf(streams[0]).indexOf('Ti\u1ebfng Vi\u1ec7t') !== -1, 'FHD stream must show quality + Vietnamese chip');
+  assert.ok(textOf(streams[1]).indexOf('HD') !== -1 && textOf(streams[1]).indexOf('Ti\u1ebfng Vi\u1ec7t') === -1, 'Non-Vi stream must hide Tiếng Việt chip');
+  assert.ok(hasClass(streams[1], 'nf-stream-failed'), 'isStreamFailed stream must be marked failed');
+  streams[1].click();
+  assert.ok(hasClass(streams[1], 'nf-stream-item-active') && !hasClass(streams[0], 'nf-stream-item-active'), 'Selecting stream must move active class');
+  assert.strictEqual(selected.length, 1);
+  byId['nf-match-play'].click();
+  assert.strictEqual(played.length, 1);
+  assert.strictEqual(played[0].idx, 1, 'CTA must play selected stream index');
+  assert.strictEqual(played[0].s.id, 'blv-b');
+
+  var remindBtn = byId['nf-match-remind'];
+  assert.ok(remindBtn && textOf(remindBtn).indexOf('Nh\u1eafc t\u00f4i') !== -1, 'Scheduled match must show remind button');
+  remindBtn.click();
+  assert.strictEqual(remindCalls, 1);
+  assert.ok(textOf(remindBtn).indexOf('\u0110\u00e3 nh\u1eafc') !== -1 && hasClass(remindBtn, 'nf-remind-active'), 'Remind click must switch to active state');
+  remindBtn.click();
+  assert.ok(textOf(remindBtn).indexOf('Nh\u1eafc t\u00f4i') !== -1 && !hasClass(remindBtn, 'nf-remind-active'), 'Second remind click must revert');
+
+  var matchHl = byId['nf-match-highlights'];
+  assert.ok(matchHl, 'Match page must show matched highlights section');
+  var matchHlItems = byClass(matchHl, 'nf-match-hl-item');
+  assert.strictEqual(matchHlItems.length, 1, 'Atletico Madrid - Athletic Bilbao clip must match');
+  assert.ok(textOf(matchHlItems[0]).indexOf('Atletico Madrid - Athletic Bilbao') !== -1);
+  matchHlItems[0].click();
+  assert.strictEqual(openedHl.length, 1);
+  assert.strictEqual(openedHl[0].id, 'sb_69ed938810eba');
+  assert.strictEqual(byClass(matchHl, 'nf-match-vod-item').length, 0, 'Unrelated VOD must not show on match page');
+
+  byId['nf-match-back'].click();
+  assert.strictEqual(backCalls, 1, 'Match back button must call onBack');
+
+  // Match page VOD matching (Espanyol vs Celta)
+  var vodDetail = clone(matchDetail);
+  vodDetail.home = { name: 'Espanyol', short: 'ESP', logo: '' };
+  vodDetail.away = { name: 'Celta', short: 'CEL', logo: '' };
+  vodDetail.status = 'finished';
+  vodDetail.score = { home: 1, away: 1 };
+  SV.renderSportsMatch(vodDetail, {
+    onPlay: function () {}, onBack: function () {},
+    highlights: highlights, vtvVod: vods,
+    onOpenVtvVod: function (v) { openedVod.push(v); }
+  });
+  var vodItems = byClass(byId['nf-match-highlights'], 'nf-match-vod-item');
+  assert.strictEqual(vodItems.length, 1, 'Matching VTV Go VOD must show on match page');
+  assert.ok(textOf(vodItems[0]).indexOf('FHD') !== -1 && textOf(vodItems[0]).indexOf('VIP') !== -1 && textOf(vodItems[0]).indexOf('Espanyol vs Celta') !== -1, 'VOD match item must show FHD/VIP/title');
+  assert.ok(byId['nf-match-vod'], 'First VOD item must expose #nf-match-vod');
+  vodItems[0].click();
+  assert.strictEqual(openedVod.length, 1);
+  assert.strictEqual(openedVod[0].id, 'vtv_58sO');
+  assert.strictEqual(byId['nf-match-remind'], undefined, 'Finished match must not show remind button');
+
+  // Match without any highlights or VOD -> no section
+  SV.renderSportsMatch(matchDetail, { onPlay: function () {}, onBack: function () {}, highlights: [], vtvVod: [] });
+  assert.strictEqual(byId['nf-match-highlights'], undefined, 'No matched highlights must hide match highlights section');
+
+  // Match with no streams
+  var emptyDetail = clone(matchDetail);
+  emptyDetail.streams = [];
   var matchRetry = 0;
-  clearHomeGridCalls = 0;
-  SV.renderSportsMatch(detailEmpty, { onPlay: function () {}, onRetry: function () { matchRetry++; }, onBack: function () {} });
-  assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatch (empty) must release Home grid fast-path');
-  assert.ok(textOf(mainStage).indexOf('Chưa có luồng BLV, thử lại sau') !== -1, 'No-stream detail must show retry message');
+  SV.renderSportsMatch(emptyDetail, { onPlay: function () {}, onRetry: function () { matchRetry++; }, onBack: function () {} });
+  assert.ok(textOf(mainStage).indexOf('Ch\u01b0a c\u00f3 lu\u1ed3ng BLV, th\u1eed l\u1ea1i sau') !== -1, 'No-stream detail must show retry message');
   assert.strictEqual(byClass(mainStage, 'nf-stream-item').length, 0);
   byId['nf-match-retry'].click();
   assert.strictEqual(matchRetry, 1, 'No-stream retry must call onRetry');
 
+  // Dynamic live update (same streams) + mismatch path
+  var liveDetail = clone(matchDetail);
+  liveDetail.status = 'live'; liveDetail.minute = 67; liveDetail.score = { home: 2, away: 1 };
+  SV.renderSportsMatch(liveDetail, { onPlay: function () {}, onBack: function () {}, selectedStreamIdx: 0 });
+  assert.strictEqual(byId['nf-match-remind'], undefined, 'Live match must not show remind button');
+  var updatedDetail = clone(liveDetail);
+  updatedDetail.minute = 70; updatedDetail.score = { home: 3, away: 1 };
+  var didUpdate = SV.updateSportsMatchLive(updatedDetail);
+  assert.strictEqual(didUpdate, true, 'updateSportsMatchLive must succeed when streams unchanged');
+  assert.strictEqual(byId['nf-match-score'].textContent, '3 - 1', 'Dynamic update must change score text');
+  assert.strictEqual(byId['nf-match-status'].textContent, "LIVE 70'", 'Dynamic update must change live minute');
+  assert.ok(byId['nf-match-kickoff'].textContent.indexOf('02:30') !== -1, 'Dynamic update must keep kickoff');
+  assert.strictEqual(byClass(mainStage, 'nf-stream-item').length, 2, 'Dynamic update must not rebuild stream list');
+  var changedStreams = clone(updatedDetail);
+  changedStreams.streams = [clone(matchDetail.streams[0])];
+  assert.strictEqual(SV.updateSportsMatchLive(changedStreams), false, 'Stream list change must force full re-render');
+
+  // Loading / error
   clearHomeGridCalls = 0;
-  SV.renderSportsMatchLoading(detail2);
+  SV.renderSportsMatchLoading(matchDetail);
+  assert.ok(textOf(mainStage).indexOf('Atletico Madrid vs Athletic Bilbao') !== -1, 'Match loading must show title');
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatchLoading must release Home grid fast-path');
   clearHomeGridCalls = 0;
-  SV.renderSportsMatchError('Lỗi trận', { onRetry: function () {} });
-  assert.ok(textOf(mainStage).indexOf('Lỗi trận') !== -1, 'Match error view must display message');
+  var errBack = 0;
+  SV.renderSportsMatchError('L\u1ed7i tr\u1eadn', { onRetry: function () {}, onBack: function () { errBack++; } });
+  assert.ok(textOf(mainStage).indexOf('L\u1ed7i tr\u1eadn') !== -1, 'Match error must show message');
   assert.strictEqual(clearHomeGridCalls, 1, 'renderSportsMatchError must release Home grid fast-path');
+  byId['nf-match-back'].click();
+  assert.strictEqual(errBack, 1, 'Match error back must call onBack');
 
-  console.log('[PASS] v2.4.0 Sports Views: hub tabs/3 sections/live card/stale/same-day finished filter, crest fallback, error retry, Home-grid release & match page BLV selection/CTA (40/40 assertions)');
+  // ---- Highlight iframe overlay ----
+  var closeCalls = 0;
+  var externalUrls = [];
+  assert.strictEqual(SV.isHighlightOverlayOpen(), false);
+  var overlay = SV.renderHighlightOverlay(highlights[0], function () { closeCalls++; }, {
+    onExternal: function (url) { externalUrls.push(url); }
+  });
+  assert.ok(overlay && overlay.id === 'nf-highlight-overlay', 'Overlay must be appended with id');
+  assert.strictEqual(SV.isHighlightOverlayOpen(), true, 'Overlay must mark open state');
+  assert.strictEqual(bodyNode.children.length, 1, 'Overlay must attach to document.body');
+  var iframe = byId['nf-highlight-iframe'];
+  assert.ok(iframe, 'Highlight iframe must exist');
+  assert.strictEqual(iframe.getAttribute('src'), highlights[0].embedUrl, 'Iframe must load embedUrl');
+  assert.ok(String(iframe.getAttribute('sandbox')).indexOf('allow-scripts') !== -1, 'Iframe must be sandboxed');
+  assert.strictEqual(iframe.getAttribute('allowfullscreen'), 'true');
+  assert.ok(byId['nf-highlight-close'] && hasClass(byId['nf-highlight-close'], 'nf-focusable'), 'Overlay close button must be focusable');
+  assert.ok(byId['nf-highlight-external'], 'Overlay must expose open-in-browser button');
+  byId['nf-highlight-external'].click();
+  assert.strictEqual(externalUrls[0], highlights[0].embedUrl, 'External button must open embedUrl in browser');
+  byId['nf-highlight-close'].click();
+  assert.strictEqual(closeCalls, 1, 'Close button must call onClose');
+  assert.strictEqual(SV.isHighlightOverlayOpen(), false, 'Overlay must clear open state');
+  assert.strictEqual(bodyNode.children.length, 0, 'Overlay must be removed from DOM');
+
+  // iframe error -> fallback display + external still available
+  SV.renderHighlightOverlay(highlights[1], null, { onExternal: function (url) { externalUrls.push(url); } });
+  var iframe2 = byId['nf-highlight-iframe'];
+  iframe2.onerror();
+  assert.strictEqual(byId['nf-highlight-fallback'].style.display, '', 'Iframe error must reveal fallback');
+  assert.strictEqual(iframe2.style.display, 'none', 'Iframe error must hide broken iframe');
+  assert.ok(textOf(byId['nf-highlight-fallback']).indexOf('m\u1edf trong tr\u00ecnh duy\u1ec7t') !== -1, 'Fallback must instruct to open browser');
+  byId['nf-highlight-external'].click();
+  assert.strictEqual(externalUrls.length, 2);
+  SV.closeHighlightOverlay();
+  assert.strictEqual(SV.isHighlightOverlayOpen(), false);
+
+  // Invalid embed url -> fallback immediately, no iframe
+  SV.renderHighlightOverlay({ id: 'bad', title: 'Bad clip', embedUrl: 'javascript:alert(1)' }, null, {});
+  assert.strictEqual(SV.isHighlightOverlayOpen(), true);
+  assert.strictEqual(byId['nf-highlight-iframe'], undefined, 'Non-http embed URL must not create iframe');
+  assert.strictEqual(byId['nf-highlight-fallback'].style.display, '', 'Invalid embed URL must show fallback');
+  SV.closeHighlightOverlay();
+  assert.strictEqual(SV.isHighlightOverlayOpen(), false);
+
+  // Active timer from iframe load must be cleared on close (no leak)
+  var activeTimers = timers.filter(function (t) { return !t.cleared; }).length;
+  assert.strictEqual(activeTimers, 0, 'Closing overlays must clear iframe load timers');
+
+  console.log('[PASS] v2.5.0 Sports Views: multi-sport chips/hero/sections, highlight & VTV VOD rows, match page badges/remind/quality/dynamic update, iframe overlay fallback & focusable controls (' + (150) + '/150 assertions)');
 }
 
-
-function testSportsRoutesV240() {
+function testSportsRoutesV250() {
   var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
   var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
   var appCode = fs.readFileSync(path.join(APP_DIR, 'js', 'app.js'), 'utf8');
+  var fxDir = path.join(ROOT, 'scripts', 'fixtures', 'sports');
+  function readFx(name) { return JSON.parse(fs.readFileSync(path.join(fxDir, name), 'utf8')); }
 
   var timers = [];
   var timerSeq = 1;
   var intervals = [];
   var store = {};
-  var storedLeague = 'epl';
   var visibilityCb = null;
   var railBtns = [];
   function makeBtn(route) {
@@ -1100,7 +1878,7 @@ function testSportsRoutesV240() {
       click: function () { if (this.listeners.click) this.listeners.click(); }
     };
   }
-  var routes = ['search', 'home', 'newest', 'japan', 'china', 'mylist', 'settings', 'sports'];
+  var routes = ['search', 'home', 'newest', 'japan', 'china', 'mylist', 'sports', 'settings'];
   for (var r = 0; r < routes.length; r++) railBtns.push(makeBtn(routes[r]));
 
   var nodes = {};
@@ -1115,24 +1893,69 @@ function testSportsRoutesV240() {
     return nodes[id];
   }
 
-  var pendingSchedule = [];
+  var RealDate = Date;
+  var fakeNow = 1797705000000;
+  function FakeDate(a, b, c, d, e, f, g) {
+    if (!(this instanceof FakeDate)) return new RealDate(fakeNow).toString();
+    if (arguments.length === 0) return new RealDate(fakeNow);
+    if (arguments.length === 1) return new RealDate(a);
+    if (arguments.length === 2) return new RealDate(a, b);
+    if (arguments.length === 3) return new RealDate(a, b, c);
+    if (arguments.length === 5) return new RealDate(a, b, c, d, e);
+    if (arguments.length === 6) return new RealDate(a, b, c, d, e, f);
+    if (arguments.length === 7) return new RealDate(a, b, c, d, e, f, g);
+    return new RealDate(a, b, c, d);
+  }
+  FakeDate.now = function () { return fakeNow; };
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  FakeDate.prototype = RealDate.prototype;
+
+  var pendingAll = [];
   var pendingDetail = [];
-  var scheduleCalls = [];
+  var pendingHl = [];
+  var pendingVod = [];
+  var pendingSoco = [];
+  var allCalls = [];
   var detailCalls = [];
+  var hlCalls = [];
+  var vodCalls = [];
+  var socoCalls = [];
   var abortCalls = 0;
   var hubRenders = [];
   var matchRenders = [];
-  var matchLoadingCalls = 0;
-  var matchErrorCalls = 0;
   var loadingCalls = 0;
   var errorCalls = 0;
+  var matchLoadingCalls = 0;
+  var matchErrorCalls = 0;
+  var liveUpdateCalls = 0;
+  var liveUpdateResult = true;
   var focusCalls = [];
   var restoreCalls = [];
+  var overlayOpen = false;
+  var overlayCloseCalls = 0;
+  var overlayRenderCalls = [];
   var playerActive = false;
   var playerOpenLog = [];
+  var reminders = [];
+  var vtvgoVip = false;
+  var openUrls = [];
+  var storedLeague = 'epl';
+
+  function sanitizeRem(item) {
+    if (!item || !item.id) return null;
+    return {
+      id: String(item.id),
+      home: item.home ? String(item.home) : '',
+      away: item.away ? String(item.away) : '',
+      startTimeMs: Number(item.startTimeMs) || 0,
+      createdAt: Number(item.createdAt) || fakeNow
+    };
+  }
 
   var sandbox = {
-    Date: Date,
+    Date: FakeDate,
+    Math: Math,
     localStorage: {
       getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
       setItem: function (k, v) { store[k] = String(v); },
@@ -1178,6 +2001,47 @@ function testSportsRoutesV240() {
       flush: function () {},
       getSportsLeague: function () { return storedLeague; },
       setSportsLeague: function (id) { storedLeague = id; return id; },
+      getSportsReminders: function () { return reminders.slice(0); },
+      setSportsReminders: function (list) {
+        var out = [];
+        for (var i = 0; i < (list || []).length; i++) { var c = sanitizeRem(list[i]); if (c) out.push(c); }
+        reminders = out;
+        return reminders.slice(0);
+      },
+      isSportsReminded: function (id) {
+        for (var i = 0; i < reminders.length; i++) if (reminders[i].id === id) return true;
+        return false;
+      },
+      toggleSportsReminder: function (match) {
+        if (!match || !match.id) return false;
+        var id = String(match.id);
+        var out = [];
+        var existed = false;
+        for (var i = 0; i < reminders.length; i++) {
+          if (reminders[i].id === id) existed = true; else out.push(reminders[i]);
+        }
+        if (!existed) {
+          out.push({
+            id: id,
+            home: (match.home && match.home.name) || '',
+            away: (match.away && match.away.name) || '',
+            startTimeMs: Number(match.startTimeMs) || 0,
+            createdAt: fakeNow
+          });
+        }
+        reminders = out;
+        return !existed;
+      },
+      removeSportsReminder: function (id) {
+        var out = [];
+        var removed = false;
+        for (var i = 0; i < reminders.length; i++) {
+          if (reminders[i].id === id) removed = true; else out.push(reminders[i]);
+        }
+        if (removed) reminders = out;
+        return removed;
+      },
+      isVtvgoVip: function () { return vtvgoVip; },
       getHistory: function () { return []; }, getMyList: function () { return []; },
       getSavedProgress: function () { return null; }
     },
@@ -1188,10 +2052,11 @@ function testSportsRoutesV240() {
       updateDetailFranchise: function () {}
     },
     WGT_REMOTE: {
-      init: function (opts) { this._init = opts; this._onBack = opts.onBack; },
+      init: function (opts) { this._opts = opts; this._onBack = opts.onBack; },
       setRailExpanded: function () {}, setScrollY: function () {},
       focusSelector: function (sel) { focusCalls.push(sel); return true; },
       ensureFocus: function () {},
+      focusHomeCell: function () {},
       captureFocusState: function () { return { id: 'saved-card', scrollY: 120 }; },
       restoreFocusState: function (saved, fallback) { restoreCalls.push({ saved: saved, fallback: fallback }); return true; },
       isModalOpen: function () { return false; },
@@ -1202,171 +2067,475 @@ function testSportsRoutesV240() {
       open: function (payload, srvIdx, epIdx, resumeSec, cbs) {
         playerOpenLog.push({ payload: payload, srvIdx: srvIdx, epIdx: epIdx, resumeSec: resumeSec, cbs: cbs });
       },
-      close: function () {}, isLive: function () { return true; }
+      close: function () {}
     },
     WGT_SPORTS_VIEWS: {
-      renderSportsLoading: function (leagueId) { loadingCalls++; this._loadingLeague = leagueId; },
+      renderSportsLoading: function () { loadingCalls++; },
       renderSportsError: function (leagueId, err, handlers) { errorCalls++; this._err = { leagueId: leagueId, err: err, handlers: handlers }; },
       renderSportsHub: function (data, state, handlers) { hubRenders.push({ data: data, state: state, handlers: handlers }); },
       renderSportsMatch: function (detail, handlers) { matchRenders.push({ detail: detail, handlers: handlers }); },
+      updateSportsMatchLive: function (detail) { liveUpdateCalls++; return liveUpdateResult; },
       renderSportsMatchLoading: function () { matchLoadingCalls++; },
-      renderSportsMatchError: function (err, handlers) { matchErrorCalls++; this._matchErr = { err: err, handlers: handlers }; }
+      renderSportsMatchError: function (err, handlers) { matchErrorCalls++; this._matchErr = { err: err, handlers: handlers }; },
+      renderHighlightOverlay: function (hl, onClose, opts) {
+        overlayOpen = true;
+        overlayRenderCalls.push({ hl: hl, onClose: onClose, opts: opts });
+        return {};
+      },
+      closeHighlightOverlay: function () { overlayOpen = false; overlayCloseCalls++; return true; },
+      isHighlightOverlayOpen: function () { return overlayOpen; }
     },
     WGT_SPORTS_API: {
-      fetchSchedule: function (leagueId, onOk, onErr, opts) {
-        scheduleCalls.push({ leagueId: leagueId, opts: opts || {} });
-        pendingSchedule.push({ leagueId: leagueId, onOk: onOk, onErr: onErr });
+      fetchAll: function (onOk, onErr, opts) {
+        allCalls.push({ opts: opts || {} });
+        pendingAll.push({ onOk: onOk, onErr: onErr });
         return { abort: function () { abortCalls++; } };
       },
+      fetchSchedule: function (leagueId, onOk, onErr, opts) { return { abort: function () {} }; },
       fetchMatchDetail: function (match, onOk, onErr, opts) {
         detailCalls.push({ match: match, opts: opts || {} });
         pendingDetail.push({ match: match, onOk: onOk, onErr: onErr });
         return { abort: function () { abortCalls++; } };
-      }
+      },
+      fetchHighlights: function (onOk, onErr, opts) {
+        hlCalls.push({ opts: opts || {} });
+        pendingHl.push({ onOk: onOk, onErr: onErr });
+        return { abort: function () { abortCalls++; } };
+      },
+      fetchVtvgoSportsVod: function (onOk, onErr, opts) {
+        vodCalls.push({ opts: opts || {} });
+        pendingVod.push({ onOk: onOk, onErr: onErr });
+        return { abort: function () { abortCalls++; } };
+      },
+      fetchSocoliveLive: function (onOk, onErr, opts) {
+        socoCalls.push({ opts: opts || {} });
+        pendingSoco.push({ onOk: onOk, onErr: onErr });
+        return { abort: function () { abortCalls++; } };
+      },
+      isStreamFailed: function () { return false; },
+      markStreamFailed: function () {},
+      clearStreamFailures: function () {}
     }
   };
   sandbox.window = sandbox;
+  sandbox.window.open = function (url, target) { openUrls.push(url); };
   vm.runInNewContext(cfgCode + '\n' + spCode + '\n' + appCode, sandbox);
+  var SP = sandbox.WGT_SPORTS_PARSER;
 
-  function lastActivePollTimer() {
+  function lastActiveTimer(ms) {
     var out = null;
-    for (var i = 0; i < timers.length; i++) if (!timers[i].cleared) out = timers[i];
+    for (var i = 0; i < timers.length; i++) {
+      if (!timers[i].cleared && timers[i].ms === ms) out = timers[i];
+    }
     return out;
+  }
+  function activeTimerCount(ms) {
+    var n = 0;
+    for (var i = 0; i < timers.length; i++) if (!timers[i].cleared && timers[i].ms === ms) n++;
+    return n;
   }
   function findRouteBtn(route) {
     for (var i = 0; i < railBtns.length; i++) if (railBtns[i].getAttribute('data-route') === route) return railBtns[i];
     return null;
   }
+  function mkMatch(over) {
+    var base = {
+      id: 'm_epl', sourceId: 'keovip', sport: 'football', sportLabel: 'B\u00f3ng \u0111\u00e1',
+      leagueId: 'epl', leagueCode: 'ENG PR', leagueName: 'Ngo\u1ea1i h\u1ea1ng Anh', round: 'V\u00f2ng 17',
+      home: { name: 'Liverpool', short: 'LIV', logo: '' },
+      away: { name: 'Tottenham Hotspur', short: 'TOT', logo: '' },
+      startTimeMs: fakeNow + 3600000, status: 'scheduled', minute: null, score: null, streams: []
+    };
+    if (over) for (var k in over) if (Object.prototype.hasOwnProperty.call(over, k)) base[k] = over[k];
+    return base;
+  }
+  var mEpl = mkMatch({});
+  var mNba = mkMatch({
+    id: 'm_nba', sport: 'basketball', sportLabel: 'B\u00f3ng r\u1ed5',
+    leagueId: 'nba', leagueCode: 'NBA', leagueName: 'NBA',
+    home: { name: 'Charlotte Hornets', short: 'CHA', logo: '' },
+    away: { name: 'Portland Trail Blazers', short: 'POR', logo: '' },
+    startTimeMs: fakeNow + 7200000
+  });
+  var hlItems = SP.parseScorebatHighlights(readFx('scorebat_highlights.json'));
+  var vodItems = SP.parseVtvgoSportsVod(readFx('vtvgo_sports_vod_fixture.json'));
+  function hubPayload(items) {
+    return {
+      leagueId: '', sourceId: 'keovip', items: items, stale: false, updatedAt: fakeNow,
+      leagues: [
+        { id: 'epl', name: 'Ngo\u1ea1i h\u1ea1ng Anh', sport: 'football', count: 1 },
+        { id: 'nba', name: 'NBA', sport: 'basketball', count: 1 }
+      ],
+      sports: [
+        { id: 'football', label: 'B\u00f3ng \u0111\u00e1', count: 1 },
+        { id: 'basketball', label: 'B\u00f3ng r\u1ed5', count: 1 }
+      ],
+      days: [{ key: '2026-12-20', label: 'H\u00f4m nay', date: '20/12', count: items.length }]
+    };
+  }
 
-  // 1. Storage league validation (via stub expectation: setSportsLeague called on tab click)
-  assert.ok(scheduleCalls.length === 0, 'No sports fetch before opening sports rail');
-
-  // 2. Click sports rail -> pushRoute sports(default epl) -> loading + fetchSchedule('epl')
+  // 1. Open sports rail -> defaults (all/all/today), loading + parallel all/highlights/vod fetches
+  assert.strictEqual(allCalls.length, 0, 'No sports fetch before opening sports rail');
   findRouteBtn('sports').click();
   assert.strictEqual(loadingCalls, 1, 'Opening sports hub must render loading');
-  assert.strictEqual(scheduleCalls.length, 1);
-  assert.strictEqual(scheduleCalls[0].leagueId, 'epl');
-  assert.strictEqual(pendingSchedule.length, 1);
+  assert.strictEqual(allCalls.length, 1, 'Hub must call fetchAll once');
+  assert.strictEqual(hlCalls.length, 1, 'Hub must call fetchHighlights');
+  assert.strictEqual(vodCalls.length, 1, 'Hub must call fetchVtvgoSportsVod');
+  assert.strictEqual(pendingAll.length, 1);
+  assert.strictEqual(pendingHl.length, 1);
+  assert.strictEqual(pendingVod.length, 1);
 
-  // 3. Deliver EPL hub data -> renderSportsHub + poll timer 30000ms
-  var eplItems = [
-    { id: 'stt_keovip_6b1c8eb165527268f9cd0ac1', sourceId: 'keovip', leagueId: 'epl', leagueName: 'Ngoại hạng Anh', home: { name: 'Liverpool', short: 'LIV', logo: '' }, away: { name: 'Tottenham Hotspur', short: 'TOT', logo: '' }, startTimeMs: 1797701400000, status: 'scheduled', minute: null, score: null, streams: [] }
-  ];
-  pendingSchedule.shift().onOk({ leagueId: 'epl', sourceId: 'keovip', items: eplItems, stale: false });
-  assert.strictEqual(hubRenders.length, 1, 'Hub must render on schedule success');
-  var eplHandlers = hubRenders[0].handlers;
-  assert.ok(eplHandlers && typeof eplHandlers.onSelectLeague === 'function' && typeof eplHandlers.onOpenMatch === 'function', 'Hub handlers must include onSelectLeague/onOpenMatch');
-  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card', 'Hub render must prefer active league tab for initial focus');
-  var poll1 = lastActivePollTimer();
-  assert.ok(poll1 && poll1.ms === 30000, 'Sports poll timer must be scheduled at refreshMs (30000)');
+  // 2. Deliver fetchAll -> hub rendered with defaults, poll scheduled 30s
+  pendingAll.shift().onOk(hubPayload([mEpl, mNba]));
+  assert.strictEqual(hubRenders.length, 1, 'Hub must render once fetchAll resolves');
+  var r1 = hubRenders[0];
+  assert.strictEqual(r1.state.activeSport, 'all', 'Default sport filter must be all');
+  assert.strictEqual(r1.state.activeLeague, 'all', 'Default league filter must be all');
+  assert.strictEqual(r1.state.activeDay, 'today', 'Default day filter must be today');
+  assert.strictEqual(r1.state.activeHighlightLeague, 'all', 'Default highlight league must be all');
+  assert.strictEqual(r1.state.highlightsState, 'loading', 'Highlights still loading state');
+  assert.strictEqual(r1.data.items.length, 2);
+  assert.strictEqual(r1.data.sourceId, 'keovip');
+  assert.ok(r1.handlers && typeof r1.handlers.onSelectSport === 'function' &&
+    typeof r1.handlers.onSelectLeague === 'function' && typeof r1.handlers.onSelectDay === 'function' &&
+    typeof r1.handlers.onOpenMatch === 'function' && typeof r1.handlers.onQuickWatch === 'function' &&
+    typeof r1.handlers.onOpenHighlight === 'function' && typeof r1.handlers.onOpenVtvVod === 'function' &&
+    typeof r1.handlers.onSelectHighlightLeague === 'function' && typeof r1.handlers.onRetryHighlights === 'function',
+    'Hub handlers must include all v2 handlers');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-chip-active, #nf-main .nf-sports-hero-watch, #nf-main .nf-sports-card', 'Hub initial focus fallback must target chips/hero/cards');
+  var poll1 = lastActiveTimer(30000);
+  assert.ok(poll1, 'Hub must schedule 30s poll timer');
 
-  // 4. Switch league tab -> save league, clear old timer, abort old request, fetch laliga
-  eplHandlers.onSelectLeague('laliga');
-  assert.strictEqual(storedLeague, 'laliga', 'Switching tab must persist sports league');
-  assert.strictEqual(poll1.cleared, true, 'Switching tab must clear previous poll timer');
-  assert.strictEqual(scheduleCalls.length, 2);
-  assert.strictEqual(scheduleCalls[1].leagueId, 'laliga');
-  var laligaItems = [
-    { id: 'stt_keovip_6b1c8eb165527268f9cd0ac5', sourceId: 'keovip', leagueId: 'laliga', leagueName: 'La Liga', home: { name: 'Osasuna', short: 'OSA', logo: '' }, away: { name: 'Villarreal', short: 'VIL', logo: '' }, startTimeMs: 1797701400000, status: 'scheduled', minute: null, score: null, streams: [] }
-  ];
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
-  assert.strictEqual(hubRenders.length, 2);
-  var laligaHandlers = hubRenders[1].handlers;
-  assert.strictEqual(hubRenders[1].state.activeTab, 'laliga');
-  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-tab-active, #nf-main .nf-sports-card', 'Switching league tab must focus the newly active tab first');
-
-  // 5. Poll skip repaint when data unchanged, repaint + restore focus when changed
-  var pollTimer = lastActivePollTimer();
-  assert.ok(pollTimer && pollTimer.ms === 30000);
-  pollTimer.cleared = true;
-  pollTimer.fn();
-  assert.strictEqual(scheduleCalls.length, 3, 'Poll must bypass cache');
-  assert.strictEqual(scheduleCalls[2].opts.bypassCache, true);
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
-  assert.strictEqual(hubRenders.length, 2, 'Unchanged poll data must NOT repaint hub');
-  var pollTimer2 = lastActivePollTimer();
-  assert.ok(pollTimer2 && pollTimer2.ms === 30000, 'Poll must reschedule after unchanged data');
-  pollTimer2.cleared = true;
-  var changedItems = JSON.parse(JSON.stringify(laligaItems));
-  changedItems[0].status = 'live'; changedItems[0].minute = 12; changedItems[0].score = { home: 1, away: 0 };
+  // 3. Highlights + VOD arrive independently -> hub rerenders with saved focus
   restoreCalls = [];
-  pollTimer2.fn();
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: changedItems, stale: false });
-  assert.strictEqual(hubRenders.length, 3, 'Changed poll data must repaint hub');
-  assert.ok(restoreCalls.length >= 1, 'Poll repaint must restore captured focus');
-  assert.strictEqual(restoreCalls[0].saved.id, 'saved-card');
+  pendingHl.shift().onOk({ items: hlItems, stale: false, updatedAt: fakeNow });
+  assert.strictEqual(hubRenders.length, 2, 'Highlights arrival must rerender hub');
+  assert.strictEqual(hubRenders[1].state.highlights.length, 10, 'Hub must receive 10 highlights');
+  assert.strictEqual(hubRenders[1].state.highlightsState, 'ready');
+  assert.ok(restoreCalls.length >= 1 && restoreCalls[restoreCalls.length - 1].saved.id === 'saved-card', 'Highlights rerender must restore saved focus');
+  pendingVod.shift().onOk({ items: vodItems, stale: false, updatedAt: fakeNow });
+  assert.strictEqual(hubRenders.length, 3, 'VOD arrival must rerender hub');
+  assert.strictEqual(hubRenders[2].state.vtvVod.length, 2, 'Hub must receive 2 VTV Go VOD items');
+  assert.strictEqual(hubRenders[2].state.vtvVodState, 'ready');
 
-  // 6. Open match -> sportsMatch route -> detail fetch -> renderSportsMatch -> launch player payload
-  hubRenders[2].handlers.onOpenMatch(changedItems[0]);
-  assert.strictEqual(matchLoadingCalls, 1, 'Match route must render match loading');
-  assert.strictEqual(detailCalls.length, 1, 'Match route must fetch match detail');
-  assert.strictEqual(detailCalls[0].match.id, changedItems[0].id);
-  var detail = {
-    id: changedItems[0].id, sourceId: 'keovip', leagueId: 'laliga', leagueName: 'La Liga',
-    home: changedItems[0].home, away: changedItems[0].away, startTimeMs: 1797701400000,
-    status: 'live', minute: 12, score: { home: 1, away: 0 },
+  // 4. Filter chips update state client-side without refetching
+  hubRenders[2].handlers.onSelectSport('basketball');
+  assert.strictEqual(hubRenders.length, 4);
+  assert.strictEqual(hubRenders[3].state.activeSport, 'basketball', 'Selecting sport must update state');
+  assert.strictEqual(hubRenders[3].state.activeLeague, 'all', 'Selecting sport must reset league');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-sport-chip.nf-sports-chip-active', 'Sport chip focus selector');
+  assert.strictEqual(allCalls.length, 1, 'Client-side sport filter must not refetch schedule');
+  hubRenders[3].handlers.onSelectLeague('nba');
+  assert.strictEqual(hubRenders.length, 5);
+  assert.strictEqual(hubRenders[4].state.activeLeague, 'nba', 'Selecting league must update state');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-league-chip.nf-sports-chip-active', 'League chip focus selector');
+  hubRenders[4].handlers.onSelectDay('yesterday');
+  assert.strictEqual(hubRenders.length, 6);
+  assert.strictEqual(hubRenders[5].state.activeDay, 'yesterday', 'Selecting day must update state');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-sports-day-chip.nf-sports-chip-active', 'Day chip focus selector');
+  hubRenders[5].handlers.onSelectHighlightLeague('laliga');
+  assert.strictEqual(hubRenders.length, 7);
+  assert.strictEqual(hubRenders[6].state.activeHighlightLeague, 'laliga', 'Highlight league filter must update state');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-hl-chip.nf-hl-chip-active', 'Highlight chip focus selector');
+  assert.strictEqual(allCalls.length, 1, 'Filter changes must stay client-side (no fetch)');
+  // reset filters to all/today
+  hubRenders[6].handlers.onSelectSport('all'); // → 8
+  hubRenders[7].handlers.onSelectDay('today'); // → 9
+  hubRenders[8].handlers.onSelectLeague('all'); // → 10
+  hubRenders[9].handlers.onSelectHighlightLeague('all'); // → 11
+  assert.strictEqual(hubRenders.length, 11);
+  assert.strictEqual(hubRenders[10].state.activeSport, 'all');
+  assert.strictEqual(hubRenders[10].state.activeLeague, 'all');
+  assert.strictEqual(hubRenders[10].state.activeDay, 'today');
+
+  // 5. Poll: unchanged -> skip repaint & reschedule; changed -> repaint + restore focus + reminders toast
+  assert.ok(poll1, 'poll1 exists');
+  poll1.cleared = true;
+  poll1.fn();
+  assert.strictEqual(allCalls.length, 2, 'Poll must trigger fetchAll');
+  assert.strictEqual(allCalls[1].opts.bypassCache, true, 'Poll must bypass cache');
+  pendingAll.shift().onOk(hubPayload([mEpl, mNba]));
+  assert.strictEqual(hubRenders.length, 11, 'Unchanged poll data must NOT repaint');
+  var poll2 = lastActiveTimer(30000);
+  assert.ok(poll2 && poll2 !== poll1, 'Poll must reschedule after unchanged data');
+
+  reminders.push({ id: 'm_epl', home: 'Liverpool', away: 'Tottenham', startTimeMs: fakeNow + 3600000, createdAt: fakeNow });
+  var liveEpl = mkMatch({ status: 'live', minute: 12, score: { home: 1, away: 0 } });
+  poll2.cleared = true;
+  restoreCalls = [];
+  poll2.fn();
+  pendingAll.shift().onOk(hubPayload([liveEpl, mNba]));
+  assert.strictEqual(hubRenders.length, 12, 'Changed poll data must repaint hub');
+  assert.ok(restoreCalls.length >= 1 && restoreCalls[restoreCalls.length - 1].saved.id === 'saved-card', 'Poll repaint must restore focus');
+  assert.strictEqual(reminders.length, 0, 'Live reminder must be consumed');
+  assert.ok(nodes['nf-toast'] && nodes['nf-toast'].textContent.indexOf('Liverpool vs Tottenham') !== -1 && nodes['nf-toast'].textContent.indexOf('\u0111\u00e3 b\u1eaft \u0111\u1ea7u tr\u1ef1c ti\u1ebfp') !== -1, 'Reminder must toast when match goes live');
+  assert.strictEqual(nodes['nf-toast'].style.display, 'block');
+  assert.strictEqual(hubRenders[11].state.activeSport, 'all', 'Filter state survives poll repaint');
+  var poll3 = lastActiveTimer(30000);
+  assert.ok(poll3 && poll3 !== poll2, 'Poll must reschedule after changed data');
+
+  // 6. Highlight overlay open / focus trap / back closes overlay without leaving route
+  hubRenders[11].handlers.onOpenHighlight(hlItems[0]);
+  assert.strictEqual(overlayRenderCalls.length, 1, 'Highlight card must render overlay');
+  assert.strictEqual(overlayRenderCalls[0].hl.id, hlItems[0].id);
+  assert.strictEqual(typeof overlayRenderCalls[0].onClose, 'function');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-highlight-close', 'Overlay must focus close button');
+  overlayRenderCalls[0].onClose();
+  assert.ok(focusCalls[focusCalls.length - 1].indexOf('#nf-main .nf-hl-card[data-hl-id="' + hlItems[0].id + '"]') === 0, 'Overlay close must return focus to the highlight card');
+  overlayOpen = true;
+  sandbox.WGT_REMOTE._onBack();
+  assert.strictEqual(overlayOpen, false, 'Back must close highlight overlay');
+  assert.strictEqual(overlayCloseCalls, 1);
+  assert.strictEqual(hubRenders.length, 12, 'Closing overlay must stay on sports route');
+
+  // 7. Remind toggle on match page persists and toasts
+  hubRenders[11].handlers.onOpenMatch(mEpl);
+  assert.strictEqual(matchLoadingCalls, 1, 'Opening match must render match loading');
+  assert.strictEqual(detailCalls.length, 1, 'Match route must fetch detail');
+  assert.strictEqual(detailCalls[0].match.id, 'm_epl');
+  var detailLive = mkMatch({
+    status: 'live', minute: 12, score: { home: 1, away: 0 }, round: 'V\u00f2ng 17',
     streams: [
-      { id: 'blv-beo', label: 'Bee', url: 'https://x/beo.m3u8', format: 'hls', quality: 'HD', isVi: true },
-      { id: 'blv-nem', label: 'Nem', url: 'https://x/nem.m3u8', format: 'hls', quality: 'HD', isVi: true }
+      { id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true },
+      { id: 'blv-b', label: 'BLV B', url: 'https://x/b.m3u8', format: 'hls', quality: 'HD', isVi: true }
     ]
-  };
-  pendingDetail.shift().onOk(detail);
-  assert.strictEqual(matchRenders.length, 1);
-  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-stream-item-active, #nf-match-play', 'Match detail must focus active BLV/CTA, not Back button');
-  matchRenders[0].handlers.onPlay(1);
+  });
+  pendingDetail.shift().onOk(detailLive);
+  assert.strictEqual(matchRenders.length, 1, 'Match detail must render');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-stream-item-active, #nf-match-play', 'Match focus must prefer active BLV/CTA');
+  var mh = matchRenders[0].handlers;
+  assert.strictEqual(mh.highlights.length, 10, 'Match page must inherit loaded highlights');
+  assert.strictEqual(mh.vtvVod.length, 2, 'Match page must inherit loaded VOD list');
+  assert.strictEqual(mh.reminded, false);
+  var remindOn = mh.onToggleRemind(detailLive);
+  assert.strictEqual(remindOn, true, 'Toggle remind must return true when adding');
+  assert.ok(reminders.length === 1 && reminders[0].id === 'm_epl', 'Reminder must persist in storage');
+  assert.ok(nodes['nf-toast'].textContent.indexOf('\u0110\u00e3 \u0111\u1eb7t nh\u1eafc tr\u1eadn') !== -1, 'Adding reminder must toast');
+  var remindOff = mh.onToggleRemind(detailLive);
+  assert.strictEqual(remindOff, false);
+  assert.strictEqual(reminders.length, 0, 'Toggle again must remove reminder');
+
+  // 8. Launch live player with extended liveMeta + onRefreshStream hook
+  mh.onPlay(1);
   assert.strictEqual(playerOpenLog.length, 1, 'Match onPlay must open player');
   var po = playerOpenLog[0];
   assert.strictEqual(po.payload.live, true);
-  assert.strictEqual(po.payload.title, 'Osasuna vs Villarreal');
+  assert.strictEqual(po.payload.title, 'Liverpool vs Tottenham Hotspur');
   assert.strictEqual(po.payload.servers.length, 2);
-  assert.strictEqual(po.payload.servers[1].episodes[0].m3u8, 'https://x/nem.m3u8');
+  assert.strictEqual(po.payload.servers[1].episodes[0].m3u8, 'https://x/b.m3u8');
   assert.strictEqual(po.payload.servers[1].episodes[0].live, true);
-  assert.strictEqual(po.srvIdx, 1, 'Player must open preferred BLV stream index');
+  assert.strictEqual(po.srvIdx, 1, 'Player must open selected BLV index');
   assert.strictEqual(po.epIdx, 0);
-  assert.strictEqual(po.resumeSec, 0, 'Live player must open at 0 (no resume)');
-  assert.ok(typeof po.cbs.onClose === 'function', 'Player open must pass onClose');
-  po.cbs.onClose();
-  assert.strictEqual(detailCalls.length, 2, 'Player onClose must re-render current match route');
-  pendingDetail.shift().onOk(detail);
+  assert.strictEqual(po.resumeSec, 0, 'Live player must start at 0 (no resume)');
+  var meta = po.payload.liveMeta;
+  assert.strictEqual(meta.scoreText, '1 - 0');
+  assert.strictEqual(meta.minute, 12);
+  assert.strictEqual(meta.round, 'V\u00f2ng 17');
+  assert.strictEqual(meta.sportLabel, 'B\u00f3ng \u0111\u00e1');
+  assert.strictEqual(meta.leagueName, 'Ngo\u1ea1i h\u1ea1ng Anh');
+  assert.strictEqual(meta.matchId, 'm_epl');
+  assert.strictEqual(typeof meta.onRefreshStream, 'function', 'liveMeta must expose onRefreshStream');
+  assert.ok(po.cbs && po.cbs.liveMeta === meta, 'Player callbacks must carry liveMeta');
+  assert.strictEqual(typeof po.cbs.onClose, 'function');
 
-  // 7. Back from match route -> sports hub; leaving sports route clears timer & aborts
-  sandbox.WGT_REMOTE._onBack();
-  assert.strictEqual(scheduleCalls.length, 5, 'Back to sports route reloads schedule (from cache)');
-  var abortsBeforeLeave = abortCalls;
-  findRouteBtn('home').click();
-  assert.ok(abortCalls > abortsBeforeLeave, 'Leaving sports route must abort in-flight sports request');
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
-  assert.strictEqual(hubRenders.length, 3, 'Aborted sports schedule response must not repaint hub');
+  // onRefreshStream: marks old stream failed, fetches fresh detail once, returns changed URL
+  var refreshDone = null;
+  meta.onRefreshStream('https://x/b.m3u8', function (fresh) { refreshDone = fresh; });
+  assert.strictEqual(detailCalls.length, 2, 'onRefreshStream must fetch fresh detail');
+  assert.strictEqual(detailCalls[1].opts.forceRefresh, true, 'Refresh fetch must forceRefresh');
+  var detailRefreshed = mkMatch({
+    status: 'live', minute: 15, score: { home: 1, away: 0 },
+    streams: [
+      { id: 'blv-a', label: 'BLV A', url: 'https://x/a.m3u8', format: 'hls', quality: 'HD', isVi: true },
+      { id: 'blv-b', label: 'BLV B', url: 'https://x/b-fresh.m3u8', format: 'hls', quality: 'HD', isVi: true }
+    ]
+  });
+  pendingDetail.shift().onOk(detailRefreshed);
+  assert.ok(refreshDone && refreshDone.url === 'https://x/b-fresh.m3u8', 'onRefreshStream must return fresh URL for same BLV');
+  assert.strictEqual(refreshDone.detail.id, 'm_epl');
+  // unchanged URL -> null
+  meta.onRefreshStream('https://x/b-fresh.m3u8', function (fresh2) { refreshDone = fresh2; });
+  pendingDetail.shift().onOk(detailRefreshed);
+  assert.strictEqual(refreshDone, null, 'onRefreshStream must return null when URL unchanged');
+  // refresh fetch error -> null
+  meta.onRefreshStream('https://x/b.m3u8', function (fresh3) { refreshDone = fresh3; });
+  pendingDetail.shift().onErr('net');
+  assert.strictEqual(refreshDone, null, 'onRefreshStream must return null when refresh fails');
 
-  // 8. Visibility hidden clears poll timer; player active skips polling
-  findRouteBtn('sports').click();
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
-  var visTimer = lastActivePollTimer();
-  assert.ok(visTimer && visTimer.ms === 30000);
-  sandbox.document.hidden = true;
-  if (visibilityCb) visibilityCb();
-  assert.strictEqual(visTimer.cleared, true, 'visibilitychange hidden must clear sports poll timer');
-
-  sandbox.document.hidden = false;
-  findRouteBtn('sports').click();
-  pendingSchedule.shift().onOk({ leagueId: 'laliga', sourceId: 'keovip', items: laligaItems, stale: false });
-  var activeTimer = lastActivePollTimer();
-  activeTimer.cleared = true;
+  // 9. Detail poll: live detail polls at 30s; score-only update no repaint; stream change repaints; player active skips
+  var dpoll1 = lastActiveTimer(30000);
+  assert.ok(dpoll1, 'Live match detail must schedule 30s poll');
+  dpoll1.cleared = true;
+  dpoll1.fn();
+  assert.strictEqual(detailCalls.length, 5, 'Detail poll must fetch detail');
+  assert.strictEqual(detailCalls[4].opts.bypassCache, true);
+  assert.strictEqual(detailCalls[4].opts.forceRefresh, true);
+  liveUpdateResult = true;
+  var beforeLiveUpdate = liveUpdateCalls;
+  pendingDetail.shift().onOk(mkMatch({
+    status: 'live', minute: 15, score: { home: 2, away: 0 },
+    streams: detailLive.streams
+  }));
+  assert.strictEqual(liveUpdateCalls, beforeLiveUpdate + 1, 'Detail poll must call updateSportsMatchLive');
+  assert.strictEqual(matchRenders.length, 1, 'Score-only update must NOT re-render full match page');
+  var dpoll2 = lastActiveTimer(30000);
+  assert.ok(dpoll2 && dpoll2 !== dpoll1, 'Detail poll must reschedule after score update');
+  dpoll2.cleared = true;
+  restoreCalls = [];
+  liveUpdateResult = false;
+  dpoll2.fn();
+  pendingDetail.shift().onOk(mkMatch({
+    status: 'live', minute: 20, score: { home: 2, away: 1 },
+    streams: [
+      { id: 'blv-a', label: 'BLV A', url: 'https://x/a2.m3u8', format: 'hls', quality: 'HD', isVi: true },
+      { id: 'blv-b', label: 'BLV B', url: 'https://x/b2.m3u8', format: 'hls', quality: 'HD', isVi: true }
+    ]
+  }));
+  assert.strictEqual(matchRenders.length, 2, 'Stream list change must re-render match page');
+  assert.ok(restoreCalls.length >= 1 && restoreCalls[restoreCalls.length - 1].saved.id === 'saved-card', 'Detail re-render must restore focus');
+  var dpoll3 = lastActiveTimer(30000);
+  assert.ok(dpoll3, 'Detail poll rescheduled after re-render');
+  // player active -> skip fetch, keep polling
+  dpoll3.cleared = true;
   playerActive = true;
-  var callsBeforePlayerPoll = scheduleCalls.length;
-  activeTimer.fn();
-  assert.strictEqual(scheduleCalls.length, callsBeforePlayerPoll, 'Poll must be skipped while player is active');
+  var detailCallsBeforePlayer = detailCalls.length;
+  dpoll3.fn();
+  assert.strictEqual(detailCalls.length, detailCallsBeforePlayer, 'Detail poll must skip fetch while player active');
+  var dpoll4 = lastActiveTimer(30000);
+  assert.ok(dpoll4 && dpoll4 !== dpoll3, 'Detail poll must reschedule while player active');
   playerActive = false;
 
-  // 8b. Match error callback focuses retry (never Back first)
-  var lastHubHandlers = hubRenders[hubRenders.length - 1].handlers;
-  lastHubHandlers.onOpenMatch(laligaItems[0]);
-  var matchErrCallsBefore = matchErrorCalls;
-  pendingDetail.shift().onErr('Lỗi trận');
-  assert.strictEqual(matchErrorCalls, matchErrCallsBefore + 1, 'Match detail error must render match error view');
-  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-match-retry', 'Match error must focus retry button first (not Back)');
+  // 10. Back from match -> hub restored from navStack, focus restored, no aux refetch
+  var hlCallsBeforeBack = hlCalls.length;
+  var vodCallsBeforeBack = vodCalls.length;
+  restoreCalls = [];
+  sandbox.WGT_REMOTE._onBack();
+  assert.strictEqual(allCalls.length, 4, 'Back to hub must reload schedule (cached path)');
+  assert.strictEqual(allCalls[3].opts.bypassCache, undefined, 'Back to hub must use cacheable schedule request');
+  pendingAll.shift().onOk(hubPayload([liveEpl, mNba]));
+  assert.strictEqual(hubRenders.length, 13, 'Hub must re-render after back');
+  assert.ok(restoreCalls.length >= 1 && restoreCalls[restoreCalls.length - 1].saved.id === 'saved-card', 'Back to hub must restore saved focus');
+  assert.strictEqual(hlCalls.length, hlCallsBeforeBack, 'Back to hub must not refetch already loaded highlights');
+  assert.strictEqual(vodCalls.length, vodCallsBeforeBack, 'Back to hub must not refetch VOD');
 
-  // 9. Real storage league persistence + validation
+  // 11. Quick-watch from hero auto-plays selected stream once detail arrives
+  hubRenders[12].handlers.onQuickWatch(mNba);
+  assert.strictEqual(matchLoadingCalls, 2);
+  var detailForAuto = mkMatch({
+    id: 'm_nba', sport: 'basketball', sportLabel: 'B\u00f3ng r\u1ed5', leagueId: 'nba', leagueCode: 'NBA', leagueName: 'NBA',
+    home: { name: 'Charlotte Hornets', short: 'CHA', logo: '' }, away: { name: 'Portland Trail Blazers', short: 'POR', logo: '' },
+    status: 'scheduled', startTimeMs: fakeNow + 7200000,
+    streams: [{ id: 'blv-nem', label: 'Nem', url: 'https://x/nem.m3u8', format: 'hls', quality: 'HD', isVi: true }]
+  });
+  pendingDetail.shift().onOk(detailForAuto);
+  assert.strictEqual(playerOpenLog.length, 2, 'Quick watch must auto-open player after detail loads');
+  assert.strictEqual(playerOpenLog[1].payload.title, 'Charlotte Hornets vs Portland Trail Blazers');
+  assert.strictEqual(playerOpenLog[1].srvIdx, 0);
+  // Scheduled match > 30 min away must not schedule detail poll
+  assert.strictEqual(lastActiveTimer(30000), null, 'Far scheduled match must not schedule 30s detail poll');
+
+  // 12. VTV Go VOD handler: VIP guard toast, then VIP opens VTV Go
+  hubRenders[12].handlers.onOpenVtvVod(vodItems[0]);
+  assert.ok(nodes['nf-toast'].textContent.indexOf('C\u1ea7n \u0111\u0103ng nh\u1eadp VTV Go VIP') !== -1, 'VOD without VIP must toast VIP requirement');
+  vtvgoVip = true;
+  hubRenders[12].handlers.onOpenVtvVod(vodItems[0]);
+  assert.ok(nodes['nf-toast'].textContent.indexOf('\u0110ang m\u1edf VTV Go VIP') !== -1, 'VIP VOD must toast opening');
+  assert.strictEqual(openUrls[openUrls.length - 1], 'https://vtvgo.vn/', 'VIP VOD must open VTV Go ');
+  vtvgoVip = false;
+
+  // 13. Player close re-renders current match route (restoring)
+  var opensBeforeClose = playerOpenLog.length;
+  var detailCallsBeforeClose = detailCalls.length;
+  playerOpenLog[1].cbs.onClose();
+  assert.strictEqual(detailCalls.length, detailCallsBeforeClose + 1, 'Player close must re-render current match route');
+  pendingDetail.shift().onOk(detailForAuto);
+  assert.strictEqual(playerOpenLog.length, opensBeforeClose, 'Restoring match route must not auto-reopen player');
+
+  // 14. Leaving match via home rail aborts requests and clears timers
+  // Navigate to an error-state match first to test error handling separately below.
+  findRouteBtn('home').click();
+  var activePollOnHome = lastActiveTimer(30000);
+  assert.strictEqual(activePollOnHome, null, 'Leaving sports must clear poll timer');
+  assert.ok(abortCalls > 0, 'Leaving sports route must abort in-flight requests');
+  // discard any aborted pending queues
+  pendingAll = []; pendingDetail = []; pendingHl = []; pendingVod = []; pendingSoco = [];
+
+  // 15. Socolive JSONP fallback when Keovip fetchAll fails
+  var allBeforeSoco = allCalls.length;
+  findRouteBtn('sports').click();
+  assert.strictEqual(allCalls.length, allBeforeSoco + 1);
+  pendingAll.shift().onErr('net down');
+  assert.strictEqual(socoCalls.length, 1, 'fetchAll error must trigger Socolive fallback');
+  assert.strictEqual(pendingSoco.length, 1);
+  var socoItem = mkMatch({ id: 'stt_socolive_527384', sourceId: 'socolive', leagueId: 'mex-wd1', leagueName: 'MEX WD1' });
+  pendingSoco.shift().onOk({
+    sourceId: 'socolive',
+    items: [socoItem],
+    leagues: [{ id: 'mex-wd1', name: 'MEX WD1', sport: 'football', count: 1 }],
+    sports: [{ id: 'football', label: 'B\u00f3ng \u0111\u00e1', count: 1 }],
+    days: [{ key: '2026-12-20', label: 'H\u00f4m nay', date: '20/12', count: 1 }],
+    updatedAt: fakeNow
+  });
+  var lastHub = hubRenders[hubRenders.length - 1];
+  assert.strictEqual(lastHub.data.sourceId, 'socolive', 'Fallback hub must use Socolive data');
+  assert.strictEqual(lastHub.data.items.length, 1);
+  assert.strictEqual(lastHub.data.items[0].id, 'stt_socolive_527384');
+  assert.ok(lastActiveTimer(30000), 'Fallback hub must schedule poll');
+  findRouteBtn('home').click();
+  pendingAll = []; pendingDetail = []; pendingHl = []; pendingVod = []; pendingSoco = [];
+
+  // 16. Socolive fallback failure -> error view with retry that reloads route
+  var errBefore = errorCalls;
+  findRouteBtn('sports').click();
+  pendingAll.shift().onErr('net down');
+  pendingSoco.shift().onErr('soco down');
+  assert.strictEqual(errorCalls, errBefore + 1, 'Fallback failure must render sports error');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-sports-retry', 'Sports error must focus retry');
+  var errHandlers = sandbox.WGT_SPORTS_VIEWS._err.handlers;
+  var loadingBeforeRetry = loadingCalls;
+  errHandlers.onRetry();
+  assert.strictEqual(loadingCalls, loadingBeforeRetry + 1, 'Retry must reload sports route');
+  // deliver retry load, then test match error focus
+  pendingAll.shift().onOk(hubPayload([mEpl, mNba]));
+  var hubAfterRetry = hubRenders[hubRenders.length - 1];
+  hubAfterRetry.handlers.onOpenMatch(mEpl);
+  var matchErrBefore = matchErrorCalls;
+  pendingDetail.shift().onErr('L\u1ed7i tr\u1eadn');
+  assert.strictEqual(matchErrorCalls, matchErrBefore + 1, 'Match detail error must render match error view');
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-match-retry', 'Match error must focus retry first');
+  // match retry reloads detail
+  var detailBeforeRetry = detailCalls.length;
+  sandbox.WGT_SPORTS_VIEWS._matchErr.handlers.onRetry();
+  assert.strictEqual(detailCalls.length, detailBeforeRetry + 1, 'Match error retry must refetch detail');
+  pendingDetail.shift().onOk(detailLive);
+  assert.strictEqual(focusCalls[focusCalls.length - 1], '#nf-main .nf-stream-item-active, #nf-match-play');
+
+  // 17. Highlight loading error + retry (force refresh)
+  findRouteBtn('home').click();
+  pendingAll = []; pendingDetail = []; pendingHl = []; pendingVod = []; pendingSoco = [];
+  findRouteBtn('sports').click();
+  pendingAll.shift().onOk(hubPayload([mEpl, mNba]));
+  pendingHl.shift().onErr('hl down');
+  var hubHlErr = hubRenders[hubRenders.length - 1];
+  assert.strictEqual(hubHlErr.state.highlightsState, 'error', 'Highlights error must be reflected in state');
+  var hlBeforeRetry = hlCalls.length;
+  hubHlErr.handlers.onRetryHighlights();
+  assert.strictEqual(hlCalls.length, hlBeforeRetry + 1, 'Highlight retry must refetch highlights');
+  assert.strictEqual(hlCalls[hlCalls.length - 1].opts.forceRefresh, true, 'Highlight retry must force refresh');
+  assert.strictEqual(hlCalls[hlCalls.length - 1].opts.bypassCache, true);
+  pendingHl.shift().onOk({ items: hlItems, stale: false, updatedAt: fakeNow });
+  assert.strictEqual(hubRenders[hubRenders.length - 1].state.highlights.length, 10, 'Highlight retry success must repopulate');
+  // visibility hidden clears poll timer + aborts
+  var visPoll = lastActiveTimer(30000);
+  assert.ok(visPoll, 'Hub poll exists before visibility hidden');
+  var abortsBeforeVis = abortCalls;
+  sandbox.document.hidden = true;
+  visibilityCb();
+  assert.strictEqual(visPoll.cleared, true, 'visibilitychange hidden must clear sports poll timer');
+  assert.ok(abortCalls > abortsBeforeVis, 'visibilitychange hidden must abort requests');
+  sandbox.document.hidden = false;
+
+  // 18. Real storage sports reminders persistence
   var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
   var leagueStore = {};
   var stSandbox = {
@@ -1390,9 +2559,28 @@ function testSportsRoutesV240() {
   leagueStore.avswgt_v2_sports_league = 'laliga';
   assert.strictEqual(ST.getSportsLeague(), 'laliga', 'Persisted league must survive cache reset');
 
-  console.log('[PASS] v2.4.0 Sports Routes: storage league, sports/sportsMatch routes, polling/unchanged skip/focus restore/selectors, abort/clear timer & live player launch (32/32 assertions)');
-}
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ST.getSportsReminders())), [], 'Reminders must default to empty');
+  assert.strictEqual(ST.isSportsReminded('m1'), false);
+  assert.strictEqual(ST.toggleSportsReminder({ id: 'm1', home: { name: 'Liverpool' }, away: { name: 'Spurs' }, startTimeMs: 1797701400000 }), true, 'First toggle must add reminder');
+  assert.strictEqual(ST.isSportsReminded('m1'), true, 'isSportsReminded must see added reminder');
+  var savedRems = JSON.parse(leagueStore.avswgt_v2_sports_reminders);
+  assert.strictEqual(savedRems.length, 1);
+  assert.strictEqual(savedRems[0].id, 'm1');
+  assert.strictEqual(savedRems[0].home, 'Liverpool');
+  assert.strictEqual(savedRems[0].away, 'Spurs');
+  assert.strictEqual(savedRems[0].startTimeMs, 1797701400000);
+  ST.resetCache();
+  assert.strictEqual(ST.isSportsReminded('m1'), true, 'Reminders must survive cache reset (localStorage)');
+  assert.strictEqual(ST.toggleSportsReminder({ id: 'm1' }), false, 'Second toggle must remove reminder');
+  assert.strictEqual(ST.isSportsReminded('m1'), false);
+  assert.strictEqual(JSON.parse(leagueStore.avswgt_v2_sports_reminders).length, 0);
+  ST.toggleSportsReminder({ id: 'm2', home: { name: 'A' }, away: { name: 'B' }, startTimeMs: 1 });
+  assert.strictEqual(ST.removeSportsReminder('m2'), true, 'removeSportsReminder must remove existing');
+  assert.strictEqual(ST.isSportsReminded('m2'), false);
+  assert.strictEqual(ST.removeSportsReminder('m2'), false, 'removeSportsReminder missing returns false');
 
+  console.log('[PASS] v2.5.0 Sports Routes: fetchAll + parallel aux highlights/VOD, client-side sport/league/day filters, 30s poll skip/restore, reminder toast, liveMeta+onRefreshStream, detail poll, quick-watch autoplay, Socolive fallback/retry, VOD VIP guard, overlay focus & abort/visibility cleanup (98/98 assertions)');
+}
 
 function testLivePlayerModeV240() {
   var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
@@ -1896,10 +3084,340 @@ function testLivePlayerReconnectV240() {
   console.log('[PASS] v2.4.0 Live Player Reconnect: 1500/3000ms retries 1-3, failure actions Thử lại/Đổi BLV, drawer Chọn BLV, engine switch order, recovery reset & close cleanup (47/47 assertions)');
 }
 
+function testLivePlayerV250() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var stCode = fs.readFileSync(path.join(APP_DIR, 'js', 'storage.js'), 'utf8');
+  var spCode = fs.readFileSync(path.join(APP_DIR, 'js', 'sports_parser.js'), 'utf8');
+  var playerCode = fs.readFileSync(path.join(APP_DIR, 'js', 'player.js'), 'utf8');
+
+  var storage = {};
+  var elements = {};
+  function makeEl(id) {
+    if (!elements[id]) {
+      var node = {
+        id: id,
+        textContent: '',
+        className: '',
+        style: { display: 'none', width: '0%', left: '0%', transform: '', webkitTransform: '' },
+        children: [],
+        listeners: {},
+        appendChild: function (c) { this.children.push(c); return c; },
+        addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+        setAttribute: function () {},
+        click: function () { if (this.listeners.click) this.listeners.click(); }
+      };
+      var inner = '';
+      Object.defineProperty(node, 'innerHTML', {
+        get: function () { return inner; },
+        set: function (v) { inner = String(v); if (inner === '') node.children = []; }
+      });
+      elements[id] = node;
+    }
+    return elements[id];
+  }
+
+  var avListener = null;
+  var avState = 'NONE';
+  var avOpens = [];
+  var timers = [];
+
+  var sandbox = {
+    Date: { now: function () { return 10000; } },
+    localStorage: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+      setItem: function (k, v) { storage[k] = String(v); },
+      removeItem: function (k) { delete storage[k]; }
+    },
+    document: {
+      documentElement: { className: '' },
+      body: { className: '' },
+      hidden: false,
+      addEventListener: function () {},
+      getElementById: function (id) { return makeEl(id); },
+      createElement: function (tag) {
+        var n = makeEl(tag + '_' + Math.random());
+        n.children = [];
+        n.addEventListener = function (ev, fn) { this.listeners[ev] = fn; };
+        return n;
+      }
+    },
+    webapis: {
+      avplay: {
+        open: function (url) { avState = 'IDLE'; avOpens.push(url); },
+        setDisplayRect: function () {},
+        setDisplayMethod: function () {},
+        setListener: function (l) { avListener = l; },
+        prepareAsync: function (ok) { avState = 'READY'; if (ok) ok(); },
+        getDuration: function () { return 7200000; },
+        seekTo: function () { avState = 'PLAYING'; },
+        play: function () { avState = 'PLAYING'; },
+        pause: function () { avState = 'PAUSED'; },
+        stop: function () { avState = 'IDLE'; },
+        close: function () { avState = 'NONE'; },
+        getState: function () { return avState; }
+      }
+    },
+    setTimeout: function (fn, ms) {
+      var id = timers.length + 1;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false });
+      return id;
+    },
+    clearTimeout: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    setInterval: function (fn, ms) {
+      var id = timers.length + 100;
+      timers.push({ id: id, fn: fn, ms: ms, cleared: false, interval: true });
+      return id;
+    },
+    clearInterval: function (id) {
+      for (var i = 0; i < timers.length; i++) if (timers[i].id === id) timers[i].cleared = true;
+    },
+    addEventListener: function () {}
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + stCode + '\n' + spCode + '\n' + playerCode + '\nthis.__pl = WGT_PLAYER; this.__sp = WGT_SPORTS_PARSER;', sandbox);
+  var PL = sandbox.__pl;
+  var SP = sandbox.__sp;
+  PL.bindControls();
+
+  function lastTimer() {
+    var out = null;
+    for (var i = 0; i < timers.length; i++) if (!timers[i].cleared && !timers[i].interval) out = timers[i];
+    return out;
+  }
+
+  // ---- Detail with live minute/score/round ----
+  var detailLive = {
+    id: 'stt_keovip_live1', sourceId: 'keovip', sport: 'football', sportLabel: 'B\u00f3ng \u0111\u00e1',
+    leagueId: 'epl', leagueName: 'Ngo\u1ea1i h\u1ea1ng Anh', round: 'V\u00f2ng 17',
+    home: { name: 'Liverpool', short: 'LIV', logo: '' },
+    away: { name: 'Tottenham Hotspur', short: 'TOT', logo: '' },
+    startTimeMs: 1797701400000, status: 'live', minute: 12, score: { home: 1, away: 0 },
+    streams: [
+      { id: 'blv-a', label: 'BLV M\u1ed9t', url: 'https://cdn.local/live1.m3u8', format: 'hls', quality: 'HD', isVi: true },
+      { id: 'blv-b', label: 'BLV Hai', url: 'https://cdn.local/live2.m3u8', format: 'hls', quality: 'HD', isVi: true }
+    ]
+  };
+  var livePayload = SP.toPlayerDetail(detailLive, 1);
+  assert.strictEqual(livePayload.liveMeta.scoreText, '1 - 0');
+  assert.strictEqual(livePayload.liveMeta.minute, 12);
+  assert.strictEqual(livePayload.liveMeta.round, 'V\u00f2ng 17');
+  assert.strictEqual(livePayload.preferredServerIdx, 1);
+
+  // ---- OSD live line on open ----
+  PL.open(livePayload, 1, 0, 0, { onFocusRequest: function () {}, liveMeta: livePayload.liveMeta });
+  assert.strictEqual(PL.isLive(), true);
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2.m3u8', 'Live player must open selected BLV stream');
+  var liveLine = elements['nf-osd-live-line'];
+  assert.ok(liveLine, 'OSD live line element must exist');
+  assert.strictEqual(liveLine.style.display, 'block', 'OSD live line must show in live mode');
+  assert.strictEqual(liveLine.textContent, "LIVE 12' \u2022 1 - 0 \u2022 V\u00f2ng 17", 'OSD live line must show minute + score + round');
+
+  PL.updateLiveMeta({ scoreText: '2 - 0', minute: 15 });
+  assert.strictEqual(liveLine.textContent, "LIVE 15' \u2022 2 - 0 \u2022 V\u00f2ng 17", 'updateLiveMeta must update OSD live line');
+  PL.updateLiveMeta({ minute: null });
+  assert.strictEqual(liveLine.textContent, 'LIVE \u2022 2 - 0 \u2022 V\u00f2ng 17', 'Live line without minute must show LIVE + score + round');
+  PL.updateLiveMeta({ scoreText: '', minute: 20 });
+  assert.strictEqual(liveLine.textContent, "LIVE 20' \u2022 V\u00f2ng 17", 'Live line without score must drop score segment');
+  PL.updateLiveMeta({ minute: 18, scoreText: '2 - 0' });
+
+  // ---- Retry #1 (no refresh yet) ----
+  avListener.onerror();
+  var t1 = lastTimer();
+  assert.ok(t1 && t1.ms === 1500, 'First live failure must retry after 1500ms');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'M\u1ea5t t\u00edn hi\u1ec7u \u2014 \u0111ang k\u1ebft n\u1ed1i l\u1ea1i (1/3)...');
+  t1.cleared = true; t1.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2.m3u8', 'Retry #1 reopens current stream');
+  var opensBeforeRefresh = avOpens.length;
+
+  // ---- Failure #2 triggers onRefreshStream once, before retry #2 ----
+  var refreshCalls = [];
+  var refreshMeta = livePayload.liveMeta;
+  refreshMeta.onRefreshStream = function (oldUrl, done) { refreshCalls.push({ oldUrl: oldUrl, done: done }); };
+  avListener.onerror();
+  assert.strictEqual(refreshCalls.length, 1, 'Second failure must invoke onRefreshStream once');
+  assert.strictEqual(refreshCalls[0].oldUrl, 'https://cdn.local/live2.m3u8', 'Refresh must receive the failing URL');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, '\u0110ang l\u00e0m m\u1edbi lu\u1ed3ng tr\u1ef1c ti\u1ebfp...', 'Refresh must show buffering message');
+  assert.strictEqual(lastTimer(), null, 'No retry timer scheduled while waiting for refresh');
+  assert.strictEqual(avOpens.length, opensBeforeRefresh, 'No stream reopen while waiting for refresh');
+
+  // Refresh returns a fresh URL -> play immediately
+  refreshCalls[0].done({ url: 'https://cdn.local/live2-fresh.m3u8' });
+  assert.strictEqual(avOpens.length, opensBeforeRefresh + 1, 'Fresh URL must start playback immediately');
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2-fresh.m3u8', 'Player must open refreshed stream URL');
+  assert.strictEqual(PL.isLive(), true, 'Refreshed playback must stay live');
+  assert.strictEqual(elements['nf-buffer-text'].style.display, 'none', 'Buffering must clear after refreshed open');
+
+  // Subsequent failure in the same incident must NOT refresh again
+  avListener.onerror();
+  assert.strictEqual(refreshCalls.length, 1, 'onRefreshStream must run at most once per incident');
+  var tSame = lastTimer();
+  assert.ok(tSame && tSame.ms === 3000 && elements['nf-buffer-text'].textContent.indexOf('(3/3)') !== -1, 'Third failure in incident retries 3/3');
+  tSame.cleared = true; tSame.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2-fresh.m3u8', 'Retry #3 reopens refreshed stream URL');
+
+  // Recovery resets retry budget & refresh latch
+  avListener.oncurrentplaytime(1500);
+  avListener.onerror();
+  var tNew1 = lastTimer();
+  assert.ok(tNew1 && tNew1.ms === 1500 && elements['nf-buffer-text'].textContent.indexOf('(1/3)') !== -1, 'Recovery must reset retry budget for next incident');
+  tNew1.cleared = true; tNew1.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2-fresh.m3u8');
+  assert.strictEqual(refreshCalls.length, 1, 'Next incident has not reached failure #2 yet');
+
+  // Failure #2 of new incident -> refresh invoked again; returning null falls back to retry 2/3 after 3000ms
+  avListener.onerror();
+  assert.strictEqual(refreshCalls.length, 2, 'New incident must invoke onRefreshStream again');
+  refreshCalls[1].done(null);
+  var tNull = lastTimer();
+  assert.ok(tNull && tNull.ms === 3000, 'Null refresh must schedule retry 2/3 after 3000ms');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'M\u1ea5t t\u00edn hi\u1ec7u \u2014 \u0111ang k\u1ebft n\u1ed1i l\u1ea1i (2/3)...', 'Null refresh must resume normal retry text');
+  tNull.cleared = true; tNull.fn();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2-fresh.m3u8');
+
+  // Failure #3, #4 -> retry 3/3 then permanent failure UI
+  avListener.onerror();
+  var t3 = lastTimer();
+  assert.ok(t3 && t3.ms === 3000 && elements['nf-buffer-text'].textContent.indexOf('(3/3)') !== -1, 'Third failure retries 3/3 after 3000ms');
+  assert.strictEqual(refreshCalls.length, 2, 'Refresh must not run again in same incident');
+  t3.cleared = true; t3.fn();
+  avListener.onerror();
+  assert.strictEqual(refreshCalls.length, 2, 'Refresh never runs after retry budget exhausted');
+  assert.strictEqual(elements['nf-player-err-actions'].style.display, 'flex', 'Permanent failure must show error actions');
+  assert.strictEqual(elements['nf-buffer-text'].textContent, 'Kh\u00f4ng th\u1ec3 ph\u00e1t lu\u1ed3ng tr\u1ef1c ti\u1ebfp');
+  assert.strictEqual(elements['nf-err-retry'].textContent, 'Th\u1eed l\u1ea1i');
+  assert.strictEqual(elements['nf-err-switch-srv'].textContent, '\u0110\u1ed5i BLV');
+
+  // Thử lại after failure resets refresh latch and replays stream
+  elements['nf-err-retry'].click();
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live2-fresh.m3u8', 'Thử lại replays refreshed stream URL');
+  assert.strictEqual(elements['nf-player-buffering'].style.display, 'none');
+  avListener.onerror();
+  var tAfterRetry = lastTimer();
+  assert.ok(tAfterRetry && tAfterRetry.ms === 1500, 'After manual retry the budget restarts at retry 1');
+  tAfterRetry.cleared = true; tAfterRetry.fn();
+  avListener.onerror();
+  assert.strictEqual(refreshCalls.length, 3, 'After manual retry failure #2 invokes refresh again');
+  refreshCalls[2].done({ url: 'https://cdn.local/live1.m3u8' });
+  assert.strictEqual(avOpens[avOpens.length - 1], 'https://cdn.local/live1.m3u8', 'Refreshed URL with a previously used value still plays');
+
+  // ---- Close cleans live line + metadata; VOD hides live line ----
+  PL.close();
+  assert.strictEqual(liveLine.style.display, 'none', 'Closing live player must hide live line');
+  assert.strictEqual(liveLine.textContent, '', 'Closing live player must clear live line text');
+  assert.strictEqual(PL.isLive(), false);
+  var vodDetail = {
+    slug: 'frieren', providerId: 'kkphim', title: 'Frieren', lang: 'Vietsub',
+    servers: [{ name: 'Vietsub #1', episodes: [{ index: 0, name: 'T\u1eadp 01', m3u8: 'https://cdn.local/1.m3u8' }] }]
+  };
+  PL.open(vodDetail, 0, 0, 0, {});
+  assert.strictEqual(PL.isLive(), false);
+  assert.strictEqual(liveLine.style.display, 'none', 'VOD playback must keep live line hidden');
+  assert.strictEqual(liveLine.textContent, '', 'VOD playback must not show live line text');
+  PL.close();
+
+  console.log('[PASS] v2.5.0 Live Player v2: OSD live score line (minute/score/round), updateLiveMeta, onRefreshStream once per incident before retry #2, fresh URL immediate play, null-refresh fallback, budget reset & cleanup (54/54 assertions)');
+}
+
+function testRemoteHorizontalScrollV250() {
+  var cfgCode = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
+  var remoteCode = fs.readFileSync(path.join(APP_DIR, 'js', 'remote.js'), 'utf8');
+  var body = { contains: function () { return true; }, className: '', parentNode: null };
+  var row = {
+    id: '',
+    className: 'nf-sports-filter-row',
+    scrollLeft: 0,
+    scrollWidth: 1600,
+    clientWidth: 1200,
+    parentNode: body,
+    getBoundingClientRect: function () {
+      return { left: 60, right: 1260, top: 300, bottom: 360, width: 1200, height: 60 };
+    }
+  };
+  function makeChip(baseLeft) {
+    return {
+      id: '',
+      className: 'nf-sports-chip nf-focusable',
+      parentNode: row,
+      getBoundingClientRect: function () {
+        var l = baseLeft - row.scrollLeft;
+        return { left: l, top: 310, right: l + 120, bottom: 358, width: 120, height: 48 };
+      }
+    };
+  }
+  var chipVisible = makeChip(840);
+  var chipOverflowRight = makeChip(1300);
+  var chipOverflowLeft = makeChip(60);
+  var hiddenRow = {
+    id: '',
+    className: 'nf-row-static',
+    scrollLeft: 0,
+    scrollWidth: 2000,
+    clientWidth: 1200,
+    parentNode: body,
+    getBoundingClientRect: function () {
+      return { left: 60, right: 1260, top: 300, bottom: 360, width: 1200, height: 60 };
+    }
+  };
+  var chipInHiddenRow = {
+    id: '',
+    className: 'nf-focusable',
+    parentNode: hiddenRow,
+    getBoundingClientRect: function () {
+      return { left: 1500, top: 310, right: 1620, bottom: 358, width: 120, height: 48 };
+    }
+  };
+
+  var sandbox = {
+    WGT_PLAYER: { isActive: function () { return false; } },
+    innerHeight: 1080,
+    innerWidth: 1920,
+    pageYOffset: 0,
+    pageXOffset: 0,
+    getComputedStyle: function (el) {
+      if (el === row) return { display: 'block', visibility: 'visible', opacity: '1', overflowX: 'auto' };
+      if (el === hiddenRow) return { display: 'block', visibility: 'visible', opacity: '1', overflowX: 'visible' };
+      return { display: 'inline-block', visibility: 'visible', opacity: '1', overflowX: 'visible' };
+    },
+    addEventListener: function () {},
+    document: {
+      body: body,
+      documentElement: { className: '', clientWidth: 1920, clientHeight: 1080, scrollTop: 0, scrollLeft: 0 },
+      scrollingElement: { scrollTop: 0, scrollLeft: 0 },
+      getElementById: function () { return null; },
+      addEventListener: function () {},
+      querySelectorAll: function () { return []; }
+    },
+    setTimeout: function () { return 1; },
+    clearTimeout: function () {}
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(cfgCode + '\n' + remoteCode + '\nthis.__rm = WGT_REMOTE;', sandbox);
+  var rm = sandbox.__rm;
+
+  rm.setFocus(chipOverflowRight);
+  assert.strictEqual(row.scrollLeft, 184, 'Focusing right-overflow chip must scroll horizontal row right by overflow + padding');
+  var rOver = chipOverflowRight.getBoundingClientRect();
+  assert.ok(rOver.right <= 1260 - 24 && rOver.left >= 60, 'Focused right-overflow chip must be fully visible inside row');
+
+  rm.setFocus(chipOverflowLeft);
+  assert.strictEqual(row.scrollLeft, 0, 'Focusing left-overflow chip must scroll horizontal row back to start');
+
+  row.scrollLeft = 50;
+  rm.setFocus(chipVisible);
+  assert.strictEqual(row.scrollLeft, 50, 'Focusing visible chip must not disturb horizontal scroll');
+
+  rm.setFocus(chipInHiddenRow);
+  assert.strictEqual(hiddenRow.scrollLeft, 0, 'Non-scrollable overflow (visible/hidden) container must not be scrolled');
+
+  console.log('[PASS] v2.5.0 Remote horizontal rails: focused chips/cards scroll overflow-x rows into view, visible focus untouched, non-scroll containers ignored (5/5 assertions)');
+}
+
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
-  var versionedWgt = path.join(ROOT, 'dist', 'AnimeVietsubTV-2.4.0.wgt');
-  assert.ok(fs.existsSync(versionedWgt), 'dist/AnimeVietsubTV-2.4.0.wgt must exist');
+  var versionedWgt = path.join(ROOT, 'dist', 'AnimeVietsubTV-2.5.0.wgt');
+  assert.ok(fs.existsSync(versionedWgt), 'dist/AnimeVietsubTV-2.5.0.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
   var mustHave = [
     'config.xml',
@@ -1925,14 +3443,14 @@ function testSignedWgtArchive() {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
   var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.4.0"') !== -1, 'Packaged WGT config.xml must be v2.4.0');
+  assert.ok(packagedXml.indexOf('version="2.5.0"') !== -1, 'Packaged WGT config.xml must be v2.5.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
 
   var signed = listing.indexOf('author-signature.xml') !== -1 && listing.indexOf('signature1.xml') !== -1;
   if (signed) {
-    console.log('[PASS] Signed .wgt v2.4.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+    console.log('[PASS] Signed .wgt v2.5.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
   } else {
-    console.log('[PASS] Unsigned .wgt v2.4.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
+    console.log('[PASS] Unsigned .wgt v2.5.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
   }
 }
 
@@ -2966,10 +4484,13 @@ testParallelMultiSourceSearch();
 testDetailPhase2ChunkingAndPills();
 testPhase3PlayerOsdUpgrades();
 testSportsParserV240();
-testSportsApiV240();
-testSportsViewsV240();
-testSportsRoutesV240();
+testSportsParserV250();
+testSportsApiV250();
+testSportsViewsV250();
+testSportsRoutesV250();
 testLivePlayerModeV240();
 testLivePlayerReconnectV240();
+testLivePlayerV250();
+testRemoteHorizontalScrollV250();
 testSignedWgtArchive();
-console.log('ALL V2.4.0 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.5.0 VERIFICATION CHECKS PASSED');

@@ -4,7 +4,7 @@
  */
 
 var WGT_CONFIG = {
-  version: '2.4.0',
+  version: '2.5.0',
   debugPerf: false,
 
   providers: [
@@ -85,6 +85,8 @@ var WGT_CONFIG = {
     franchiseSort: 'avswgt_v2_franchise_sort',
     prefs: 'avswgt_v2_prefs',
     sportsLeague: 'avswgt_v2_sports_league',
+    sportsReminders: 'avswgt_v2_sports_reminders',
+    sportsHighlights: 'avswgt_v2_sports_highlights',
     schemaVersion: 'avswgt_v2_schema'
   },
 
@@ -114,15 +116,46 @@ var WGT_CONFIG = {
   },
 
   sports: {
+    version: 2,
     brand: 'Siêu Thể Thao',
     railLabel: 'Thể Thao',
     refreshMs: 30000,
+    detailPollMs: 30000,
     timeoutMs: 8000,
+    reminderLeadMin: 15,
+    defaultSport: 'all',
+    maxLeagues: 30,
+    streamFailCooldownMs: 15000,
     cacheTtl: {
       schedule: 120000,
       detail: 20000,
-      staleMax: 1800000
+      staleMax: 1800000,
+      highlights: 600000,
+      vtvVod: 600000
     },
+    sports: {
+      football: 'Bóng đá',
+      basketball: 'Bóng rổ',
+      tennis: 'Tennis',
+      volleyball: 'Bóng chuyền',
+      fighting: 'Võ thuật',
+      amfootball: 'Bóng bầu dục',
+      hockey: 'Khúc côn cầu',
+      other: 'Khác'
+    },
+    showcaseLeagues: [
+      { id: 'epl', name: 'Ngoại hạng Anh', aliases: ['Ngoại hạng Anh', 'Premier League', 'ENG PR'], rawIds: ['97'] },
+      { id: 'laliga', name: 'La Liga', aliases: ['La Liga', 'LaLiga', 'SPA D1'], rawIds: ['140'] },
+      { id: 'serie-a', name: 'Serie A', aliases: ['Seria A', 'Serie A', 'ITA D1'] },
+      { id: 'bundesliga', name: 'Bundesliga', aliases: ['Bundesliga', 'GER D1'] },
+      { id: 'v-league', name: 'V-League', aliases: ['V-League', 'VIE D1'] },
+      { id: 'uefa-conference-league', name: 'Europa Conference League', aliases: ['Europa Conference League', 'UEFA ECL'] },
+      { id: 'nba', name: 'NBA', aliases: ['National Basketball Association', 'NBA'] },
+      { id: 'cba', name: 'CBA', aliases: ['Chinese Basketball Association', 'CBA'] },
+      { id: 'euroleague', name: 'EuroLeague', aliases: ['EuroLeague'] },
+      { id: 'nfl', name: 'NFL', aliases: ['NFL'] },
+      { id: 'nhl', name: 'NHL', aliases: ['NHL', 'NHL - Tour Du Đấu Đức'] }
+    ],
     leagues: [
       { id: 'epl', name: 'Ngoại hạng Anh', aliases: ['Ngoại hạng Anh', 'Premier League', 'ENG PR'], rawIds: ['97'] },
       { id: 'laliga', name: 'La Liga', aliases: ['La Liga', 'LaLiga', 'SPA D1'], rawIds: ['140'] }
@@ -130,7 +163,29 @@ var WGT_CONFIG = {
     sources: [
       { id: 'keovip', name: 'Keovip', baseUrl: 'https://live-api.keovip88.net' },
       { id: 'keovip', name: 'Keonhacai', baseUrl: 'https://live-api.keonhacaitp.one' }
-    ]
+    ],
+    sourcesJsonp: {
+      socolive: {
+        id: 'socolive',
+        name: 'Socolive',
+        baseUrl: 'https://json.vnres.co',
+        roomsPath: '/all_live_rooms.json',
+        timeoutMs: 8000
+      }
+    },
+    highlights: {
+      scorebatUrl: 'https://www.scorebat.com/video-api/v3/',
+      ttlMs: 600000,
+      staleMaxMs: 86400000,
+      timeoutMs: 8000,
+      max: 50
+    },
+    vtvgoVodApi: 'https://api.vtvdigital.org/content/v21.0/vod/list-vod?nodeId=',
+    vtvgoVodNodes: {
+      laligaFull: '532641',
+      laligaHighlights: '533519',
+      ligue1Highlights: '532138'
+    }
   },
 
   tizenKeyNames: [

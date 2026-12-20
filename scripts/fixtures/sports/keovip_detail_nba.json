@@ -1,0 +1,76 @@
+{
+  "code": 0,
+  "message": "",
+  "response": {
+    "type": "basketball",
+    "league": {
+      "id": "111",
+      "title": "National Basketball Association",
+      "link": "",
+      "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/cc5f8e2acbc7e8151754c48970f9f1e6.png",
+      "code": "NBA",
+      "color": null,
+      "country": null,
+      "type": "basketball"
+    },
+    "teams": {
+      "home": {
+        "id": 30,
+        "name": "Charlotte Hornets",
+        "logo": "https://cdn.keobongvip.digital/images/basketball-teams/9e28959b5af233b67c389787d2886c84.png",
+        "link": null,
+        "coach": "",
+        "slug": "charlotte-hornets"
+      },
+      "away": {
+        "id": 25,
+        "name": "Portland Trail Blazers",
+        "logo": "https://cdn.keobongvip.digital/images/basketball-teams/ea86671a348a3277fa075840258d8bc7.png",
+        "link": null,
+        "coach": "",
+        "slug": "portland-trail-blazers"
+      }
+    },
+    "day_month": "20/12",
+    "date": "20/12/2026",
+    "time": "06:00",
+    "score": {
+      "fulltime": {
+        "home": 0,
+        "away": 0
+      },
+      "halftime": {
+        "home": 0,
+        "away": 0
+      }
+    },
+    "status": "Chưa bắt đầu",
+    "status_code": "NS",
+    "time_start": 1797721200,
+    "view": 437,
+    "votes": {
+      "home": 0,
+      "draw": 0,
+      "away": 0
+    },
+    "is_live": false,
+    "auto_chat": false,
+    "ai_chat": false,
+    "hero_banner": null,
+    "odds": [],
+    "response_call_api_fi_id": "",
+    "winner": [],
+    "chat": "individual",
+    "blv": [
+      {
+        "blv_key": "blv-nem",
+        "blv_name": "Nem",
+        "link_stream_hd": "",
+        "link_stream_sd": "",
+        "pc_stream_url": "https://pzhgifbkllliv.vcdn.cloud/STREAM_TOKEN_hd/STREAM_TOKEN_hd@720p.m3u8",
+        "mobile_stream_url": "https://pzhgifbkllliv.vcdn.cloud/STREAM_TOKEN_hd/STREAM_TOKEN_hd@720p.m3u8"
+      }
+    ],
+    "btn_soikeo": "https://keobongvip.in/"
+  }
+}

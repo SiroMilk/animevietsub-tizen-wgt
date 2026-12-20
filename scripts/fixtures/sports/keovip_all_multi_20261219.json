@@ -1,0 +1,1184 @@
+{
+  "code": 0,
+  "message": "",
+  "response": [
+    {
+      "type": "football",
+      "league": {
+        "id": "97",
+        "title": "Ngoại hạng Anh",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/ngoai-hang-anh.png",
+        "code": "ENG PR",
+        "color": "#FF3333"
+      },
+      "teams": {
+        "home": {
+          "name": "Liverpool",
+          "logo": "https://images.keovip88.net/images/teams/liverpool.png",
+          "id": 7736,
+          "link": "https://keovip88.net/team/7736",
+          "coach": "Andoni Iraola Sagama",
+          "slug": "liverpool"
+        },
+        "away": {
+          "name": "Tottenham Hotspur",
+          "logo": "https://images.keovip88.net/images/teams/tottenham-hotspur.png",
+          "id": 27894,
+          "link": "https://keovip88.net/team/27894",
+          "coach": "Roberto De Zerbi",
+          "slug": "tottenham-hotspur"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0ac1",
+      "date": "20-12-2026",
+      "time": "00:30:00",
+      "day_month": "20/12",
+      "time_start": 1797701400,
+      "score": [],
+      "blv": [
+        "daucauliver"
+      ],
+      "chat": "",
+      "view": 208,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0ac1",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-ngoai-hang-anh-liverpool-vs-tottenham-hotspur-00h30-ngay-20-12-2026-150040032",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "140",
+        "title": "La Liga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-tay-ban-nha.png",
+        "code": "SPA D1",
+        "color": "#006633"
+      },
+      "teams": {
+        "home": {
+          "name": "Osasuna",
+          "logo": "https://images.keovip88.net/images/teams/osasuna.png",
+          "id": 39346,
+          "link": "https://keovip88.net/team/39346",
+          "coach": "Jagoba Arrasate",
+          "slug": "osasuna"
+        },
+        "away": {
+          "name": "Villarreal",
+          "logo": "https://images.keovip88.net/images/teams/villarreal.png",
+          "id": 907,
+          "link": "https://keovip88.net/team/907",
+          "coach": "Inigo Perez",
+          "slug": "villarreal"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0ac5",
+      "date": "20-12-2026",
+      "time": "00:30:00",
+      "day_month": "20/12",
+      "time_start": 1797701400,
+      "score": [],
+      "blv": [
+        "blv-beo"
+      ],
+      "chat": "",
+      "view": 364,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0ac5",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-tay-ban-nha-osasuna-vs-villarreal-00h30-ngay-20-12-2026-280831033",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "140",
+        "title": "La Liga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-tay-ban-nha.png",
+        "code": "SPA D1",
+        "color": "#006633"
+      },
+      "teams": {
+        "home": {
+          "name": "Barcelona",
+          "logo": "https://images.keovip88.net/images/teams/fc-barcelona.png",
+          "id": 11715,
+          "link": "https://keovip88.net/team/11715",
+          "coach": "Hansi Flick",
+          "slug": "fc-barcelona"
+        },
+        "away": {
+          "name": "Real Sociedad",
+          "logo": "https://images.keovip88.net/images/teams/real-sociedad.png",
+          "id": 23355,
+          "link": "https://keovip88.net/team/23355",
+          "coach": "Pellegrino Matarazzo",
+          "slug": "real-sociedad"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0b63",
+      "date": "20-12-2026",
+      "time": "03:00:00",
+      "day_month": "20/12",
+      "time_start": 1797710400,
+      "score": [],
+      "blv": [
+        "blv-nem"
+      ],
+      "chat": "",
+      "view": 268,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0b63",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-tay-ban-nha-fc-barcelona-vs-real-sociedad-03h00-ngay-20-12-2026-260831031",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "58",
+        "title": "Europa Conference League",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/europa-conference-league.jpg",
+        "code": "UEFA ECL",
+        "color": "#D078D8"
+      },
+      "teams": {
+        "home": {
+          "name": "Panathinaikos",
+          "logo": "https://images.keovip88.net/images/teams/panathinaikos.png",
+          "id": 18779,
+          "link": "https://keovip88.net/team/18779",
+          "coach": "Jacob Neestrup",
+          "slug": "panathinaikos"
+        },
+        "away": {
+          "name": "Brighton   Hove Albion",
+          "logo": "https://images.keovip88.net/images/teams/brighton-hove-albion.png",
+          "id": 13622,
+          "link": "https://keovip88.net/team/13622",
+          "coach": "Fabian Hurzeler",
+          "slug": "brighton-hove-albion"
+        }
+      },
+      "id": "6a94c4d9164566b7f70b43cc",
+      "date": "18-12-2026",
+      "time": "03:00:00",
+      "day_month": "18/12",
+      "time_start": 1797537600,
+      "score": {
+        "fulltime": {
+          "home": 1,
+          "away": 2
+        }
+      },
+      "blv": [
+        "blv-ngong"
+      ],
+      "chat": "",
+      "view": 219,
+      "corner_score": {
+        "home": "6",
+        "away": "6"
+      },
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "6a94c4d9164566b7f70b43cc",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/cup-c3-chau-au-panathinaikos-vs-brighton-hove-albion-03h00-ngay-18-12-2026-251837037",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "58",
+        "title": "Europa Conference League",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/europa-conference-league.jpg",
+        "code": "UEFA ECL",
+        "color": "#D078D8"
+      },
+      "teams": {
+        "home": {
+          "name": "AS Monaco",
+          "logo": "https://images.keovip88.net/images/teams/monaco.png",
+          "id": 3950,
+          "link": "https://keovip88.net/team/3950",
+          "coach": "Filipe Luis Kasmirski",
+          "slug": "monaco"
+        },
+        "away": {
+          "name": "Lincoln Red Imps FC",
+          "logo": "https://images.keovip88.net/images/teams/lincoln-red-imps-fc.png",
+          "id": 39319,
+          "link": "https://keovip88.net/team/39319",
+          "coach": "Juanma Pavon",
+          "slug": "lincoln-red-imps-fc"
+        }
+      },
+      "id": "6a94c4d9164566b7f70b43d0",
+      "date": "18-12-2026",
+      "time": "03:00:00",
+      "day_month": "18/12",
+      "time_start": 1797537600,
+      "score": {
+        "fulltime": {
+          "home": 6,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-tri"
+      ],
+      "chat": "",
+      "view": 477,
+      "corner_score": {
+        "home": "12",
+        "away": "2"
+      },
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "6a94c4d9164566b7f70b43d0",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/cup-c3-chau-au-monaco-vs-lincoln-red-imps-fc-03h00-ngay-18-12-2026-394837034",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "128",
+        "title": "Seria A",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-y.png",
+        "code": "ITA D1",
+        "color": "#0088FF"
+      },
+      "teams": {
+        "home": {
+          "name": "AC Milan",
+          "logo": "https://images.keovip88.net/images/teams/ac-milan.png",
+          "id": 8715,
+          "link": "https://keovip88.net/team/8715",
+          "coach": "Rúben Amorim",
+          "slug": "ac-milan"
+        },
+        "away": {
+          "name": "Como",
+          "logo": "https://images.keovip88.net/images/teams/como.png",
+          "id": 13970,
+          "link": "https://keovip88.net/team/13970",
+          "coach": "Cesc Fabregas",
+          "slug": "como"
+        }
+      },
+      "id": "6b1c8eb065527268f9cd0a1e",
+      "date": "20-12-2026",
+      "time": "00:00:00",
+      "day_month": "20/12",
+      "time_start": 1797699600,
+      "score": [],
+      "blv": [
+        "blv-ngong"
+      ],
+      "chat": "",
+      "view": 377,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb065527268f9cd0a1e",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-y-ac-milan-vs-como-00h00-ngay-20-12-2026-350939927",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "128",
+        "title": "Seria A",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-y.png",
+        "code": "ITA D1",
+        "color": "#0088FF"
+      },
+      "teams": {
+        "home": {
+          "name": "AS Roma",
+          "logo": "https://images.keovip88.net/images/teams/as-roma.png",
+          "id": 41085,
+          "link": "https://keovip88.net/team/41085",
+          "coach": "Gian Piero Gasperini",
+          "slug": "as-roma"
+        },
+        "away": {
+          "name": "Juventus",
+          "logo": "https://images.keovip88.net/images/teams/juventus.png",
+          "id": 10456,
+          "link": "https://keovip88.net/team/10456",
+          "coach": "Luciano Spalletti",
+          "slug": "juventus"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0b4f",
+      "date": "20-12-2026",
+      "time": "02:45:00",
+      "day_month": "20/12",
+      "time_start": 1797709500,
+      "score": [],
+      "blv": [
+        "blv-ngong"
+      ],
+      "chat": "",
+      "view": 492,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0b4f",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-y-as-roma-vs-juventus-02h45-ngay-20-12-2026-360939928",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "150",
+        "title": "Bundesliga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-duc.png",
+        "code": "GER D1",
+        "color": "#990099"
+      },
+      "teams": {
+        "home": {
+          "name": "RB Leipzig",
+          "logo": "https://images.keovip88.net/images/teams/rb-leipzig.png",
+          "id": 31280,
+          "link": "https://keovip88.net/team/31280",
+          "coach": "Martin Demichelis",
+          "slug": "rb-leipzig"
+        },
+        "away": {
+          "name": "Borussia Dortmund",
+          "logo": "https://images.keovip88.net/images/teams/borussia-dortmund.png",
+          "id": 25135,
+          "link": "https://keovip88.net/team/25135",
+          "coach": "Niko Kovac",
+          "slug": "borussia-dortmund"
+        }
+      },
+      "id": "6b1c8eb165527268f9cd0acd",
+      "date": "20-12-2026",
+      "time": "00:30:00",
+      "day_month": "20/12",
+      "time_start": 1797701400,
+      "score": [],
+      "blv": [
+        "blv-sup"
+      ],
+      "chat": "",
+      "view": 443,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1c8eb165527268f9cd0acd",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-duc-rb-leipzig-vs-borussia-dortmund-00h30-ngay-20-12-2026-390981030",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "150",
+        "title": "Bundesliga",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-duc.png",
+        "code": "GER D1",
+        "color": "#990099"
+      },
+      "teams": {
+        "home": {
+          "name": "Bayern Munich",
+          "logo": "https://images.keovip88.net/images/teams/bayern-munchen.png",
+          "id": 3737,
+          "link": "https://keovip88.net/team/3737",
+          "coach": "Vincent Kompany",
+          "slug": "bayern-munchen"
+        },
+        "away": {
+          "name": "Werder Bremen",
+          "logo": "https://images.keovip88.net/images/teams/werder-bremen.png",
+          "id": 21577,
+          "link": "https://keovip88.net/team/21577",
+          "coach": "Daniel Thioune",
+          "slug": "werder-bremen"
+        }
+      },
+      "id": "6b1b3d3665527268f9ee6781",
+      "date": "19-12-2026",
+      "time": "02:30:00",
+      "day_month": "19/12",
+      "time_start": 1797622200,
+      "score": {
+        "fulltime": {
+          "home": 2,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-sup"
+      ],
+      "chat": "",
+      "view": 480,
+      "corner_score": {
+        "home": "8",
+        "away": "1"
+      },
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "6b1b3d3665527268f9ee6781",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-duc-bayern-munchen-vs-werder-bremen-02h30-ngay-19-12-2026-250981036",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "804",
+        "title": "V-League",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/v-league.png",
+        "code": "VIE D1",
+        "color": "#3C5975"
+      },
+      "teams": {
+        "home": {
+          "name": "Thể Công Viettel",
+          "logo": "https://images.keovip88.net/images/teams/viettel-fc.png",
+          "id": 11598,
+          "link": "https://keovip88.net/team/11598",
+          "coach": "Velizar Popov",
+          "slug": "viettel-fc"
+        },
+        "away": {
+          "name": "Hoàng Anh Gia Lai",
+          "logo": "https://images.keovip88.net/images/teams/hoang-anh-gia-lai.png",
+          "id": 1865,
+          "link": "https://keovip88.net/team/1865",
+          "coach": "Quang Trai Le",
+          "slug": "hoang-anh-gia-lai"
+        }
+      },
+      "id": "6b19ebb565527268f919c570",
+      "date": "18-12-2026",
+      "time": "19:15:00",
+      "day_month": "18/12",
+      "time_start": 1797596100,
+      "score": {
+        "fulltime": {
+          "home": 1,
+          "away": 2
+        }
+      },
+      "blv": [
+        "blv-sup"
+      ],
+      "chat": "",
+      "view": 282,
+      "corner_score": {
+        "home": "5",
+        "away": "2"
+      },
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "6b19ebb565527268f919c570",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-viet-nam-viettel-fc-vs-hoang-anh-gia-lai-19h15-ngay-18-12-2026-253358037",
+      "flash_live": ""
+    },
+    {
+      "type": "football",
+      "league": {
+        "id": "667",
+        "title": "VĐQG Nhật Bản",
+        "link": "",
+        "icon": "https://images.keovip88.net/images/league/vdqg-nhat-ban.jpg",
+        "code": "JPN D1",
+        "color": "#009900"
+      },
+      "teams": {
+        "home": {
+          "name": "JEF United Ichihara",
+          "logo": "https://images.keovip88.net/images/teams/jef-united-ichihara-chiba.png",
+          "id": 23356,
+          "link": "https://keovip88.net/team/23356",
+          "coach": "Yoshiyuki Kobayashi",
+          "slug": "jef-united-ichihara-chiba"
+        },
+        "away": {
+          "name": "Cerezo Osaka",
+          "logo": "https://images.keovip88.net/images/teams/cerezo-osaka.png",
+          "id": 42152,
+          "link": "https://keovip88.net/team/42152",
+          "coach": "Pablo Machin",
+          "slug": "cerezo-osaka"
+        }
+      },
+      "id": "6b1b3d3765527268f9ee6874",
+      "date": "19-12-2026",
+      "time": "11:00:00",
+      "day_month": "19/12",
+      "time_start": 1797652800,
+      "score": [],
+      "blv": [
+        "blvhau"
+      ],
+      "chat": "",
+      "view": 374,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "6b1b3d3765527268f9ee6874",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.tv/tran-dau/giai-vdqg-nhat-ban-jef-united-ichihara-chiba-vs-cerezo-osaka-11h00-ngay-19-12-2026-248500030",
+      "flash_live": ""
+    },
+    {
+      "type": "basketball",
+      "league": {
+        "id": "111",
+        "title": "National Basketball Association",
+        "link": "",
+        "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/cc5f8e2acbc7e8151754c48970f9f1e6.png",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Charlotte Hornets",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/9e28959b5af233b67c389787d2886c84.png"
+        },
+        "away": {
+          "name": "Portland Trail Blazers",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/ea86671a348a3277fa075840258d8bc7.png"
+        }
+      },
+      "id": "38348272",
+      "date": "20-12-2026",
+      "time": "06:00:00",
+      "day_month": "20/12",
+      "time_start": 1797721200,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-nem"
+      ],
+      "chat": "",
+      "view": 400,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "38348272",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "basketball",
+      "league": {
+        "id": "111",
+        "title": "National Basketball Association",
+        "link": "",
+        "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/cc5f8e2acbc7e8151754c48970f9f1e6.png",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Washington Wizards",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/f4a3bba0c74c9f2b90bc5861ec26e3c7.png"
+        },
+        "away": {
+          "name": "New York Knicks",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/c34850b658b2b7735d3bf51912e01bd1.png"
+        }
+      },
+      "id": "20348274",
+      "date": "19-12-2026",
+      "time": "07:00:00",
+      "day_month": "19/12",
+      "time_start": 1797638400,
+      "score": {
+        "fulltime": {
+          "home": 108,
+          "away": 105
+        }
+      },
+      "blv": [
+        "blv-sup"
+      ],
+      "chat": "",
+      "view": 234,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 1,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "20348274",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "basketball",
+      "league": {
+        "id": "155",
+        "title": "Chinese Basketball Association",
+        "link": "",
+        "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/f995fd8c88e5f80c4f4f075233e465f3.gif",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Shanxi Loongs Fenjiu",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/2b1276c6b68b581bd3023f5f11bb6f44.png"
+        },
+        "away": {
+          "name": "Jilin Northeast Tigers",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/9b1edb3adebae8211e057008d8352b03.png"
+        }
+      },
+      "id": "35673472",
+      "date": "18-12-2026",
+      "time": "18:35:00",
+      "day_month": "18/12",
+      "time_start": 1797593700,
+      "score": {
+        "fulltime": {
+          "home": 104,
+          "away": 76
+        }
+      },
+      "blv": [
+        "mickey"
+      ],
+      "chat": "",
+      "view": 290,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "35673472",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "basketball",
+      "league": {
+        "id": "177",
+        "title": "EuroLeague",
+        "link": "",
+        "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/6ae50c6cce96e0d08b9ca2156fa22fbf.jpg",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Real Madrid Teka",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/baacc764f89f2ce4c22b48768946ca5a.png"
+        },
+        "away": {
+          "name": "Pamesa Valencia",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/3145cb770be61ddcc64193ceeb423a83.png"
+        }
+      },
+      "id": "21803271",
+      "date": "18-12-2026",
+      "time": "02:45:00",
+      "day_month": "18/12",
+      "time_start": 1797536700,
+      "score": {
+        "fulltime": {
+          "home": 107,
+          "away": 101
+        }
+      },
+      "blv": [
+        "blv-leo"
+      ],
+      "chat": "",
+      "view": 461,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "21803271",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "basketball",
+      "league": {
+        "id": "177",
+        "title": "EuroLeague",
+        "link": "",
+        "icon": "https://cdn.keobongvip.digital/images/basketball-leagues/6ae50c6cce96e0d08b9ca2156fa22fbf.jpg",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Hapoel Tel-Aviv",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/3cf0f296f43dd0a1184d339fd24c97af.png"
+        },
+        "away": {
+          "name": "Zalgiris",
+          "logo": "https://cdn.keobongvip.digital/images/basketball-teams/cf2957a0cbc4d855d7204f2154e2971f.png"
+        }
+      },
+      "id": "29703278",
+      "date": "18-12-2026",
+      "time": "01:00:00",
+      "day_month": "18/12",
+      "time_start": 1797530400,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-leo"
+      ],
+      "chat": "",
+      "view": 369,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Bị hoãn",
+      "status_code": "PEND",
+      "live_time": 0,
+      "fi": "29703278",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "rugby",
+      "league": {
+        "id": "",
+        "title": "NFL",
+        "link": "",
+        "icon": "https://static.flashscore.com/res/image/data/KEscwbWI-jReLclzc.png",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Seattle Seahawks ",
+          "logo": "https://static.flashscore.com/res/image/data/r3Fomsf5-ER5jeflb.png"
+        },
+        "away": {
+          "name": "Philadelphia Eagles",
+          "logo": "https://static.flashscore.com/res/image/data/p41c4aCr-tl6Yfhah.png"
+        }
+      },
+      "id": "9i53dgr21vse",
+      "date": "20-12-2026",
+      "time": "05:00:00",
+      "day_month": "20/12",
+      "time_start": 1797717600,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blvfin"
+      ],
+      "chat": "",
+      "view": 327,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "9i53dgr21vse",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "rugby",
+      "league": {
+        "id": "",
+        "title": "NHL",
+        "link": "",
+        "icon": "",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Carolina Hurricanes",
+          "logo": "https://static.flashscore.com/res/image/data/jo2tZcXg-Ea3nasx0.png"
+        },
+        "away": {
+          "name": "Utah Mammoth",
+          "logo": "https://static.flashscore.com/res/image/data/EX4MfgAr-OvWpZvXb.png"
+        }
+      },
+      "id": "o8en55vy1g98",
+      "date": "18-12-2026",
+      "time": "09:00:00",
+      "day_month": "18/12",
+      "time_start": 1797559200,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blvfin"
+      ],
+      "chat": "",
+      "view": 239,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 1,
+      "is_hot_top": 1,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "o8en55vy1g98",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "bongchuyen",
+      "league": {
+        "id": "",
+        "title": "Nhật Bản SV. League",
+        "link": "",
+        "icon": "",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "NEC Red Rockets Nữ ",
+          "logo": "https://static.flashscore.com/res/image/data/0WBCGUh5-6FZ2yXJ6.png"
+        },
+        "away": {
+          "name": "Astemo Rivale Ibaraki Nữ",
+          "logo": "https://static.flashscore.com/res/image/data/0rpuWOAr-6FZ2yXJ6.png"
+        }
+      },
+      "id": "3qqsvauds21i",
+      "date": "19-12-2026",
+      "time": "13:35:00",
+      "day_month": "19/12",
+      "time_start": 1797662100,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-diec"
+      ],
+      "chat": "",
+      "view": 456,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 0,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "3qqsvauds21i",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "vothuat",
+      "league": {
+        "id": "",
+        "title": "LION Championship 38",
+        "link": "",
+        "icon": "",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "Hồ Tuấn An ",
+          "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaOJW7t1cKdidDoiwtXXew7iv8Aga3ehzgkpkRRco76Q&s"
+        },
+        "away": {
+          "name": "Tô Hợp Đề Giang",
+          "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQFDsKshL0XV4Es4UvyrNjI2tU1TT6EX50j0ztoHcGtgXpaanGO2FLJ06w&s=10"
+        }
+      },
+      "id": "de3q5q9jqmgw",
+      "date": "19-12-2026",
+      "time": "22:30:00",
+      "day_month": "19/12",
+      "time_start": 1797694200,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "riko"
+      ],
+      "chat": "",
+      "view": 351,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 1,
+      "is_hot_top": 1,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Chưa bắt đầu",
+      "status_code": "NS",
+      "live_time": 0,
+      "fi": "de3q5q9jqmgw",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    },
+    {
+      "type": "esport",
+      "league": {
+        "id": "",
+        "title": "WPT",
+        "link": "",
+        "icon": "",
+        "code": "",
+        "color": ""
+      },
+      "teams": {
+        "home": {
+          "name": "WPT World Championship Main Event Day",
+          "logo": "https://www.pokermedia.com.au/wp-content/uploads/2023/12/WPT-678x381.jpg"
+        },
+        "away": {
+          "name": "WPT World Championship Main Event Day",
+          "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR2811rkw5mz9VGmmI9w-GUJcO-cuWtcW7V7QFVENIcsIyyJvENptMz3ZJq&s=10"
+        }
+      },
+      "id": "qfrc21x8m00y",
+      "date": "18-12-2026",
+      "time": "07:00:00",
+      "day_month": "18/12",
+      "time_start": 1797552000,
+      "score": {
+        "fulltime": {
+          "home": 0,
+          "away": 0
+        }
+      },
+      "blv": [
+        "blv-ngu"
+      ],
+      "chat": "",
+      "view": 371,
+      "corner_score": {},
+      "votes": [],
+      "is_hot": 1,
+      "is_hot_top": 0,
+      "hero_banner": null,
+      "description": "",
+      "auto_chat": false,
+      "ai_chat": false,
+      "status": "Kết thúc",
+      "status_code": "FT",
+      "live_time": 0,
+      "fi": "qfrc21x8m00y",
+      "is_live": false,
+      "order": 0,
+      "btn_soikeo": "https://keobongvip.in/",
+      "flash_live": ""
+    }
+  ]
+}

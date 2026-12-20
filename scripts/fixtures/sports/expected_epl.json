@@ -6,8 +6,12 @@
     {
       "id": "stt_keovip_6b1c8eb165527268f9cd0ac1",
       "sourceId": "keovip",
+      "sport": "football",
+      "sportLabel": "Bóng đá",
       "leagueId": "epl",
+      "leagueCode": "ENG PR",
       "leagueName": "Ngoại hạng Anh",
+      "round": "",
       "home": {
         "name": "Liverpool",
         "short": "LIV",
@@ -28,8 +32,12 @@
   "detail": {
     "id": "stt_keovip_6b1c8eb165527268f9cd0ac1",
     "sourceId": "keovip",
+    "sport": "football",
+    "sportLabel": "Bóng đá",
     "leagueId": "epl",
+    "leagueCode": "ENG PR",
     "leagueName": "Ngoại hạng Anh",
+    "round": "",
     "home": {
       "name": "Liverpool",
       "short": "LIV",

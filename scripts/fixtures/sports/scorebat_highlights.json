@@ -1,0 +1,274 @@
+{
+  "response": [
+    {
+      "title": "Angers - PSG",
+      "competition": "FRANCE: Ligue 1",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1730931/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/france-ligue-1/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1730931.jpeg",
+      "date": "2026-04-25T17:00:00+00:00",
+      "homeTeam": {
+        "name": "Angers",
+        "slug": "angers",
+        "id": 1193
+      },
+      "awayTeam": {
+        "name": "PSG",
+        "slug": "psg",
+        "id": 169
+      },
+      "videos": [
+        {
+          "id": "69eede64541f0",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69eede64541f0/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        },
+        {
+          "id": "69ee901296bf2",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ee901296bf2/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Koln - Bayer Leverkusen",
+      "competition": "GERMANY: Bundesliga",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1727952/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/germany-bundesliga/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1727952.jpeg",
+      "date": "2026-04-25T13:30:00+00:00",
+      "homeTeam": {
+        "name": "Koln",
+        "slug": "koln",
+        "id": 152
+      },
+      "awayTeam": {
+        "name": "Bayer Leverkusen",
+        "slug": "bayer-leverkusen",
+        "id": 146
+      },
+      "videos": [
+        {
+          "id": "69ee907b9f786",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ee907b9f786/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Atletico Madrid - Athletic Bilbao",
+      "competition": "SPAIN: La Liga",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1730526/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/spain-la-liga/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1730526.jpeg",
+      "date": "2026-04-25T19:00:00+00:00",
+      "homeTeam": {
+        "name": "Atletico Madrid",
+        "slug": "atletico-madrid",
+        "id": 495
+      },
+      "awayTeam": {
+        "name": "Athletic Bilbao",
+        "slug": "athletic-bilbao",
+        "id": 267
+      },
+      "videos": [
+        {
+          "id": "69ed938810eba",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed938810eba/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        },
+        {
+          "id": "69ed2f54be90f",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed2f54be90f/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Getafe - Barcelona",
+      "competition": "SPAIN: La Liga",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1730534/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/spain-la-liga/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1730534.jpeg",
+      "date": "2026-04-25T14:15:00+00:00",
+      "homeTeam": {
+        "name": "Getafe",
+        "slug": "getafe",
+        "id": 1126
+      },
+      "awayTeam": {
+        "name": "Barcelona",
+        "slug": "barcelona",
+        "id": 268
+      },
+      "videos": [
+        {
+          "id": "69ed93763aa37",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed93763aa37/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        },
+        {
+          "id": "69ecf348c4b6b",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ecf348c4b6b/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Liverpool - Crystal Palace",
+      "competition": "ENGLAND: Premier League",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1706149/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/england-premier-league/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1706149.jpeg",
+      "date": "2026-04-25T14:00:00+00:00",
+      "homeTeam": {
+        "name": "Liverpool",
+        "slug": "liverpool",
+        "id": 242
+      },
+      "awayTeam": {
+        "name": "Crystal Palace",
+        "slug": "crystal-palace",
+        "id": 456
+      },
+      "videos": [
+        {
+          "id": "69ed9358a0b56",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed9358a0b56/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        },
+        {
+          "id": "69ed2f90c540b",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed2f90c540b/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Arsenal - Newcastle United",
+      "competition": "ENGLAND: Premier League",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1706150/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/england-premier-league/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1706150.jpeg",
+      "date": "2026-04-25T16:30:00+00:00",
+      "homeTeam": {
+        "name": "Arsenal",
+        "slug": "arsenal",
+        "id": 227
+      },
+      "awayTeam": {
+        "name": "Newcastle United",
+        "slug": "newcastle-united",
+        "id": 244
+      },
+      "videos": [
+        {
+          "id": "69ed32ca21d9f",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed32ca21d9f/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Wolves - Tottenham Hotspur",
+      "competition": "ENGLAND: Premier League",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1706153/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/england-premier-league/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1706153.jpeg",
+      "date": "2026-04-25T14:00:00+00:00",
+      "homeTeam": {
+        "name": "Wolves",
+        "slug": "wolves",
+        "id": 475
+      },
+      "awayTeam": {
+        "name": "Tottenham Hotspur",
+        "slug": "tottenham-hotspur",
+        "id": 236
+      },
+      "videos": [
+        {
+          "id": "69ed2e73a60d9",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed2e73a60d9/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Bologna - Roma",
+      "competition": "ITALY: Serie A",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1752237/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/italy-serie-a/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1752237.jpeg",
+      "date": "2026-04-25T16:00:00+00:00",
+      "homeTeam": {
+        "name": "Bologna",
+        "slug": "bologna",
+        "id": 202
+      },
+      "awayTeam": {
+        "name": "Roma",
+        "slug": "roma",
+        "id": 201
+      },
+      "videos": [
+        {
+          "id": "69ed0acf5ef2b",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed0acf5ef2b/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Manchester City - Southampton",
+      "competition": "ENGLAND: FA Cup",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1877547/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/england-fa-cup/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1877547.jpeg",
+      "date": "2026-04-25T16:15:00+00:00",
+      "homeTeam": {
+        "name": "Manchester City",
+        "slug": "manchester-city",
+        "id": 461
+      },
+      "awayTeam": {
+        "name": "Southampton",
+        "slug": "southampton",
+        "id": 235
+      },
+      "videos": [
+        {
+          "id": "69ed0969830fa",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ed0969830fa/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    },
+    {
+      "title": "Mainz - Bayern Munich",
+      "competition": "GERMANY: Bundesliga",
+      "matchviewUrl": "https://www.scorebat.com/embed/matchview/1727953/",
+      "competitionUrl": "https://www.scorebat.com/embed/competition/germany-bundesliga/",
+      "thumbnail": "https://www.scorebat.com/og/m/og1727953.jpeg",
+      "date": "2026-04-25T13:30:00+00:00",
+      "homeTeam": {
+        "name": "Mainz",
+        "slug": "mainz",
+        "id": 482
+      },
+      "awayTeam": {
+        "name": "Bayern Munich",
+        "slug": "bayern-munich",
+        "id": 143
+      },
+      "videos": [
+        {
+          "id": "69ece9bfc5efc",
+          "title": "Highlights",
+          "embed": "<div style='width:100%;height:0px;position:relative;padding-bottom:56.250%;background:#000;'><iframe src='https://www.scorebat.com/embed/v/69ece9bfc5efc/' frameborder='0' width='100%' height='100%' allowfullscreen allow='autoplay; fullscreen' style='width:100%;height:100%;position:absolute;left:0px;top:0px;overflow:hidden;'></iframe></div>"
+        }
+      ]
+    }
+  ]
+}

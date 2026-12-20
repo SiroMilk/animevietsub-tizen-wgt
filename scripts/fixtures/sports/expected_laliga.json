@@ -6,8 +6,12 @@
     {
       "id": "stt_keovip_6b1c8eb165527268f9cd0ac5",
       "sourceId": "keovip",
+      "sport": "football",
+      "sportLabel": "Bóng đá",
       "leagueId": "laliga",
+      "leagueCode": "SPA D1",
       "leagueName": "La Liga",
+      "round": "",
       "home": {
         "name": "Osasuna",
         "short": "OSA",
@@ -27,8 +31,12 @@
     {
       "id": "stt_keovip_6b1c8eb165527268f9cd0b63",
       "sourceId": "keovip",
+      "sport": "football",
+      "sportLabel": "Bóng đá",
       "leagueId": "laliga",
+      "leagueCode": "SPA D1",
       "leagueName": "La Liga",
+      "round": "",
       "home": {
         "name": "Barcelona",
         "short": "BAR",
@@ -49,8 +57,12 @@
   "detail": {
     "id": "stt_keovip_6b1c8eb165527268f9cd0ac5",
     "sourceId": "keovip",
+    "sport": "football",
+    "sportLabel": "Bóng đá",
     "leagueId": "laliga",
+    "leagueCode": "SPA D1",
     "leagueName": "La Liga",
+    "round": "",
     "home": {
       "name": "Osasuna",
       "short": "OSA",

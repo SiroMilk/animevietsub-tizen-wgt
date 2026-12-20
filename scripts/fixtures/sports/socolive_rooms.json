@@ -1,0 +1,193 @@
+{
+  "code": 200,
+  "msg": "ok",
+  "data": {
+    "0": [
+      {
+        "anchor": {
+          "uid": 527384,
+          "nickName": "LÃO LÂM",
+          "icon": "https://sta.vnres.co/file/head/20250715/a9c5e777276d4aeda4a0a1f8d0553fcc.jpg",
+          "gender": 3,
+          "birthday": 0,
+          "userType": 2,
+          "grow": 285,
+          "score": 7065,
+          "growDto": {
+            "id": 2,
+            "name": "Lv.2",
+            "minGrom": 100,
+            "nextMinGrom": 300
+          },
+          "createTime": 1752135792000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20250715/a9c5e777276d4aeda4a0a1f8d0553fcc_ss300.jpg"
+        },
+        "roomNum": "527384",
+        "title": "MEX WD1: Monterrey Women vs Club America Women",
+        "viewCount": 56006,
+        "markType": 0,
+        "hd": 2,
+        "cover": "https://sta.vnres.co/file/common/20250723/92e3a983ca9ebf07e2630a12672018ca.jpg",
+        "notice": "☘️ 👉 Bufa : 2MJ5QT  ☘️ 👉Tele :https://t.me/socthuoc9235  👉Zalo :  0359.051.580",
+        "detail": "💎💎💎LÃO LÂM TOPKB - CAO THANH LÂM - TRƯỞNG BỘ MÔN PHÒNG CHỐNG NGHỆ THUẬT BẮT BỊP💎💎💎",
+        "liveStatus": 1,
+        "liveType": 13,
+        "liveTypeParent": 1,
+        "focusCount": 300523,
+        "assistantUser": {
+          "uid": 531716,
+          "nickName": "Trợ lý Thùy Trâm",
+          "icon": "https://sta.vnres.co/file/head/20250913/b59f1190395525214fd39a4d9d13e416.jpg",
+          "gender": 3,
+          "birthday": 0,
+          "userType": 3,
+          "grow": 2282,
+          "score": 66965,
+          "growDto": {
+            "id": 5,
+            "name": "Lv.5",
+            "minGrom": 1200,
+            "nextMinGrom": 2400
+          },
+          "createTime": 1754399616000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20250913/b59f1190395525214fd39a4d9d13e416_ss300.jpg"
+        },
+        "coverType": 1,
+        "customCover": "/common/20250723/92e3a983ca9ebf07e2630a12672018ca.jpg",
+        "customCoverUrl": "https://sta.vnres.co/file/common/20250723/92e3a983ca9ebf07e2630a12672018ca.jpg",
+        "streamType": 7,
+        "cutOutCustomCoverUrl": "https://sta.vnres.co/file/common/20250723/92e3a983ca9ebf07e2630a12672018ca_wh320.jpg",
+        "stream": {
+          "flv": "https://pull06.scstream.net/live/stream-527384_lsd.flv?auth_key=STREAM_TOKEN",
+          "hdFlv": "https://pull06.scstream.net/live/stream-527384_lhd.flv?auth_key=STREAM_TOKEN",
+          "m3u8": "https://pull.niues.live/live/stream-527384_lsd.m3u8?auth_key=STREAM_TOKEN",
+          "hdM3u8": "https://pull.niues.live/live/stream-527384_lhd.m3u8?auth_key=STREAM_TOKEN"
+        }
+      },
+      {
+        "anchor": {
+          "uid": 620661,
+          "nickName": "CACAO",
+          "icon": "https://sta.vnres.co/file/head/20261002/aee1023112401df75ccee2e254658e65.png",
+          "gender": 3,
+          "birthday": 0,
+          "userType": 2,
+          "grow": 75,
+          "score": 2695,
+          "growDto": {
+            "id": 1,
+            "name": "Lv.1",
+            "minGrom": 0,
+            "nextMinGrom": 100
+          },
+          "createTime": 1784704948000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20261002/aee1023112401df75ccee2e254658e65_ss300.png"
+        },
+        "roomNum": "9912128",
+        "title": "MEX WD1: Monterrey Women vs Club America Women",
+        "viewCount": 56067,
+        "markType": 0,
+        "hd": 2,
+        "cover": "https://sta.vnres.co/file/common/20261215/508baf0a78e8837e2da382818ff8acb8.jpg",
+        "notice": "🧧  Sóc Mini hỗ trợ anh ạ.\n⚽️️ Bufa ： uhmdny\n✈️️ Tele ： https://t.me/beminine\n ☎️  ZALO : 0906 103 079 ❤️",
+        "detail": "Ca cao càng đậm vị, bóng đá càng đậm cảm xúc",
+        "liveStatus": 1,
+        "liveType": 6,
+        "liveTypeParent": 1,
+        "focusCount": 60645,
+        "assistantUser": {
+          "uid": 112286,
+          "nickName": "Sóc Mini",
+          "icon": "https://sta.vnres.co/file/head/20261216/cf942ea1b7f577fe6dc0030441686086.jpg",
+          "gender": 2,
+          "birthday": 873738000000,
+          "userType": 3,
+          "grow": 3063,
+          "score": 42412,
+          "growDto": {
+            "id": 6,
+            "name": "Lv.6",
+            "minGrom": 2400,
+            "nextMinGrom": 3200
+          },
+          "createTime": 1651396314000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20261216/cf942ea1b7f577fe6dc0030441686086_ss300.jpg"
+        },
+        "coverType": 1,
+        "customCover": "/common/20261215/508baf0a78e8837e2da382818ff8acb8.jpg",
+        "customCoverUrl": "https://sta.vnres.co/file/common/20261215/508baf0a78e8837e2da382818ff8acb8.jpg",
+        "streamType": 7,
+        "cutOutCustomCoverUrl": "https://sta.vnres.co/file/common/20261215/508baf0a78e8837e2da382818ff8acb8_wh320.jpg",
+        "stream": {
+          "flv": "https://pull06.scstream.net/live/stream-9912128_lsd.flv?auth_key=STREAM_TOKEN",
+          "hdFlv": "https://pull06.scstream.net/live/stream-9912128_lhd.flv?auth_key=STREAM_TOKEN",
+          "m3u8": "https://pull.niues.live/live/stream-9912128_lsd.m3u8?auth_key=STREAM_TOKEN",
+          "hdM3u8": "https://pull.niues.live/live/stream-9912128_lhd.m3u8?auth_key=STREAM_TOKEN"
+        }
+      },
+      {
+        "anchor": {
+          "uid": 122591,
+          "nickName": "BRIAN",
+          "icon": "https://sta.vnres.co/file/head/20221103/b8db6a3671785f23d40ee6dda4d52e3e.jpg",
+          "gender": 1,
+          "birthday": 0,
+          "userType": 2,
+          "grow": 1208,
+          "score": 43736,
+          "growDto": {
+            "id": 5,
+            "name": "Lv.5",
+            "minGrom": 1200,
+            "nextMinGrom": 2400
+          },
+          "createTime": 1637323446000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20221103/b8db6a3671785f23d40ee6dda4d52e3e_ss300.jpg"
+        },
+        "roomNum": "9912106",
+        "title": "NBA: San Antonio Spurs vs Chicago Bulls",
+        "viewCount": 46548,
+        "markType": 0,
+        "hd": 2,
+        "cover": "https://sta.vnres.co/file/common/20261012/c2d57a4efab80fb560f4867910dadbf7.jpg",
+        "notice": "Bờ Rai Ần",
+        "detail": "Bờ Rai Ần",
+        "liveStatus": 1,
+        "liveType": 7,
+        "liveTypeParent": 2,
+        "focusCount": 409335,
+        "contact": "",
+        "assistantUser": {
+          "uid": 177311,
+          "nickName": "Sóc mờ lem",
+          "icon": "https://sta.vnres.co/file/head/20221223/042cdb2c98f3939e31da6c8809306e5e.jpg",
+          "gender": 3,
+          "birthday": 0,
+          "userType": 3,
+          "grow": 2600,
+          "score": 190785,
+          "growDto": {
+            "id": 6,
+            "name": "Lv.6",
+            "minGrom": 2400,
+            "nextMinGrom": 3200
+          },
+          "createTime": 1667044350000,
+          "cutOutIcon": "https://sta.vnres.co/file/head/20221223/042cdb2c98f3939e31da6c8809306e5e_ss300.jpg"
+        },
+        "coverType": 1,
+        "customCover": "/common/20261012/c2d57a4efab80fb560f4867910dadbf7.jpg",
+        "customCoverUrl": "https://sta.vnres.co/file/common/20261012/c2d57a4efab80fb560f4867910dadbf7.jpg",
+        "streamType": 7,
+        "cutOutCustomCoverUrl": "https://sta.vnres.co/file/common/20261012/c2d57a4efab80fb560f4867910dadbf7_wh320.jpg",
+        "stream": {
+          "flv": "https://pull06.scstream.net/live/stream-9912106_lsd.flv?auth_key=STREAM_TOKEN",
+          "hdFlv": "https://pull06.scstream.net/live/stream-9912106_lhd.flv?auth_key=STREAM_TOKEN",
+          "m3u8": "https://pull.niues.live/live/stream-9912106_lsd.m3u8?auth_key=STREAM_TOKEN",
+          "hdM3u8": "https://pull.niues.live/live/stream-9912106_lhd.m3u8?auth_key=STREAM_TOKEN"
+        }
+      }
+    ],
+    "scroll": "<p>[football][basketball] Link dự phòng: <a href=\"https://bit.ly/sutbongtv\" rel=\"noopener noreferrer\" target=\"_blank\">bit.ly/sutbongtv</a>, Tele hỗ trợ: <a href=\"https://t.me/sutbongtv\" rel=\"noopener noreferrer\" target=\"_blank\">@sutbongtv</a>  [basketball][football]</p>"
+  }
+}

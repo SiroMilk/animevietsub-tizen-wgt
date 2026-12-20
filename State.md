@@ -13,6 +13,19 @@
   - **Xem lại free:** ScoreBat `https://www.scorebat.com/video-api/v3/` HTTP 200 CORS `*`, 50 highlight bóng đá (iframe embed; chưa test WebView TV).
   - Keovip/Socolive không có replay; 4K công khai vẫn không có.
 
+## Cập nhật 2026-12-20 — Pha 1 (v2.5.0) hoàn tất: Thể thao v2 + Xem lại
+- **Code (trên nhánh `feat/sports-upgrade-live-tv`):** config sports v2 + version 2.5.0 (`package.json`, `app/config.xml`, `app/js/config.js`); `sports_parser.js` đa môn/đa giải + ScoreBat + VTV VOD + Socolive; `sports_api.js` `fetchAll`/`fetchHighlights`/`fetchVtvgoSportsVod`/Socolive JSONP/cooldown stream; `sports_views.js` Hub v2 (chip môn/giải/ngày, live hero, sections, highlights row, VOD row) + trang trận v2 + overlay highlight; `app.js` routes/poll 30s/reminder/quick-watch/overlay/hình thức lỗi; `player.js` OSD dòng tỷ số + `onRefreshStream`; `remote.js` cuộn ngang `overflow-x:auto` cho chip/thẻ; `storage.js` reminders; CSS v2.5.0 1080p/720p.
+- **Fixtures:** `scripts/fixtures/sports/keovip_all_multi_20261219.json` (21 trận/7 môn), `keovip_detail_nba.json`, `socolive_rooms.json`, `scorebat_highlights.json`, `vtvgo_sports_vod_fixture.json`; cập nhật `expected_epl/laliga.json`; tài liệu §5 trong `docs/sports/SOURCE_RESEARCH_LIVE_TV.md`; README v2.5.0.
+- **Kiểm thử:** `node scripts/verify.js` → **27/27 PASS** (rc=0), cuối `ALL V2.5.0 VERIFICATION CHECKS PASSED` (parser 63, API 76, views 150, routes 98, live player 54, remote horizontal 5, signed WGT 22 entries).
+- **Build/sign (2026-12-20 19:13):**
+  - `dist/AnimeVietsubTV-2.5.0.wgt` — 124,571 B, sha256 `558b822482c2ea3c1968f6c59aa75d174132eb6556470312684bc095476a4937`.
+  - `dist/AnimeVietsubTV.wgt` — 131,216 B (CRYPTO PASS), sha256 `a3032c8e8b13eabc52151a84739666f7c6dc818ea0d9133fc92dd023faf1ddb5` → copy `/storage/emulated/0/Download/AnimeTV2.wgt`, `AnimeTV2-v2.5.0.wgt`.
+  - `dist/AnimeVietsubTV-Tizen7Plus.wgt` — 131,870 B, sha256 `c955783d908e09ad608cf5161a9d5ad9fa5e6a84b3d5e8f2519244a7b7e79996`.
+- **Preview:** `/storage/emulated/0/Download/AnimeTV-Preview/sports-01..08-*.png` (hub 1080p/720p, highlights, VTV VOD, match page, overlay).
+- **Chưa nghiệm thu TV Tizen thật:** XHR Keovip/ScoreBat/VTV trong WebView, AVPlay live + refresh URL, OSD tỷ số, iframe ScoreBat, D-pad cuộn ngang trên remote thật.
+- **Chưa nối:** VTV Go VIP login + VOD playback (Pha 2); TV360 proxy worker (Pha 2).
+- **Yêu cầu mới của user (2026-12-20 tối):** UI/UX mới ~7/10, còn bug/thiếu chiều sâu/chưa mượt như Netflix native → research UI Netflix + giao subagent `coder2` nâng cấp độ sâu thị giác + hiệu ứng chuyển tiếp/mượt (sẽ làm ở nhánh riêng sau khi commit Pha 1).
+
 ## Kế hoạch cũ 3 pha — Nâng cấp Thể thao + Truyền hình (VTV, cáp, Disney, FHD/UHD)
 - **Pha 0 xong:** `docs/sports/SOURCE_RESEARCH_LIVE_TV.md` — đo thật nguồn + audit thể thao.
   - Thể thao: Keovip `all.json` hôm nay **87 trận / 35+ giải/môn** (NBA 7, Conference League 7, J-League 6, CBA 5, KBL 4, Serie A 4, Bundesliga 2, La Liga 2, V-League 1, NFL/NHL/EuroLeague/MMA/tennis/volleyball…), detail NBA có BLV HLS — app v2.4.0 chỉ lọc EPL/La Liga nên bỏ phí ~97% dữ liệu.
@@ -71,14 +84,7 @@
 - `ffprobe` trên máy hỏng (`libavdevice.so.63`), không dùng được để kiểm codec sâu hơn.
 
 ## Next steps
-1. **Task 4.3 — Nghiệm thu TV Tizen thật (PENDING):** dùng `/storage/emulated/0/Download/AnimeTV2-v2.4.0.wgt` cài/update (giữ app id); kiểm theo checklist Task 4.3 trong `docs/superpowers/plans/2026-12-18-sieu-the-thao-sports.md`:
-   - [ ] App mở bình thường; home/search/detail/VOD phát vẫn hoạt động (regression).
-   - [ ] Rail 8 nút, D-pad tới **Thể Thao**, hub đúng brand + 2 tab giải.
-   - [ ] Đổi tab EPL/La Liga đúng danh sách; giờ GMT+7 đúng, trận 00:00–05:00 không lệch ngày, sắp xếp theo giờ.
-   - [ ] Trận live có badge LIVE + phút + tỷ số; poll 30s cập nhật; rời mục/ẩn app dừng timer.
-   - [ ] Mở trận → chọn BLV → AVPlay phát mượt; OSD `TRỰC TIẾP`; LEFT/RIGHT không tua; không lưu Tiếp tục xem.
-   - [ ] Đổi BLV giữa trận OK; ngắt mạng ngắn → reconnect rồi tự phát lại; lỗi hẳn → Thử lại/Đổi BLV; Back thoát sạch.
-   - [ ] Nguồn lỗi/chậm → error view + Thử lại; stale hiện nhãn dữ liệu tạm.
-   - [ ] Ghi kết quả thực đo vào `State.md` (không gọi PASS khi chưa đo).
-2. Nếu TV lỗi CORS/AVPlay: chuyển phương án lùi — nối Socolive JSONP live-only hoặc viết Cloudflare Worker proxy allowlist.
-3. Khi có trận EPL/La Liga live: xác minh `GET /api/fixtures/{id}` trả `.m3u8` 200 `#EXTM3U`.
+1. **UI/UX Netflix polish (user 2026-12-20):** research UI Netflix + gọi subagent `coder2` nâng độ sâu thị giác, sửa bug UI, làm mượt chuyển cảnh/focus/chuyển trang; giữ ES5 + Chromium 47 CSS + test/preview.
+2. **Pha 2 → v2.6.0 — Truyền hình + FHD/UHD:** Task 2.1–2.11 trong `docs/superpowers/plans/2026-12-19-sports-upgrade-live-tv.md` (tab thứ 9 **Truyền hình**, `tv_catalog/parser/api/views`, VTV Go + TV360 worker + Disney/kids, TV player CH+/CH-, 4K detect, health-check).
+3. **Nghiệm thu TV Tizen thật (PENDING):** dùng `/storage/emulated/0/Download/AnimeTV2-v2.5.0.wgt` kiểm checklist Task 1.10/Task 1.2: XHR Keovip/ScoreBat/VTV, AVPlay live + URL refresh, OSD tỷ số, highlight iframe, D-pad cuộn ngang; ghi kết quả thực đo vào `State.md` (không gọi PASS khi chưa đo).
+4. Nếu TV lỗi CORS/AVPlay: chuyển phương án lùi — Socolive JSONP live-only / Cloudflare Worker proxy allowlist (TV360).

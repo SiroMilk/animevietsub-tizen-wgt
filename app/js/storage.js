@@ -23,6 +23,7 @@ var WGT_STORAGE = (function () {
     theme: null,
     franchiseSort: null,
     sportsLeague: null,
+    sportsReminders: null,
     prefs: null
   };
   var historyDirty = false;
@@ -85,6 +86,7 @@ var WGT_STORAGE = (function () {
     cache.theme = null;
     cache.franchiseSort = null;
     cache.sportsLeague = null;
+    cache.sportsReminders = null;
     cache.prefs = null;
     historyDirty = false;
     lastHistoryFlushAt = 0;
@@ -410,6 +412,99 @@ var WGT_STORAGE = (function () {
     return v;
   }
 
+  // ---- Sports Match Reminders (v2.5.0) ----
+  function reminderKey() {
+    return (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.sportsReminders) || 'avswgt_v2_sports_reminders';
+  }
+
+  function sanitizeReminder(item) {
+    if (!item || typeof item !== 'object') return null;
+    var id = trim(item.id);
+    if (!id) return null;
+    return {
+      id: id,
+      home: trim(item.home),
+      away: trim(item.away),
+      startTimeMs: Number(item.startTimeMs) || 0,
+      createdAt: Number(item.createdAt) || nowMs()
+    };
+  }
+
+  function getSportsReminders() {
+    if (cache.sportsReminders === null) {
+      var arr = readJson(reminderKey(), []);
+      var out = [];
+      if (isArray(arr)) {
+        for (var i = 0; i < arr.length && out.length < 50; i++) {
+          var clean = sanitizeReminder(arr[i]);
+          if (clean) out.push(clean);
+        }
+      }
+      cache.sportsReminders = out;
+    }
+    return cache.sportsReminders;
+  }
+
+  function setSportsReminders(list) {
+    var out = [];
+    if (isArray(list)) {
+      for (var i = 0; i < list.length && out.length < 50; i++) {
+        var clean = sanitizeReminder(list[i]);
+        if (clean) out.push(clean);
+      }
+    }
+    cache.sportsReminders = out;
+    writeJson(reminderKey(), out);
+    return out;
+  }
+
+  function isSportsReminded(matchId) {
+    var id = trim(matchId);
+    if (!id) return false;
+    var list = getSportsReminders();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return true;
+    }
+    return false;
+  }
+
+  function toggleSportsReminder(match) {
+    if (!match || !trim(match.id)) return false;
+    var id = trim(match.id);
+    var list = getSportsReminders();
+    var out = [];
+    var existed = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) existed = true;
+      else out.push(list[i]);
+    }
+    if (!existed) {
+      out.push({
+        id: id,
+        home: trim(match.home && match.home.name),
+        away: trim(match.away && match.away.name),
+        startTimeMs: Number(match.startTimeMs) || 0,
+        createdAt: nowMs()
+      });
+    }
+    setSportsReminders(out);
+    return !existed;
+  }
+
+  function removeSportsReminder(matchId) {
+    var id = trim(matchId);
+    if (!id) return false;
+    var list = getSportsReminders();
+    var out = [];
+    var removed = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) removed = true;
+      else out.push(list[i]);
+    }
+    if (removed) setSportsReminders(out);
+    return removed;
+  }
+
   // ---- Player & UX Preferences ----
   function getPrefs() {
     if (cache.prefs === null) {
@@ -498,6 +593,11 @@ var WGT_STORAGE = (function () {
     setFranchiseSort: setFranchiseSort,
     getSportsLeague: getSportsLeague,
     setSportsLeague: setSportsLeague,
+    getSportsReminders: getSportsReminders,
+    setSportsReminders: setSportsReminders,
+    isSportsReminded: isSportsReminded,
+    toggleSportsReminder: toggleSportsReminder,
+    removeSportsReminder: removeSportsReminder,
     getPrefs: getPrefs,
     setPref: setPref,
     getHistory: getHistory,

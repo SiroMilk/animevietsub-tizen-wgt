@@ -42,10 +42,12 @@ var WGT_PLAYER = (function () {
   var nextCountdownSec = 10;
   var watchedMarkedForEp = false;
 
-  // v2.4.0 Live/Sports mode state
+  // v2.4.0 Live/Sports mode state (v2.5.0: refresh hook + OSD score line)
   var liveMode = false;
   var liveRetryCount = 0;
   var liveRetryTimer = null;
+  var liveRefreshAttempted = false;
+  var liveIncidentSeq = 0;
 
   var SVG_PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
   var SVG_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
@@ -55,7 +57,8 @@ var WGT_PLAYER = (function () {
     serverIdx: 0,
     epIndex: 0,
     onClose: null,
-    onFocusRequest: null
+    onFocusRequest: null,
+    liveMeta: null
   };
 
   function el(id) {
@@ -515,7 +518,10 @@ var WGT_PLAYER = (function () {
 
     vid.onplaying = function () {
       isPlaying = true;
-      if (liveMode && liveRetryCount > 0) liveRetryCount = 0;
+      if (liveMode && liveRetryCount > 0) {
+        liveRetryCount = 0;
+        liveRefreshAttempted = false;
+      }
       setBuffering(false);
       updatePlayPauseLabel();
       showOsd(false);
@@ -534,7 +540,10 @@ var WGT_PLAYER = (function () {
 
     vid.ontimeupdate = function () {
       currentMs = (vid.currentTime || 0) * 1000;
-      if (liveMode && liveRetryCount > 0 && currentMs > 0) liveRetryCount = 0;
+      if (liveMode && liveRetryCount > 0 && currentMs > 0) {
+        liveRetryCount = 0;
+        liveRefreshAttempted = false;
+      }
       if (vid.duration && !isNaN(vid.duration)) {
         durationMs = vid.duration * 1000;
       }
@@ -613,6 +622,7 @@ var WGT_PLAYER = (function () {
           if (liveMode && liveRetryCount > 0 && currentMs > 0) {
             // Playback has recovered and is advancing: give the next incident a fresh 3-retry budget.
             liveRetryCount = 0;
+            liveRefreshAttempted = false;
           }
           if (!liveMode) {
             try {
@@ -699,6 +709,53 @@ var WGT_PLAYER = (function () {
     }, false);
   }
 
+  function liveScoreLineText() {
+    if (!liveMode) return '';
+    var meta = state.liveMeta || {};
+    var detail = state.detail || {};
+    var minute = null;
+    if (typeof meta.minute === 'number' && !isNaN(meta.minute)) minute = meta.minute;
+    else if (typeof detail.minute === 'number' && !isNaN(detail.minute)) minute = detail.minute;
+    var sc = meta.scoreText ? String(meta.scoreText) : '';
+    if (!sc && typeof WGT_SPORTS_PARSER !== 'undefined' && WGT_SPORTS_PARSER.scoreText) {
+      sc = WGT_SPORTS_PARSER.scoreText(detail.score);
+    }
+    if (!sc && detail.score && typeof detail.score.home === 'number' && typeof detail.score.away === 'number') {
+      sc = detail.score.home + ' - ' + detail.score.away;
+    }
+    var parts = [];
+    if (minute !== null) parts.push("LIVE " + minute + "'");
+    else if (sc) parts.push('LIVE');
+    if (sc) parts.push(sc);
+    if (meta.round) parts.push(String(meta.round));
+    return parts.join(' \u2022 ');
+  }
+
+  function updateLiveLine() {
+    var line = el('nf-osd-live-line');
+    if (!line) return;
+    if (!liveMode) {
+      line.textContent = '';
+      line.style.display = 'none';
+      return;
+    }
+    var txt = liveScoreLineText();
+    line.textContent = txt;
+    line.style.display = txt ? 'block' : 'none';
+  }
+
+  function updateLiveMeta(meta) {
+    if (!meta || typeof meta !== 'object') return;
+    var cur = state.liveMeta || {};
+    for (var k in meta) {
+      if (Object.prototype.hasOwnProperty.call(meta, k) && typeof meta[k] !== 'undefined') {
+        cur[k] = meta[k];
+      }
+    }
+    state.liveMeta = cur;
+    updateLiveLine();
+  }
+
   function applyLiveUi(isLive) {
     var scrub = el('nf-scrubber');
     var timeDur = el('nf-time-dur');
@@ -717,6 +774,7 @@ var WGT_PLAYER = (function () {
     if (errSwitch) {
       errSwitch.textContent = isLive ? '\u0110\u1ed5i BLV' : '\u0110\u1ed5i Server kh\u00e1c';
     }
+    updateLiveLine();
   }
 
   function clearLiveRetryTimer() {
@@ -735,29 +793,79 @@ var WGT_PLAYER = (function () {
     }
   }
 
+  function currentLiveUrl() {
+    var srv = state.detail && state.detail.servers && state.detail.servers[state.serverIdx];
+    var ep = srv && srv.episodes && srv.episodes[state.epIndex];
+    return ep && ep.m3u8 ? String(ep.m3u8) : '';
+  }
+
+  function scheduleLiveRetry(count) {
+    var delay = count === 1 ? 1500 : 3000;
+    setBuffering(true, 'M\u1ea5t t\u00edn hi\u1ec7u \u2014 \u0111ang k\u1ebft n\u1ed1i l\u1ea1i (' + count + '/3)...');
+    showOsd(true);
+    liveRetryTimer = setTimeout(function () {
+      liveRetryTimer = null;
+      if (!active || !liveMode) return;
+      var url = currentLiveUrl();
+      if (!url) {
+        showLiveFailure();
+        return;
+      }
+      startAvplay(url, 0);
+    }, delay);
+  }
+
   function handleLiveStreamFailure() {
-    if (!liveMode) return;
+    if (!liveMode || !active) return;
     clearLiveRetryTimer();
     stopEngines();
-    if (liveRetryCount < 3) {
-      liveRetryCount++;
-      var delay = liveRetryCount === 1 ? 1500 : 3000;
-      setBuffering(true, 'M\u1ea5t t\u00edn hi\u1ec7u \u2014 \u0111ang k\u1ebft n\u1ed1i l\u1ea1i (' + liveRetryCount + '/3)...');
-      showOsd(true);
-      liveRetryTimer = setTimeout(function () {
-        liveRetryTimer = null;
-        if (!active || !liveMode) return;
-        var srv = state.detail && state.detail.servers && state.detail.servers[state.serverIdx];
-        var ep = srv && srv.episodes && srv.episodes[state.epIndex];
-        if (!ep || !ep.m3u8) {
-          showLiveFailure();
-          return;
-        }
-        startAvplay(ep.m3u8, 0);
-      }, delay);
+    if (liveRetryCount >= 3) {
+      showLiveFailure();
       return;
     }
-    showLiveFailure();
+    var nextCount = liveRetryCount + 1;
+    var meta = state.liveMeta || {};
+    // Before retry #2, call the host refresh hook once per incident to fetch a fresh stream URL.
+    if (nextCount === 2 && !liveRefreshAttempted && typeof meta.onRefreshStream === 'function') {
+      liveRefreshAttempted = true;
+      liveRetryCount = nextCount;
+      var curUrl = currentLiveUrl();
+      if (!curUrl) {
+        scheduleLiveRetry(nextCount);
+        return;
+      }
+      var incident = ++liveIncidentSeq;
+      var settled = false;
+      setBuffering(true, '\u0110ang l\u00e0m m\u1edbi lu\u1ed3ng tr\u1ef1c ti\u1ebfp...');
+      showOsd(true);
+      try {
+        meta.onRefreshStream(curUrl, function (fresh) {
+          if (settled) return;
+          settled = true;
+          if (!active || !liveMode || incident !== liveIncidentSeq) return;
+          var newUrl = '';
+          if (typeof fresh === 'string') newUrl = fresh;
+          else if (fresh && fresh.url) newUrl = String(fresh.url);
+          if (newUrl && newUrl !== curUrl && /^https?:\/\//i.test(newUrl)) {
+            var srv = state.detail && state.detail.servers && state.detail.servers[state.serverIdx];
+            if (srv && srv.episodes && srv.episodes[state.epIndex]) {
+              srv.episodes[state.epIndex].m3u8 = newUrl;
+            }
+            startAvplay(newUrl, 0);
+            return;
+          }
+          scheduleLiveRetry(nextCount);
+        });
+      } catch (eRefresh) {
+        if (!settled) {
+          settled = true;
+          scheduleLiveRetry(nextCount);
+        }
+      }
+      return;
+    }
+    liveRetryCount = nextCount;
+    scheduleLiveRetry(nextCount);
   }
 
   function playEpisode(serverIdx, epIndex, resumeSec) {
@@ -774,6 +882,8 @@ var WGT_PLAYER = (function () {
     liveMode = isLiveEp;
     clearLiveRetryTimer();
     liveRetryCount = 0;
+    liveRefreshAttempted = false;
+    liveIncidentSeq++;
     if (liveMode) resumeSec = 0;
 
     state.serverIdx = sIdx;
@@ -826,6 +936,13 @@ var WGT_PLAYER = (function () {
     state.detail = detail;
     state.onClose = callbacks && callbacks.onClose ? callbacks.onClose : null;
     state.onFocusRequest = callbacks && callbacks.onFocusRequest ? callbacks.onFocusRequest : null;
+    if (callbacks && callbacks.liveMeta && typeof callbacks.liveMeta === 'object') {
+      state.liveMeta = callbacks.liveMeta;
+    } else if (detail && detail.liveMeta && typeof detail.liveMeta === 'object') {
+      state.liveMeta = detail.liveMeta;
+    } else {
+      state.liveMeta = null;
+    }
 
     active = true;
     var screen = el('nf-player-screen');
@@ -850,7 +967,11 @@ var WGT_PLAYER = (function () {
     if (seekBadgeTimer) clearTimeout(seekBadgeTimer);
     clearLiveRetryTimer();
     liveRetryCount = 0;
+    liveRefreshAttempted = false;
+    liveIncidentSeq++;
     liveMode = false;
+    state.liveMeta = null;
+    updateLiveLine();
 
     active = false;
     var screen = el('nf-player-screen');
@@ -1150,6 +1271,8 @@ var WGT_PLAYER = (function () {
         if (liveMode) {
           clearLiveRetryTimer();
           liveRetryCount = 0;
+          liveRefreshAttempted = false;
+          liveIncidentSeq++;
           playEpisode(state.serverIdx, state.epIndex, 0);
         } else {
           playEpisode(state.serverIdx, state.epIndex, Math.floor(currentMs / 1000));
@@ -1183,6 +1306,7 @@ var WGT_PLAYER = (function () {
     seekBy: seekBy,
     seekStep: seekStep,
     stepEpisode: stepEpisode,
+    updateLiveMeta: updateLiveMeta,
     getHistory: getHistory,
     getSavedProgress: getSavedProgress,
     clearHistory: clearHistory

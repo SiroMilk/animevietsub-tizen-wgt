@@ -1,7 +1,7 @@
 {
   "name": "animevietsub-tizen-wgt",
-  "version": "2.4.0",
-  "description": "AnimeTV v2.4 - Netflix-grade 10-foot Smart TV .wgt App with sports hub (Siêu Thể Thao: EPL + La Liga live with Vietnamese commentary)",
+  "version": "2.5.0",
+  "description": "AnimeTV v2.5 - Netflix-grade 10-foot Smart TV App with multi-sport hub (Siêu Thể Thao v2) & sports highlights/replay",
   "scripts": {
     "build": "node scripts/package-wgt.js",
     "sign": "node scripts/sign-wgt.js",

@@ -436,6 +436,36 @@ var WGT_REMOTE = (function () {
     };
   }
 
+  function scrollHorizontallyIntoView(el) {
+    if (!el || !el.getBoundingClientRect) return;
+    var p = el.parentNode;
+    var guard = 0;
+    while (p && p !== document.body && guard < 12) {
+      guard++;
+      if (
+        p.id !== 'nf-franchise-bar' &&
+        typeof p.scrollWidth === 'number' && typeof p.clientWidth === 'number' &&
+        p.scrollWidth > p.clientWidth + 2
+      ) {
+        var st = window.getComputedStyle ? window.getComputedStyle(p) : null;
+        var ox = st ? (st.overflowX || '') : '';
+        if (ox === 'auto' || ox === 'scroll') {
+          var pr = p.getBoundingClientRect ? p.getBoundingClientRect() : null;
+          if (pr) {
+            var er = el.getBoundingClientRect();
+            var pad = 24;
+            if (er.left < pr.left + pad) {
+              p.scrollLeft = Math.max(0, p.scrollLeft - (pr.left + pad - er.left));
+            } else if (er.right > pr.right - pad) {
+              p.scrollLeft += (er.right - (pr.right - pad));
+            }
+          }
+        }
+      }
+      p = p.parentNode;
+    }
+  }
+
   function scrollIntoSafeView(el) {
     if (!el || !el.getBoundingClientRect) return;
     if (WGT_PLAYER.isActive() || findAncestorById(el, 'nf-modal')) return;
@@ -474,6 +504,9 @@ var WGT_REMOTE = (function () {
         try { el.scrollIntoView(r.top < topMargin); } catch (e) {}
       }
     }
+
+    // Horizontal rails/chip rows (sports filters, highlights, VOD): keep focused item in view
+    scrollHorizontallyIntoView(el);
   }
 
   function setFocus(el) {
@@ -953,6 +986,41 @@ var WGT_REMOTE = (function () {
   function processKeyDown(e) {
     var code = resolveKeyCode(e);
     var K = WGT_CONFIG.keys;
+    if (typeof WGT_SPORTS_VIEWS !== 'undefined' && WGT_SPORTS_VIEWS.isHighlightOverlayOpen &&
+        WGT_SPORTS_VIEWS.isHighlightOverlayOpen()) {
+      if (code === K.BACK_TIZEN || code === K.BACK_ESC || code === K.BACK_BS || code === K.STOP) {
+        consume(e);
+        WGT_SPORTS_VIEWS.closeHighlightOverlay();
+        return;
+      }
+      if (code === K.LEFT || code === K.RIGHT || code === K.UP || code === K.DOWN) {
+        consume(e);
+        var ov = document.getElementById ? document.getElementById('nf-highlight-overlay') : null;
+        var btns = (ov && ov.querySelectorAll) ? ov.querySelectorAll('.nf-focusable') : [];
+        if (btns && btns.length) {
+          var curIdx = -1;
+          for (var oi = 0; oi < btns.length; oi++) {
+            if (btns[oi] === currentEl) { curIdx = oi; break; }
+          }
+          if (curIdx === -1) {
+            setFocus(btns[0]);
+          } else if (code === K.LEFT || code === K.UP) {
+            setFocus(btns[(curIdx - 1 + btns.length) % btns.length]);
+          } else {
+            setFocus(btns[(curIdx + 1) % btns.length]);
+          }
+        } else {
+          focusSelector('#nf-highlight-close');
+        }
+        return;
+      }
+      if (code === K.ENTER) {
+        consume(e);
+        activate();
+        return;
+      }
+      return;
+    }
     var active = document.activeElement;
     var inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
 

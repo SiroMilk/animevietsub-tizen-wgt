@@ -1,0 +1,188 @@
+{
+  "data": [
+    {
+      "actors": [],
+      "allowComment": false,
+      "allowSearch": true,
+      "allowTrial": false,
+      "availableDate": "2026-12-15T03:26:02.542Z",
+      "categories": [
+        "thể thao"
+      ],
+      "categoryIds": [
+        "550742"
+      ],
+      "createdAt": "2026-12-15T03:29:44.809Z",
+      "createdBy": 230,
+      "definition": "fhd",
+      "description": "Espanyol chia điểm đầy kịch tính với Celta Vigo trong trận hòa 1-1 thuộc vòng 16 LaLiga. Cùng nhìn lại những điểm nổi bật trong trận đấu kịch tính này nhé!",
+      "directors": [],
+      "downloadInfo": {},
+      "durationSecond": 797,
+      "endingSecond": 12,
+      "episodeNumber": 0,
+      "externalProvider": "",
+      "externalProviderContentID": "",
+      "extraInfo": [],
+      "firstEpisode": null,
+      "id": "58sO",
+      "images": {
+        "background": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/15/43752b7b-cabb-4917-b413-8372035204bc-Highlight-1280x720-2560x1440.jpg",
+        "first": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/15/4da8b8c7-8032-420d-9b19-5e7676d1647b-Highlight-1280x720.jpg",
+        "horizontal": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/15/80c54c3d-176e-44e1-a4f7-7866c1ccaf65-Highlight-1280x720-1920x1080.jpg",
+        "horizontalBig": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/15/5af99972-3614-4c3a-bfbd-9b1b236cf60b-Highlight-1280x720-1920x1080.jpg",
+        "vertical": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/15/153c21e4-4d7f-4ba1-89db-127483d7d97a-edit-1797311101937.jpg"
+      },
+      "intro": {
+        "fromSecond": 0,
+        "toSecond": 0
+      },
+      "isHot": false,
+      "isLive": false,
+      "labels": {
+        "left": [],
+        "right": []
+      },
+      "madeForKids": false,
+      "minAge": 0,
+      "nation": "",
+      "nextEpisode": null,
+      "note": "",
+      "numberOfLikes": 0,
+      "planIDs": [
+        "vtvsport"
+      ],
+      "platforms": 8191,
+      "playScreenOrientation": "HORIZONTAL",
+      "playType": "play-now",
+      "playerType": "INTERNAL_PLAYER",
+      "previousEpisode": null,
+      "requireLogin": false,
+      "sourceFrom": "api-vtvgo",
+      "status": "publish",
+      "subTitles": [],
+      "tagWords": [
+        "563451"
+      ],
+      "target": {
+        "target": 2,
+        "vodID": "58sO"
+      },
+      "tech": {
+        "definition": "fhd",
+        "durationSec": 797
+      },
+      "terms": [
+        {
+          "termID": 550742,
+          "type": "category"
+        },
+        {
+          "termID": 563451,
+          "type": "tag-word"
+        }
+      ],
+      "title": "Highlights | Vòng 16 | Espanyol vs Celta | LaLiga",
+      "type": "SINGLE_VIDEO",
+      "updatedAt": "2026-12-16T04:50:01.668Z",
+      "updatedBy": 192,
+      "viewCount": 198,
+      "year": 2026
+    },
+    {
+      "actors": [],
+      "allowComment": false,
+      "allowSearch": true,
+      "allowTrial": false,
+      "availableDate": "2026-12-14T09:14:41.115Z",
+      "categories": [
+        "thể thao"
+      ],
+      "categoryIds": [
+        "550742"
+      ],
+      "createdAt": "2026-12-14T09:16:59.15Z",
+      "createdBy": 230,
+      "definition": "fhd",
+      "description": "Rayo Vallecano tiếp đón Levante trên sân nhà Estadio de Vallecas trong khuôn khổ vòng 15 LaLiga 2026/27. Đội chủ nhà thể hiện lối chơi tấn công tốc độ và sớm có bàn mở tỷ số nhờ pha lập công đẹp mắt của Jorge de Frutos. Sang hiệp hai, Álvaro García tiếp tục nhân đôi cách biệt cho Rayo. Dù Karl Etta Eyong rút ngắn tỷ số ở những phút cuối, Levante vẫn không thể tạo nên màn lội ngược dòng. Rayo Vallecano giành chiến thắng chung cuộc 2-1.",
+      "directors": [],
+      "downloadInfo": {},
+      "durationSecond": 6443,
+      "endingSecond": 12,
+      "episodeNumber": 0,
+      "externalProvider": "",
+      "externalProviderContentID": "",
+      "extraInfo": [],
+      "firstEpisode": null,
+      "id": "58q1",
+      "images": {
+        "background": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/14/30c5d6dd-8a9e-4f63-95a8-3ad7c26db9f9-Thumb-1280x720-2560x1440.jpg",
+        "first": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/14/f8d19ee2-a7a6-4562-9bab-ed4cf8e48b0d-Thumb-1280x720.jpg",
+        "horizontal": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/14/35b6c919-88f5-4f4f-925e-bdabd5f2f2c7-Thumb-1280x720-1920x1080.jpg",
+        "horizontalBig": "https://thumb.vtvdigital.org/transform?url=https://vtvgo-next-assets.vtvdigital.vn/prod/images/content/2026/12/14/74fd566b-e8f4-46f9-aa39-4fde49c57223-Thumb-1280x720-1920x1080.jpg"
+      },
+      "intro": {
+        "fromSecond": 0,
+        "toSecond": 0
+      },
+      "isHot": false,
+      "isLive": false,
+      "labels": {
+        "left": [],
+        "right": []
+      },
+      "madeForKids": false,
+      "minAge": 0,
+      "nation": "",
+      "nextEpisode": null,
+      "note": "",
+      "numberOfLikes": 0,
+      "planIDs": [
+        "vtvsport"
+      ],
+      "platforms": 8191,
+      "playScreenOrientation": "HORIZONTAL",
+      "playType": "play-now",
+      "playerType": "INTERNAL_PLAYER",
+      "previousEpisode": null,
+      "requireLogin": false,
+      "sourceFrom": "api-vtvgo",
+      "status": "publish",
+      "subTitles": [],
+      "tagWords": [
+        "563451"
+      ],
+      "target": {
+        "target": 2,
+        "vodID": "58q1"
+      },
+      "tech": {
+        "definition": "fhd",
+        "durationSec": 6443
+      },
+      "terms": [
+        {
+          "termID": 550742,
+          "type": "category"
+        },
+        {
+          "termID": 563451,
+          "type": "tag-word"
+        }
+      ],
+      "title": "LaLiga | Full | Vòng 15 | Rayo Vallecano vs Levante",
+      "type": "SINGLE_VIDEO",
+      "updatedAt": "2026-12-14T09:33:14.143Z",
+      "updatedBy": 192,
+      "viewCount": 18,
+      "year": 2026
+    }
+  ],
+  "meta": {
+    "source": "vtvgo",
+    "nodes": [
+      "533519",
+      "532641"
+    ]
+  }
+}
