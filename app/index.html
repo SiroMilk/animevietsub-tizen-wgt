@@ -8,6 +8,27 @@
   <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
 </head>
 <body class="theme-netflix">
+  <!-- In-app Boot Splash (opacity/transform only, pointer-events:none, auto-dismiss via app.js) -->
+  <div id="nf-boot" aria-hidden="true">
+    <div class="nf-boot-inner">
+      <div class="nf-boot-logo">ANIME<span>TV</span></div>
+      <div class="nf-boot-tag">ANIME VIETSUB &bull; SMART TV</div>
+      <div class="nf-boot-bar"><span class="nf-boot-bar-fill"></span></div>
+    </div>
+  </div>
+  <script type="text/javascript">
+  (function () {
+    var boot = document.getElementById('nf-boot');
+    if (!boot) return;
+    window.setTimeout(function () {
+      if (boot.className.indexOf('nf-boot-out') === -1) {
+        boot.className = 'nf-boot-out';
+      }
+      boot.style.display = 'none';
+    }, 1800);
+  })();
+  </script>
+
   <!-- Overlay backdrop when Left Rail expands (opacity-only, never shifts layout) -->
   <div id="nf-rail-backdrop"></div>
 
@@ -82,6 +103,7 @@
     </div>
 
     <div id="nf-player-buffering" class="nf-player-buffering" style="display:none;">
+      <div class="nf-buffer-kicker" id="nf-buffer-kicker">&#272;ANG T&#7842;I</div>
       <div class="nf-spinner" id="nf-buffer-spinner"></div>
       <div class="nf-state-text" id="nf-buffer-text">&#272;ang k&#7871;t n&#7889;i lu&#7891;ng video...</div>
       <div class="nf-player-err-actions" id="nf-player-err-actions" style="display:none;">
@@ -120,6 +142,7 @@
           <span>Quay l&#7841;i</span>
         </button>
         <div class="nf-osd-meta">
+          <div class="nf-osd-kicker" id="nf-osd-kicker">&#272;ANG PH&Aacute;T</div>
           <div class="nf-osd-title" id="nf-osd-title">Anime Title</div>
           <div class="nf-osd-sub" id="nf-osd-sub">T&#785;p 01 &bull; Vietsub</div>
           <div class="nf-osd-live-line" id="nf-osd-live-line" style="display:none;"></div>
@@ -136,6 +159,7 @@
           <button type="button" class="nf-scrubber nf-focusable" id="nf-scrubber" aria-label="Thanh tua">
             <span class="nf-scrubber-wrap" id="nf-scrubber-wrap">
               <span class="nf-scrubber-track" id="nf-scrubber-track">
+                <span class="nf-scrubber-buffered" id="nf-scrubber-buffered"></span>
                 <span class="nf-scrubber-fill" id="nf-scrubber-fill"></span>
               </span>
               <span class="nf-scrubber-thumb" id="nf-scrubber-thumb">

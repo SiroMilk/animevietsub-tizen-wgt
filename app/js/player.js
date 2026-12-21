@@ -169,8 +169,10 @@ var WGT_PLAYER = (function () {
     var box = el('nf-player-buffering');
     var txt = el('nf-buffer-text');
     var spin = el('nf-buffer-spinner');
+    var kick = el('nf-buffer-kicker');
     var errAct = el('nf-player-err-actions');
     if (txt && text) txt.textContent = text;
+    if (kick) kick.textContent = isError ? 'L\u1ed6I PH\u00c1T' : '\u0110ANG T\u1ea2I';
     if (spin) spin.style.display = isError ? 'none' : 'block';
     if (errAct) errAct.style.display = isError ? 'flex' : 'none';
     if (box) {
@@ -342,6 +344,7 @@ var WGT_PLAYER = (function () {
     var durEl = el('nf-time-dur');
     var fill = el('nf-scrubber-fill');
     var thumb = el('nf-scrubber-thumb');
+    var bufEl = el('nf-scrubber-buffered');
 
     if (liveMode) {
       if (curEl) curEl.textContent = 'LIVE';
@@ -368,6 +371,22 @@ var WGT_PLAYER = (function () {
       var tx = 'translateX(' + txPx + 'px)';
       thumb.style.webkitTransform = tx;
       thumb.style.transform = tx;
+    }
+
+    if (bufEl) {
+      var bufRatio = 0;
+      if (engine === 'html5' && durationMs > 0) {
+        var vid = el('nf-html5-video');
+        try {
+          if (vid && vid.buffered && vid.buffered.length) {
+            var bufEndMs = vid.buffered.end(vid.buffered.length - 1) * 1000;
+            bufRatio = Math.max(0, Math.min(1, bufEndMs / durationMs));
+          }
+        } catch (eBuf) {}
+      }
+      var bsx = 'scaleX(' + bufRatio.toFixed(4) + ')';
+      bufEl.style.webkitTransform = bsx;
+      bufEl.style.transform = bsx;
     }
 
     if (osdVisible) {
@@ -760,6 +779,18 @@ var WGT_PLAYER = (function () {
     var scrub = el('nf-scrubber');
     var timeDur = el('nf-time-dur');
     var nextBtn = el('nf-osd-next');
+    var kicker = el('nf-osd-kicker');
+    var screen = el('nf-player-screen');
+    if (kicker) kicker.textContent = isLive ? 'TR\u1ef0C TI\u1ebeP' : '\u0110ANG PH\u00c1T';
+    if (screen) {
+      if (isLive) {
+        if (screen.className.indexOf('nf-live-mode') === -1) {
+          screen.className += ' nf-live-mode';
+        }
+      } else {
+        screen.className = screen.className.replace(/\bnf-live-mode\b/g, '').replace(/\s+/g, ' ');
+      }
+    }
     if (scrub) scrub.style.display = isLive ? 'none' : '';
     if (timeDur) timeDur.style.display = isLive ? 'none' : '';
     if (nextBtn) nextBtn.style.display = isLive ? 'none' : '';

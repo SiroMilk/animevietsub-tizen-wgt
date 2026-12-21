@@ -55,10 +55,10 @@ npm test        # 27 suite PASS (ESLint ES5, CSS Chromium 47, anime, sports v2.4
 npm run build   # lint ES5 + Chromium 47 CSS → dist/AnimeVietsubTV-2.5.0.wgt + dist/AnimeVietsubTV.wgt
 npm run sign    # ký → dist/AnimeVietsubTV.wgt + dist/AnimeVietsubTV-Tizen7Plus.wgt, copy sang Download
 ```
-Bản mới nhất (v2.5.0 — build/sign 2026-12-20):
-- `dist/AnimeVietsubTV-2.5.0.wgt` (chưa ký, 124,571 bytes) — sha256 `558b822482c2ea3c1968f6c59aa75d174132eb6556470312684bc095476a4937`
-- `dist/AnimeVietsubTV.wgt` (đã ký, 131,216 bytes; `CRYPTO PASS` author-signature refs=19 + signature1 refs=20) — sha256 `a3032c8e8b13eabc52151a84739666f7c6dc818ea0d9133fc92dd023faf1ddb5` → đồng bộ `/storage/emulated/0/Download/AnimeTV2.wgt` và `AnimeTV2-v2.5.0.wgt`
-- `dist/AnimeVietsubTV-Tizen7Plus.wgt` (đã ký cho Tizen 7+, 131,870 bytes) — sha256 `c955783d908e09ad608cf5161a9d5ad9fa5e6a84b3d5e8f2519244a7b7e79996`
+Bản mới nhất (v2.5.0 — build/sign 2026-12-21, gồm Netflix UI polish + OSD/icon/boot mới):
+- `dist/AnimeVietsubTV-2.5.0.wgt` (chưa ký, 134,941 bytes) — sha256 `93747b78dabc32145db7fd293be60e1d565c7812f4a63ca950c65248409852da`
+- `dist/AnimeVietsubTV.wgt` (đã ký, 141,769 bytes; `CRYPTO PASS` author-signature refs=19 + signature1 refs=20) — sha256 `8d0e877c35c407230b84d990cccc098b0e9ece24a2e35b2bd57581c824da5576` → đồng bộ `/storage/emulated/0/Download/AnimeTV2.wgt` và `AnimeTV2-v2.5.0.wgt`
+- `dist/AnimeVietsubTV-Tizen7Plus.wgt` (đã ký cho Tizen 7+, 142,425 bytes) — sha256 `b5256397c8fb70835e5d351e007355e02504c4830c6125e1916e5f54d7dd8711`
 
 Giữ nguyên app id `avstv20001.AnimeVietsubTV`, package `avstv20001`, `required_version="3.0"`.
 

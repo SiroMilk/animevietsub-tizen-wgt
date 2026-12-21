@@ -213,6 +213,10 @@ var WGT_VIEWS = (function () {
     btn.__nfImgFallback = fallbackUrl;
     btn.__nfImgWide = isWide;
 
+    var shade = document.createElement('div');
+    shade.className = 'nf-card-shade';
+    thumb.appendChild(shade);
+
     if (showSourceBadge && card.providerId) {
       var provDef = WGT_PARSER.getProviderDef(card.providerId);
       var srcBadge = document.createElement('span');
@@ -385,7 +389,9 @@ var WGT_VIEWS = (function () {
     var epBadge = cleanMeta(progressInfo ? progressInfo.epName : card.epBadge);
     addHeroMetaItem(container, 'nf-hero-match', cleanMeta(card.lang) || 'Vietsub');
     addHeroMetaItem(container, 'nf-hero-year', cleanMeta(card.year));
-    if (quality) addHeroMetaItem(container, 'nf-hero-chip', quality.toUpperCase());
+    if (quality && quality.toLowerCase() !== epBadge.toLowerCase()) {
+      addHeroMetaItem(container, 'nf-hero-chip', quality);
+    }
     if (epBadge && epBadge.toLowerCase() !== quality.toLowerCase()) {
       addHeroMetaItem(container, 'nf-hero-chip', epBadge);
     }
@@ -457,7 +463,7 @@ var WGT_VIEWS = (function () {
     updateHeroMyListLabel(card);
     if (qualityEl) {
       var qTxt = cleanMeta(card.quality);
-      qualityEl.textContent = qTxt;
+      qualityEl.textContent = qTxt ? qTxt.toUpperCase() : '';
       qualityEl.style.display = qTxt ? 'block' : 'none';
     }
     if (playBtn) {
@@ -676,6 +682,10 @@ var WGT_VIEWS = (function () {
       var gradB = document.createElement('div');
       gradB.className = 'nf-hero-grad-bottom';
       hero.appendChild(gradB);
+
+      var vignette = document.createElement('div');
+      vignette.className = 'nf-hero-vignette';
+      hero.appendChild(vignette);
 
       var content = document.createElement('div');
       content.className = 'nf-hero-content';
@@ -1049,7 +1059,12 @@ var WGT_VIEWS = (function () {
     root.className = '';
 
     var sec = document.createElement('section');
-    sec.className = 'nf-grid-section';
+    sec.className = 'nf-grid-section nf-search-section';
+
+    var searchHead = document.createElement('h1');
+    searchHead.className = 'nf-page-title nf-search-title';
+    searchHead.textContent = 'T\u00ecm ki\u1ebfm';
+    sec.appendChild(searchHead);
 
     var bar = document.createElement('div');
     bar.className = 'nf-search-bar';
@@ -1104,7 +1119,8 @@ var WGT_VIEWS = (function () {
     submitBtn.className = 'nf-btn nf-btn-accent nf-focusable';
     submitBtn.textContent = 'T\u00ecm ki\u1ebfm';
     submitBtn.addEventListener('click', function () {
-      if (handlers.onSubmit) handlers.onSubmit(input.value);
+      var v = String(input.value || '').replace(/^\s+|\s+$/g, '');
+      if (v && handlers.onSubmit) handlers.onSubmit(v);
     });
     bar.appendChild(submitBtn);
     sec.appendChild(bar);
@@ -1269,7 +1285,7 @@ var WGT_VIEWS = (function () {
 
     if (cleanMeta(detail.originTitle)) {
       var sub = document.createElement('div');
-      sub.className = 'nf-hero-sub';
+      sub.className = 'nf-hero-sub nf-detail-origin';
       sub.textContent = cleanMeta(detail.originTitle);
       info.appendChild(sub);
     }
@@ -1286,11 +1302,12 @@ var WGT_VIEWS = (function () {
       cleanMeta(detail.epCurrent),
       cleanMeta(detail.countries)
     ];
+    var badgeExtra = ['', '', '', ' nf-meta-duration', '', '', ''];
     var pillCount = 0;
     for (var b = 0; b < badges.length; b++) {
       if (badges[b]) {
         var chip = document.createElement('span');
-        chip.className = 'nf-meta-chip';
+        chip.className = 'nf-meta-chip' + badgeExtra[b];
         chip.textContent = badges[b];
         meta.appendChild(chip);
         pillCount++;
@@ -1541,7 +1558,15 @@ var WGT_VIEWS = (function () {
     root.className = '';
 
     var sec = document.createElement('section');
-    sec.className = 'nf-grid-section';
+    sec.className = 'nf-grid-section nf-settings-section';
+
+    var settingsHead = document.createElement('div');
+    settingsHead.className = 'nf-row-head nf-settings-head';
+    var settingsTitle = document.createElement('h1');
+    settingsTitle.className = 'nf-page-title';
+    settingsTitle.textContent = 'C\u00e0i \u0111\u1eb7t';
+    settingsHead.appendChild(settingsTitle);
+    sec.appendChild(settingsHead);
 
     // Card 1: Theme Accent Switcher
     var cardTheme = document.createElement('div');

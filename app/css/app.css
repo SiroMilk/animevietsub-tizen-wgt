@@ -35,6 +35,14 @@ body {
   overflow: visible;
 }
 
+/* Hide viewport scrollbar on TV while keeping wheel/remote scrolling intact */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
 /* Make canvas transparent during Samsung AVPlay hardware video playback */
 html.nf-playing.nf-avplay-hw,
 html.nf-playing.nf-avplay-hw body {
@@ -348,8 +356,8 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   border-radius: 13px;
   opacity: 0;
   pointer-events: none;
-  -webkit-transition: opacity 0.12s ease;
-  transition: opacity 0.12s ease;
+  -webkit-transition: opacity 0.32s ease;
+  transition: opacity 0.32s ease;
 }
 
 .nf-focusable.nf-focused {
@@ -367,6 +375,15 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
 .nf-range-tab::after,
 .nf-osd-btn::after {
   border-radius: 999px;
+}
+
+.nf-btn::after {
+  border-radius: 7px;
+}
+
+.nf-page-btn::after,
+.nf-server-tab::after {
+  border-radius: 9px;
 }
 
 .nf-scrubber::after {
@@ -419,8 +436,8 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   will-change: transform;
   -webkit-transform: translate3d(0, 0, 0);
   transform: translate3d(0, 0, 0);
-  -webkit-transition: -webkit-transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Center States & Spinner */
@@ -478,6 +495,8 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
 }
 
 .nf-skel-box {
+  position: relative;
+  overflow: hidden;
   background-color: #1c1c20;
   border-radius: 8px;
   -webkit-animation: nfPulse 1.4s ease-in-out infinite;
@@ -583,8 +602,8 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   will-change: opacity;
   -webkit-transform: translateZ(0);
   transform: translateZ(0);
-  -webkit-transition: opacity 0.28s ease;
-  transition: opacity 0.28s ease;
+  -webkit-transition: opacity 0.42s ease, -webkit-transform 0.42s ease;
+  transition: opacity 0.42s ease, transform 0.42s ease;
 }
 
 .nf-hero-bg-layer.nf-hero-bg-show {
@@ -609,8 +628,20 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   right: 0;
   bottom: 0;
   z-index: 2;
-  background: -webkit-linear-gradient(top, rgba(17, 17, 17, 0.58) 0%, rgba(17, 17, 17, 0) 17%, rgba(17, 17, 17, 0.06) 44%, rgba(17, 17, 17, 0.68) 69%, rgba(17, 17, 17, 0.97) 87%, #111111 100%);
-  background: linear-gradient(180deg, rgba(17, 17, 17, 0.58) 0%, rgba(17, 17, 17, 0) 17%, rgba(17, 17, 17, 0.06) 44%, rgba(17, 17, 17, 0.68) 69%, rgba(17, 17, 17, 0.97) 87%, #111111 100%);
+  background: -webkit-linear-gradient(top, rgba(17, 17, 17, 0.62) 0%, rgba(17, 17, 17, 0) 16%, rgba(17, 17, 17, 0.05) 40%, rgba(17, 17, 17, 0.72) 66%, rgba(17, 17, 17, 0.97) 85%, #111111 100%);
+  background: linear-gradient(180deg, rgba(17, 17, 17, 0.62) 0%, rgba(17, 17, 17, 0) 16%, rgba(17, 17, 17, 0.05) 40%, rgba(17, 17, 17, 0.72) 66%, rgba(17, 17, 17, 0.97) 85%, #111111 100%);
+}
+
+.nf-hero-vignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: -webkit-radial-gradient(ellipse at 42% 42%, rgba(17, 17, 17, 0) 38%, rgba(17, 17, 17, 0.28) 76%, rgba(17, 17, 17, 0.58) 100%);
+  background: radial-gradient(ellipse at 42% 42%, rgba(17, 17, 17, 0) 38%, rgba(17, 17, 17, 0.28) 76%, rgba(17, 17, 17, 0.58) 100%);
 }
 
 .nf-hero-content {
@@ -627,37 +658,42 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   display: block;
   font-size: 15px;
   font-weight: 800;
-  letter-spacing: 1.6px;
+  letter-spacing: 1.8px;
   line-height: 20px;
   color: #ffffff;
   padding: 0;
   border-radius: 0;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   text-transform: uppercase;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 
 .nf-hero-kicker::before {
   content: "";
   display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   margin-right: 10px;
-  vertical-align: 1px;
-  border-radius: 1px;
+  vertical-align: 0;
+  border-radius: 2px;
   background-color: #e50914;
+  box-shadow: 0 0 12px rgba(229, 9, 20, 0.55);
 }
 
 .nf-hero-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 78px;
   font-weight: 900;
-  line-height: 1.06;
-  letter-spacing: -1.8px;
+  line-height: 1.04;
+  letter-spacing: -2px;
   color: #ffffff;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   max-height: 170px;
+  max-width: 880px;
   overflow: hidden;
-  text-shadow: 0 3px 20px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.72), 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
 .nf-hero-sub,
@@ -699,12 +735,14 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   font-size: 16px;
   font-weight: 700;
   line-height: 22px;
-  color: #e6e6e6;
-  padding: 2px 9px;
+  color: #ececf0;
+  padding: 2px 10px;
   margin-right: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   border-radius: 4px;
-  background-color: rgba(17, 17, 17, 0.28);
+  background-color: rgba(0, 0, 0, 0.36);
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
 .nf-hero-resume {
@@ -722,12 +760,12 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   -webkit-line-clamp: 3;
   font-size: 21px;
   line-height: 1.46;
-  color: #e2e2e6;
-  margin-bottom: 24px;
+  color: #dedee3;
+  margin-bottom: 26px;
   min-height: 92px;
   max-height: 92px;
   overflow: hidden;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
 }
 
 .nf-hero-desc:empty {
@@ -736,19 +774,35 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
 
 .nf-hero-quality {
   position: absolute;
-  right: 0;
-  top: 47%;
+  right: 68px;
+  top: 122px;
   z-index: 3;
   display: none;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 0.6px;
+  letter-spacing: 1.2px;
   color: #ffffff;
   text-transform: uppercase;
-  padding: 9px 28px 9px 18px;
-  background-color: rgba(17, 17, 17, 0.72);
-  border-left: 3px solid #ffffff;
-  border-radius: 4px 0 0 4px;
+  padding: 7px 14px;
+  background-color: rgba(17, 17, 17, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+}
+
+.nf-hero-quality::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background-color: #e50914;
+}
+
+body.theme-crunchyroll .nf-hero-quality::before {
+  background-color: #f47521;
 }
 
 .nf-hero-actions {
@@ -765,6 +819,10 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   margin-bottom: 0;
 }
 
+.nf-hero-actions .nf-btn.nf-focused {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
 /* =========================================================
  * BUTTONS
  * ========================================================= */
@@ -775,12 +833,13 @@ body.theme-crunchyroll .nf-btn-accent.nf-focused {
   padding: 0 30px;
   font-size: 21px;
   font-weight: 800;
-  border-radius: 6px;
+  border-radius: 4px;
   border: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
-  -webkit-transition: -webkit-transform 0.12s ease;
-  transition: transform 0.12s ease;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  -webkit-transition: -webkit-transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nf-btn.nf-focused {
@@ -802,13 +861,14 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
 }
 
 .nf-btn-glass {
-  background-color: rgba(51, 51, 51, 0.78);
+  background-color: rgba(38, 38, 42, 0.82);
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .nf-btn-glass.nf-focused {
   background-color: #3d3d42;
+  border-color: rgba(255, 255, 255, 0.42);
 }
 
 .nf-btn-danger {
@@ -890,8 +950,8 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   flex-wrap: nowrap;
   -webkit-transform: translate3d(0, 0, 0);
   transform: translate3d(0, 0, 0);
-  -webkit-transition: -webkit-transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transition: -webkit-transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Promote compositor layer ONLY for currently focused row (never per-card) */
@@ -959,8 +1019,8 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   overflow: visible;
   cursor: pointer;
   color: #ffffff;
-  -webkit-transition: -webkit-transform 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  transition: transform 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  -webkit-transition: -webkit-transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Wide 16:9 tiles use a slightly smaller zoom so the ring stays inside the shelf padding */
@@ -986,6 +1046,7 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   -webkit-transform: scale(1.08);
   transform: scale(1.08);
   background-color: transparent;
+  will-change: transform;
 }
 
 /* End-of-row "See All" tile in Home shelf */
@@ -1002,23 +1063,37 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   -webkit-justify-content: center;
   justify-content: center;
   text-align: center;
-  background-color: rgba(28, 28, 32, 0.94);
+  background-color: #1c1c20;
+  background-image: -webkit-linear-gradient(top, #242429 0%, #19191c 100%);
+  background-image: linear-gradient(180deg, #242429 0%, #19191c 100%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   padding: 18px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
 }
 
 .nf-card-more-icon {
-  font-size: 36px;
+  display: block;
+  width: 54px;
+  height: 54px;
+  line-height: 50px;
+  text-align: center;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  border-radius: 50%;
+  font-size: 30px;
   font-weight: 800;
   color: #ffffff;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .nf-card-more-label {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
   color: #b3b3b8;
+}
+
+.nf-card-more.nf-focused .nf-card-more-icon {
+  border-color: #ffffff;
 }
 
 .nf-card-more.nf-focused .nf-card-more-label {
@@ -1032,8 +1107,9 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   padding-top: 150%;
   background-color: #1a1a1d;
   border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
 }
 
 /* 16:9 Landscape Aspect Ratio via padding-top % */
@@ -1043,8 +1119,9 @@ body.theme-crunchyroll .nf-btn-white.nf-focused {
   padding-top: 56.25%;
   background-color: #1a1a1d;
   border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
 }
 
 /* Theme accent focus ring + drop shadow on the artwork tile (Flixor glow, zero blur transition) */
@@ -1071,8 +1148,8 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   object-position: center 20%;
   display: block;
   opacity: 0;
-  -webkit-transition: opacity 0.22s ease;
-  transition: opacity 0.22s ease;
+  -webkit-transition: opacity 0.34s ease;
+  transition: opacity 0.34s ease;
 }
 
 .nf-card-thumb img.nf-img-ready,
@@ -1087,33 +1164,49 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   background-color: #0e0e10;
 }
 
+.nf-card-shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: -webkit-linear-gradient(top, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.80) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.80) 100%);
+}
+
 .nf-card-badge {
   position: absolute;
   top: 8px;
   right: 8px;
+  z-index: 2;
   color: #ffffff;
   font-size: 15px;
   font-weight: 800;
   line-height: 1.1;
-  padding: 5px 9px;
-  border-radius: 4px;
-  border: 0;
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background-color: #e50914;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
 }
 
 .nf-card-source {
   position: absolute;
   top: 8px;
   left: 8px;
-  background-color: rgba(17, 17, 17, 0.9);
+  z-index: 2;
+  background-color: rgba(12, 12, 14, 0.82);
   color: #ffffff;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.3px;
-  padding: 5px 9px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .nf-src-kkphim { background-color: rgba(2, 132, 199, 0.92); }
@@ -1125,8 +1218,9 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 2;
   height: 5px;
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(255, 255, 255, 0.26);
   overflow: hidden;
 }
 
@@ -1147,11 +1241,12 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 .nf-card-title {
   font-size: 19px;
   font-weight: 700;
-  color: #ffffff;
+  color: #f2f2f4;
   line-height: 1.24;
   height: 47px;
   overflow: hidden;
   margin-bottom: 4px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 .nf-card-wide .nf-card-title {
@@ -1164,10 +1259,14 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 .nf-card-sub {
   font-size: 16px;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.58);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.nf-card.nf-focused .nf-card-title {
+  color: #ffffff;
 }
 
 .nf-card.nf-focused .nf-card-sub {
@@ -1209,24 +1308,30 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   flex-wrap: wrap;
   -webkit-justify-content: center;
   justify-content: center;
-  margin-top: 18px;
+  margin-top: 22px;
+  padding-bottom: 10px;
 }
 
 .nf-page-btn {
   display: inline-block;
-  min-width: 54px;
+  min-width: 52px;
   height: 50px;
   line-height: 46px;
   text-align: center;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
-  background-color: #1a1a1d;
-  color: #ffffff;
-  border: 2px solid #2a2a2e;
-  border-radius: 10px;
+  background-color: #18181b;
+  color: #e8e8ec;
+  border: 1px solid #2e2e34;
+  border-radius: 6px;
   margin: 0 6px 10px 6px;
   padding: 0 18px;
   cursor: pointer;
+}
+
+.nf-page-btn.nf-focused {
+  background-color: #2b2b31;
+  color: #ffffff;
 }
 
 .nf-btn-active {
@@ -1234,26 +1339,41 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 }
 
 /* Search */
+.nf-search-title {
+  margin-bottom: 16px;
+  padding-left: 2px;
+}
+
 .nf-search-bar {
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 26px;
+  padding: 12px 14px;
+  background-color: rgba(20, 20, 23, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
 .nf-input {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
-  height: 60px;
-  background-color: #1a1a1d;
+  height: 58px;
+  background-color: #121214;
   color: #ffffff;
-  border: 2px solid #303035;
-  border-radius: 12px;
-  padding: 0 22px;
-  font-size: 22px;
-  margin-right: 16px;
+  border: 2px solid #2e2e34;
+  border-radius: 8px;
+  padding: 0 20px;
+  font-size: 21px;
+  margin-right: 14px;
   outline: none;
+  -webkit-appearance: none;
+}
+
+.nf-input::-webkit-input-placeholder {
+  color: #8f8f98;
 }
 
 .nf-chips {
@@ -1261,7 +1381,7 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-bottom: 26px;
+  margin-bottom: 28px;
 }
 
 .nf-chips-head {
@@ -1271,50 +1391,57 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   align-items: center;
   -webkit-justify-content: space-between;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .nf-chips-label {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
-  color: #b3b3b8;
+  color: #a9a9b2;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 1.1px;
 }
 
 .nf-chip-clear {
   font-size: 16px;
   font-weight: 700;
-  color: #e8e8ec;
-  background-color: #202024;
-  border: 2px solid #3a3a40;
+  color: #d6d6dc;
+  background-color: #1c1c20;
+  border: 1px solid #35353b;
   border-radius: 999px;
-  padding: 7px 16px;
+  padding: 6px 14px;
   cursor: pointer;
 }
 
 .nf-chip-clear.nf-focused {
   color: #ffffff;
-  background-color: #33333a;
+  background-color: #2d2d33;
 }
 
 .nf-chip-suggest {
-  background-color: #141416;
-  border-color: #2e2e33;
-  color: #d4d4d8;
+  background-color: #151517;
+  border-color: #28282d;
+  color: #c6c6ce;
 }
 
 .nf-chip {
   display: inline-block;
-  padding: 9px 20px;
+  padding: 9px 18px;
   margin: 0 10px 10px 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
-  color: #ffffff;
-  background-color: #1a1a1d;
-  border: 2px solid #2a2a2e;
+  color: #e6e6ea;
+  background-color: #1a1a1e;
+  border: 1px solid #2e2e34;
   border-radius: 999px;
   cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+.nf-chip.nf-focused {
+  color: #ffffff;
+  background-color: #2c2c33;
+  border-color: rgba(255, 255, 255, 0.7);
 }
 
 /* Detail Page (Phase 2: Fullscreen Backdrop + Crunchyroll 24-ep Tabs + Watched Marks) */
@@ -1342,7 +1469,7 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   height: 100%;
   object-fit: cover;
   object-position: center 20%;
-  opacity: 0.8;
+  opacity: 0.88;
 }
 
 .nf-detail-backdrop-scrim {
@@ -1351,19 +1478,19 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   left: 0;
   right: 0;
   bottom: 0;
-  background: -webkit-linear-gradient(top, rgba(17, 17, 17, 0.38) 0%, rgba(17, 17, 17, 0.66) 42%, rgba(17, 17, 17, 0.94) 76%, #111111 96%);
-  background: linear-gradient(180deg, rgba(17, 17, 17, 0.38) 0%, rgba(17, 17, 17, 0.66) 42%, rgba(17, 17, 17, 0.94) 76%, #111111 96%);
+  background: -webkit-linear-gradient(left, rgba(17, 17, 17, 0.86) 0%, rgba(17, 17, 17, 0.58) 36%, rgba(17, 17, 17, 0.16) 68%, rgba(17, 17, 17, 0.34) 100%), -webkit-linear-gradient(top, rgba(17, 17, 17, 0.28) 0%, rgba(17, 17, 17, 0.5) 42%, rgba(17, 17, 17, 0.94) 78%, #111111 96%);
+  background: linear-gradient(90deg, rgba(17, 17, 17, 0.86) 0%, rgba(17, 17, 17, 0.58) 36%, rgba(17, 17, 17, 0.16) 68%, rgba(17, 17, 17, 0.34) 100%), linear-gradient(180deg, rgba(17, 17, 17, 0.28) 0%, rgba(17, 17, 17, 0.5) 42%, rgba(17, 17, 17, 0.94) 78%, #111111 96%);
 }
 
 .nf-detail-hero {
   position: relative;
   z-index: 2;
-  border-radius: 20px;
-  overflow: hidden;
-  background-color: rgba(12, 12, 14, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 34px 38px;
-  margin-bottom: 30px;
+  border-radius: 0;
+  overflow: visible;
+  background-color: transparent;
+  border: 0;
+  padding: 28px 0 24px 0;
+  margin-bottom: 18px;
 }
 
 .nf-detail-inner {
@@ -1371,8 +1498,8 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   z-index: 3;
   display: -webkit-flex;
   display: flex;
-  -webkit-align-items: flex-start;
-  align-items: flex-start;
+  -webkit-align-items: center;
+  align-items: center;
 }
 
 .nf-detail-poster {
@@ -1382,26 +1509,37 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   flex: 0 0 240px;
   object-fit: cover;
   object-position: center 20%;
-  border-radius: 14px;
-  border: 2px solid #3a3a40;
-  margin-right: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  margin-right: 40px;
   background-color: #141416;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.72);
 }
 
 .nf-detail-info {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
+  max-width: 1440px;
+  padding-right: 24px;
 }
 
 .nf-detail-title {
   font-size: 60px;
   font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.8px;
+  line-height: 1.06;
+  letter-spacing: -1.2px;
   color: #ffffff;
-  margin-bottom: 8px;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  margin-bottom: 6px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.72), 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.nf-detail-origin {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  color: #b9b9c1;
+  margin-bottom: 16px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 
 .nf-meta-row {
@@ -1409,27 +1547,40 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .nf-meta-chip {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
+  color: #eaeaf0;
+  background-color: rgba(24, 24, 28, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  padding: 5px 12px;
+  margin: 0 8px 8px 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.nf-meta-duration {
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.30);
   color: #ffffff;
-  background-color: rgba(40, 40, 46, 0.94);
-  border: 1px solid #4a4a52;
-  border-radius: 8px;
-  padding: 7px 15px;
-  margin: 0 10px 10px 0;
+  padding: 5px 14px;
 }
 
 .nf-detail-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
   font-size: 22px;
-  line-height: 1.55;
-  color: #c7c7cc;
+  line-height: 1.5;
+  color: #d2d2d8;
   max-height: 170px;
   overflow: hidden;
-  margin-bottom: 24px;
+  margin-bottom: 26px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
 }
 
 .nf-btn-saved {
@@ -1443,11 +1594,12 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   position: relative;
   z-index: 2;
   height: 118px;
-  margin-bottom: 24px;
-  background-color: rgba(18, 18, 20, 0.92);
-  border: 1px solid #242428;
-  border-radius: 16px;
-  padding: 14px 26px;
+  margin-bottom: 20px;
+  background-color: rgba(18, 18, 21, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 12px 24px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.30);
   opacity: 0;
   pointer-events: none;
   -webkit-transition: opacity 0.2s ease;
@@ -1470,21 +1622,21 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   align-items: center;
   -webkit-justify-content: space-between;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .nf-franchise-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
-  color: #ffffff;
+  color: #f0f0f4;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.8px;
 }
 
 .nf-franchise-sub {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
-  color: #b3b3b8;
+  color: #a7a7b0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1499,7 +1651,7 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 4px 6px 4px;
+  padding: 4px 4px 4px 4px;
   margin: -4px -4px 0 -4px;
 }
 
@@ -1512,25 +1664,25 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   display: inline-block;
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  height: 48px;
+  height: 46px;
   line-height: 42px;
-  padding: 0 20px;
-  margin-right: 12px;
-  font-size: 18px;
+  padding: 0 18px;
+  margin-right: 10px;
+  font-size: 17px;
   font-weight: 700;
-  color: #ffffff;
-  background-color: #202024;
-  border: 3px solid #303035;
-  border-radius: 10px;
+  color: #e8e8ec;
+  background-color: #1e1e22;
+  border: 2px solid #303036;
+  border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .nf-franchise-sort-btn {
-  background-color: #26262b;
-  border-color: #4a4a52;
-  color: #e8e8ec;
-  padding: 0 18px;
+  background-color: #242428;
+  border-color: #45454c;
+  color: #e2e2e8;
+  padding: 0 16px;
 }
 
 .nf-franchise-sort-btn.nf-sort-active {
@@ -1547,9 +1699,10 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 .nf-franchise-btn.nf-focused,
 .nf-franchise-sort-btn.nf-focused {
   border-color: #ffffff !important;
-  background-color: #33333a;
+  background-color: #2e2e34;
   color: #ffffff;
   z-index: 2;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
 .nf-franchise-year-tag {
@@ -1562,10 +1715,20 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 .nf-episodes-box {
   position: relative;
   z-index: 2;
-  background-color: rgba(18, 18, 20, 0.92);
-  border: 1px solid #242428;
-  border-radius: 16px;
-  padding: 26px 28px;
+  background-color: rgba(18, 18, 21, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 22px 28px 14px 28px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.30);
+}
+
+.nf-episodes-box .nf-row-head {
+  margin-bottom: 14px;
+}
+
+.nf-episodes-box .nf-row-title {
+  font-size: 26px;
+  letter-spacing: -0.1px;
 }
 
 .nf-server-tabs,
@@ -1574,27 +1737,33 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .nf-server-tab,
 .nf-range-tab {
   display: inline-block;
-  padding: 10px 22px;
-  margin: 0 10px 10px 0;
-  font-size: 18px;
+  padding: 8px 18px;
+  margin: 0 8px 8px 0;
+  font-size: 17px;
   font-weight: 700;
-  color: #b3b3b8;
-  background-color: #202024;
-  border: 2px solid #303035;
-  border-radius: 10px;
+  color: #c2c2ca;
+  background-color: #1b1b1f;
+  border: 1px solid #2e2e34;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 .nf-range-tab {
-  padding: 8px 18px;
-  font-size: 17px;
+  padding: 7px 16px;
+  font-size: 16px;
   border-radius: 999px;
+}
+
+.nf-server-tab.nf-focused,
+.nf-range-tab.nf-focused {
+  color: #ffffff;
+  background-color: #2c2c33;
 }
 
 .nf-ep-grid {
@@ -1607,27 +1776,28 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
 
 .nf-ep-wrap {
   width: 12.5%;
-  padding: 0 7px 14px 7px;
+  padding: 0 7px 12px 7px;
 }
 
 .nf-ep-btn {
   position: relative;
   display: block;
   width: 100%;
-  height: 58px;
+  height: 56px;
   line-height: 52px;
   text-align: center;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
-  background-color: #1a1a1d;
-  color: #ffffff;
-  border: 3px solid #303035;
-  border-radius: 10px;
+  background-color: #1c1c20;
+  color: #e8e8ec;
+  border: 2px solid #2f2f35;
+  border-radius: 6px;
   padding: 0 10px;
   cursor: pointer;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
 }
 
 /* Disable ::after opacity transition on episode buttons to eliminate Chromium 47/56 overflow:hidden clip-pop glitch */
@@ -1642,12 +1812,14 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   background-color: #2e2e34;
   color: #ffffff;
   z-index: 2;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18), 0 8px 18px rgba(0, 0, 0, 0.45);
 }
 
 .nf-ep-btn.nf-ep-watched {
   background-color: #141416;
-  color: #b3b3b8;
-  border-color: #2a2a2e;
+  color: #9c9ca4;
+  border-color: #26262b;
+  box-shadow: none;
 }
 
 .nf-ep-btn.nf-ep-watched.nf-focused {
@@ -1666,7 +1838,7 @@ body.theme-crunchyroll .nf-card-more.nf-focused {
   right: 0;
   bottom: 0;
   height: 5px;
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(255, 255, 255, 0.22);
 }
 
 .nf-ep-progress-fill {
@@ -2166,26 +2338,44 @@ html.nf-avplay-hw #nf-player-screen {
 }
 
 /* Settings, Modal & Toast */
+.nf-settings-head {
+  margin-bottom: 18px;
+}
+
 .nf-settings-card {
   max-width: 1180px;
-  margin-bottom: 26px;
-  background-color: #1a1a1d;
-  border: 1px solid #2a2a2e;
-  border-radius: 16px;
-  padding: 30px 34px;
+  margin-bottom: 22px;
+  background-color: #1b1b1f;
+  background-image: -webkit-linear-gradient(top, #1e1e22 0%, #17171a 100%);
+  background-image: linear-gradient(180deg, #1e1e22 0%, #17171a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 28px 32px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
 .nf-settings-card h2 {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   color: #ffffff;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  letter-spacing: -0.2px;
 }
 
 .nf-settings-card p {
-  font-size: 19px;
-  color: #b3b3b8;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #b0b0b8;
   margin-bottom: 20px;
+}
+
+.nf-settings-card .nf-hero-actions {
+  margin-bottom: -10px;
+}
+
+.nf-settings-card .nf-btn {
+  margin-right: 12px;
+  margin-bottom: 10px;
 }
 
 .nf-theme-swatch {
@@ -2196,6 +2386,7 @@ html.nf-avplay-hw #nf-player-screen {
   vertical-align: middle;
   margin-right: 10px;
   border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
 
 .nf-modal {
@@ -2826,8 +3017,11 @@ html.nf-avplay-hw #nf-player-screen {
     padding: 14px;
   }
   .nf-card-more-icon {
-    font-size: 30px;
-    margin-bottom: 5px;
+    width: 46px;
+    height: 46px;
+    line-height: 42px;
+    font-size: 24px;
+    margin-bottom: 8px;
   }
   .nf-card-more-label {
     font-size: 17px;
@@ -2910,8 +3104,15 @@ html.nf-avplay-hw #nf-player-screen {
     margin-right: 10px;
   }
   .nf-hero-quality {
-    font-size: 18px;
-    padding: 6px 20px 6px 12px;
+    top: 98px;
+    right: 54px;
+    font-size: 15px;
+    padding: 5px 11px;
+  }
+  .nf-hero-quality::before {
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
   }
 
   .nf-skel-home .nf-skel-hero {
@@ -2943,7 +3144,7 @@ html.nf-avplay-hw #nf-player-screen {
     height: 760px;
   }
   .nf-detail-hero {
-    padding: 26px 28px;
+    padding: 20px 0 16px 0;
   }
   .nf-detail-poster {
     width: 190px;
@@ -2951,14 +3152,23 @@ html.nf-avplay-hw #nf-player-screen {
     -webkit-flex: 0 0 190px;
     flex: 0 0 190px;
     margin-right: 28px;
+    border-radius: 8px;
+  }
+  .nf-detail-info {
+    padding-right: 0;
   }
   .nf-detail-title {
     font-size: 46px;
   }
   .nf-detail-desc {
+    -webkit-line-clamp: 4;
     font-size: 19px;
+    line-height: 1.45;
     max-height: 120px;
     margin-bottom: 18px;
+  }
+  .nf-settings-head {
+    margin-bottom: 14px;
   }
   .nf-settings-card {
     padding: 22px 26px;
@@ -3809,5 +4019,744 @@ html.nf-avplay-hw #nf-player-screen {
   }
   .nf-osd-live-line {
     font-size: 17px;
+  }
+}
+
+/* =========================================================
+ * v2.5.0 Task B — NATIVE-FEEL MOTION, NETFLIX PLAYER OSD & BOOT SPLASH
+ * Strict Chromium 47: opacity/transform only, zero grid/var(--)/gap/backdrop-filter/aspect-ratio
+ * ========================================================= */
+
+/* ---- Route / page enter (opacity + slight lift, GPU only) ---- */
+@-webkit-keyframes nfPageIn {
+  from { opacity: 0; -webkit-transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
+}
+
+@keyframes nfPageIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+#nf-main > * {
+  -webkit-animation: nfPageIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: nfPageIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hero copy fades up with the backdrop change */
+@-webkit-keyframes nfHeroCopy {
+  from { opacity: 0; -webkit-transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
+}
+
+@keyframes nfHeroCopy {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.nf-hero-content {
+  -webkit-animation: nfHeroCopy 0.42s ease-out;
+  animation: nfHeroCopy 0.42s ease-out;
+}
+
+/* ---- Slow cinematic Ken Burns drift on the active Hero backdrop layer ---- */
+@-webkit-keyframes nfKenBurns {
+  from { -webkit-transform: translateZ(0) scale(1); }
+  to { -webkit-transform: translateZ(0) scale(1.055); }
+}
+
+@keyframes nfKenBurns {
+  from { transform: translateZ(0) scale(1); }
+  to { transform: translateZ(0) scale(1.055); }
+}
+
+.nf-hero-bg-layer.nf-hero-bg-show {
+  -webkit-animation: nfKenBurns 22s ease-out both;
+  animation: nfKenBurns 22s ease-out both;
+}
+
+/* ---- Skeleton shimmer sweep (pseudo-element translateX, never background-position) ---- */
+@-webkit-keyframes nfShimmer {
+  from { -webkit-transform: translateX(-100%); }
+  to { -webkit-transform: translateX(100%); }
+}
+
+@keyframes nfShimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.nf-skel-box::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background-image: -webkit-linear-gradient(left, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.10) 50%, rgba(255, 255, 255, 0) 100%);
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.10) 50%, rgba(255, 255, 255, 0) 100%);
+  -webkit-transform: translateX(-100%);
+  transform: translateX(-100%);
+  -webkit-animation: nfShimmer 1.7s linear infinite;
+  animation: nfShimmer 1.7s linear infinite;
+}
+
+/* =========================================================
+ * IN-APP BOOT SPLASH (≈1.08s total, opacity/transform only, never blocks D-pad)
+ * ========================================================= */
+@-webkit-keyframes nfBootLogo {
+  from { opacity: 0; -webkit-transform: scale(0.84); }
+  to { opacity: 1; -webkit-transform: scale(1); }
+}
+
+@keyframes nfBootLogo {
+  from { opacity: 0; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@-webkit-keyframes nfBootFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nfBootFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@-webkit-keyframes nfBootBar {
+  from { -webkit-transform: scaleX(0); }
+  to { -webkit-transform: scaleX(1); }
+}
+
+@keyframes nfBootBar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+#nf-boot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99500;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  pointer-events: none;
+  background-color: #0b0b0c;
+  background-image: -webkit-radial-gradient(ellipse at 50% 42%, #241012 0%, #0b0b0c 62%);
+  background-image: radial-gradient(ellipse at 50% 42%, #241012 0%, #0b0b0c 62%);
+  opacity: 1;
+  -webkit-transform: scale(1);
+  transform: scale(1);
+  -webkit-transition: opacity 0.3s ease, -webkit-transform 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+#nf-boot.nf-boot-out {
+  opacity: 0;
+  -webkit-transform: scale(1.045);
+  transform: scale(1.045);
+}
+
+.nf-boot-inner {
+  width: 720px;
+  text-align: center;
+}
+
+.nf-boot-logo {
+  display: inline-block;
+  font-size: 92px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #e50914;
+  -webkit-animation: nfBootLogo 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nfBootLogo 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nf-boot-logo span {
+  color: #ffffff;
+}
+
+.nf-boot-tag {
+  margin-top: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  color: #a6a6ad;
+  -webkit-animation: nfBootFade 0.5s ease 0.14s both;
+  animation: nfBootFade 0.5s ease 0.14s both;
+}
+
+.nf-boot-bar {
+  width: 260px;
+  height: 4px;
+  margin: 30px auto 0 auto;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.nf-boot-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: #e50914;
+  -webkit-transform-origin: left center;
+  transform-origin: left center;
+  -webkit-transform: scaleX(0);
+  transform: scaleX(0);
+  -webkit-animation: nfBootBar 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nfBootBar 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =========================================================
+ * PLAYER OSD — NETFLIX-STYLE GLASS CONTROLS
+ * ========================================================= */
+#nf-player-osd {
+  -webkit-transition: opacity 0.26s ease;
+  transition: opacity 0.26s ease;
+}
+
+.nf-osd-top {
+  padding: 46px 68px 88px 68px;
+  background: -webkit-linear-gradient(top, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.64) 46%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.64) 46%, rgba(0, 0, 0, 0) 100%);
+  -webkit-transition: -webkit-transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-osd-bottom {
+  padding: 90px 68px 46px 68px;
+  background: -webkit-linear-gradient(bottom, rgba(0, 0, 0, 0.97) 0%, rgba(0, 0, 0, 0.72) 56%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.97) 0%, rgba(0, 0, 0, 0.72) 56%, rgba(0, 0, 0, 0) 100%);
+  -webkit-transition: -webkit-transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nf-player-osd.nf-osd-hidden .nf-osd-top {
+  -webkit-transform: translate3d(0, -18px, 0);
+  transform: translate3d(0, -18px, 0);
+}
+
+#nf-player-osd.nf-osd-hidden .nf-osd-bottom {
+  -webkit-transform: translate3d(0, 22px, 0);
+  transform: translate3d(0, 22px, 0);
+}
+
+.nf-osd-meta {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: flex-start;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.nf-osd-kicker {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 2.6px;
+  text-transform: uppercase;
+  color: #e50914;
+  margin-bottom: 6px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+body.theme-crunchyroll .nf-osd-kicker {
+  color: #f47521;
+}
+
+.nf-osd-title {
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  line-height: 1.12;
+  color: #ffffff;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.88);
+}
+
+.nf-osd-sub {
+  margin-top: 4px;
+  font-size: 21px;
+  font-weight: 600;
+  color: #cfcfd5;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88);
+}
+
+.nf-osd-live-line {
+  margin-top: 10px;
+  padding: 5px 16px 5px 14px;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  line-height: 1.35;
+  color: #ffffff;
+  background-color: #e50914;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-shadow: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-crunchyroll .nf-osd-live-line {
+  background-color: #f47521;
+}
+
+.nf-osd-live-line::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  -webkit-animation: nfLivePulse 1.4s ease-in-out infinite;
+  animation: nfLivePulse 1.4s ease-in-out infinite;
+}
+
+@-webkit-keyframes nfLivePulse {
+  0% { opacity: 1; -webkit-transform: scale(1); }
+  50% { opacity: 0.45; -webkit-transform: scale(0.72); }
+  100% { opacity: 1; -webkit-transform: scale(1); }
+}
+
+@keyframes nfLivePulse {
+  0% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.72); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.nf-osd-back {
+  height: 56px;
+  padding: 0 26px 0 18px;
+  margin-right: 26px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+  background-color: rgba(20, 20, 22, 0.84);
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  -webkit-transition: -webkit-transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-osd-back::after {
+  border-radius: 999px;
+}
+
+.nf-osd-back.nf-focused {
+  background-color: #ffffff;
+  color: #111111;
+  border-color: #ffffff;
+  -webkit-transform: scale(1.05);
+  transform: scale(1.05);
+}
+
+.nf-osd-top-right {
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  margin-left: 18px;
+}
+
+.nf-osd-end-time {
+  padding: 6px 14px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #e8e8ec;
+  background-color: rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  margin-right: 12px;
+  white-space: nowrap;
+}
+
+.nf-osd-engine {
+  padding: 6px 13px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #ffffff;
+  border-radius: 4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Scrubber: buffered ahead layer sits under the red fill/thumb */
+.nf-scrubber-buffered {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, 0.55);
+  -webkit-transform-origin: left center;
+  transform-origin: left center;
+  -webkit-transform: scaleX(0);
+  transform: scaleX(0);
+}
+
+.nf-scrubber-fill {
+  box-shadow: 0 0 12px rgba(229, 9, 20, 0.55);
+}
+
+.nf-time-label {
+  width: 104px;
+  font-size: 20px;
+  letter-spacing: 0.4px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92);
+}
+
+#nf-player-screen.nf-live-mode #nf-time-cur {
+  width: auto;
+  height: 36px;
+  line-height: 36px;
+  padding: 0 16px;
+  margin-right: 12px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ffffff;
+  background-color: #e50914;
+  border-radius: 999px;
+  text-shadow: none;
+}
+
+body.theme-crunchyroll #nf-player-screen.nf-live-mode #nf-time-cur {
+  background-color: #f47521;
+}
+
+/* OSD buttons: dark glass pills -> white primary on focus (Netflix) */
+.nf-osd-btn {
+  height: 54px;
+  padding: 0 22px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+  background-color: rgba(22, 22, 26, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  -webkit-transition: -webkit-transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-osd-btn.nf-focused {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+  -webkit-transform: scale(1.06);
+  transform: scale(1.06);
+}
+
+#nf-osd-playpause {
+  padding: 0 28px 0 22px;
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+}
+
+#nf-osd-playpause.nf-focused {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+  -webkit-transform: scale(1.08);
+  transform: scale(1.08);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+#nf-drawer-servers .nf-osd-btn.nf-btn-active {
+  background-color: #e50914;
+  border-color: #e50914;
+  color: #ffffff;
+}
+
+body.theme-crunchyroll #nf-drawer-servers .nf-osd-btn.nf-btn-active {
+  background-color: #f47521;
+  border-color: #f47521;
+}
+
+/* Buffering / error card */
+@-webkit-keyframes nfBufIn {
+  from { opacity: 0; -webkit-transform: translate3d(0, 10px, 0) scale(0.97); }
+  to { opacity: 1; -webkit-transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes nfBufIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.nf-player-buffering {
+  padding: 30px 34px 26px 34px;
+  background-color: rgba(12, 12, 14, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58);
+  -webkit-animation: nfBufIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: nfBufIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-player-buffering.nf-buffer-error {
+  border-color: rgba(229, 9, 20, 0.6);
+}
+
+.nf-buffer-kicker {
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-align: center;
+  text-transform: uppercase;
+  color: #e50914;
+}
+
+.nf-player-buffering.nf-buffer-error .nf-buffer-kicker {
+  color: #ff5a63;
+}
+
+.nf-player-buffering .nf-spinner {
+  width: 58px;
+  height: 58px;
+  margin-bottom: 18px;
+}
+
+.nf-player-buffering .nf-state-text {
+  margin-bottom: 8px;
+  font-size: 21px;
+  color: #e6e6ea;
+}
+
+.nf-player-buffering .nf-btn {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* Next-episode card, Skip Intro pill & seek badge entrance motion */
+@-webkit-keyframes nfNextIn {
+  from { opacity: 0; -webkit-transform: translate3d(24px, 0, 0); }
+  to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
+}
+
+@keyframes nfNextIn {
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.nf-next-card {
+  padding: 26px 28px;
+  background-color: rgba(15, 15, 17, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+  -webkit-animation: nfNextIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: nfNextIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-next-card-sub {
+  font-weight: 900;
+  letter-spacing: 0.6px;
+}
+
+.nf-next-countdown-track {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.nf-skip-intro-float {
+  border-radius: 999px;
+  background-color: rgba(15, 15, 17, 0.92);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+  -webkit-animation: nfNextIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: nfNextIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-skip-intro-float::after {
+  border-radius: 999px;
+}
+
+@-webkit-keyframes nfSeekPop {
+  from { opacity: 0; -webkit-transform: scale(0.86); }
+  to { opacity: 1; -webkit-transform: scale(1); }
+}
+
+@keyframes nfSeekPop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.nf-seek-badge {
+  background-color: rgba(15, 15, 17, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+  -webkit-animation: nfSeekPop 0.18s ease-out;
+  animation: nfSeekPop 0.18s ease-out;
+}
+
+/* Episode / BLV drawer slide-up sheet */
+@-webkit-keyframes nfDrawerUp {
+  from { opacity: 0; -webkit-transform: translate3d(0, 60px, 0); }
+  to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
+}
+
+@keyframes nfDrawerUp {
+  from { opacity: 0; transform: translate3d(0, 60px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.nf-ep-drawer {
+  padding: 30px 68px 46px 68px;
+  background-color: #0d0d0f;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.62);
+  -webkit-animation: nfDrawerUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: nfDrawerUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-drawer-title {
+  font-size: 30px;
+  letter-spacing: -0.3px;
+}
+
+.nf-drawer-title::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 24px;
+  margin-right: 12px;
+  vertical-align: -3px;
+  border-radius: 2px;
+  background-color: #e50914;
+}
+
+body.theme-crunchyroll .nf-drawer-title::before {
+  background-color: #f47521;
+}
+
+.nf-drawer-servers .nf-osd-btn {
+  margin-bottom: 12px;
+}
+
+.nf-drawer-ep {
+  height: 54px;
+  line-height: 48px;
+  border-color: #2c2c32;
+  border-radius: 10px;
+  background-color: #1e1e22;
+  -webkit-transition: -webkit-transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nf-drawer-ep.nf-focused {
+  -webkit-transform: scale(1.05);
+  transform: scale(1.05);
+  background-color: #33333a;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2), 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+
+.nf-drawer-ep.nf-btn-active {
+  background-color: #e50914;
+  border-color: #e50914;
+  color: #ffffff;
+}
+
+body.theme-crunchyroll .nf-drawer-ep.nf-btn-active {
+  background-color: #f47521;
+  border-color: #f47521;
+}
+
+/* Compact 720p / 1366 TVs */
+@media (max-width: 1499px), (max-height: 849px) {
+  .nf-boot-logo {
+    font-size: 68px;
+  }
+  .nf-boot-tag {
+    font-size: 14px;
+    letter-spacing: 3.5px;
+  }
+  .nf-boot-bar {
+    width: 210px;
+    margin-top: 24px;
+  }
+  .nf-osd-top {
+    padding: 32px 44px 62px 44px;
+  }
+  .nf-osd-bottom {
+    padding: 62px 44px 36px 44px;
+  }
+  .nf-osd-kicker {
+    font-size: 13px;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+  .nf-osd-title {
+    font-size: 30px;
+  }
+  .nf-osd-sub {
+    font-size: 18px;
+  }
+  .nf-osd-live-line {
+    font-size: 17px;
+    padding: 4px 12px;
+    margin-top: 8px;
+  }
+  .nf-osd-back {
+    height: 48px;
+    padding: 0 20px 0 14px;
+    margin-right: 20px;
+    font-size: 17px;
+  }
+  .nf-osd-btn {
+    height: 46px;
+    padding: 0 16px;
+    margin: 0 10px 8px 0;
+    font-size: 16px;
+  }
+  #nf-osd-playpause {
+    padding: 0 20px 0 16px;
+  }
+  .nf-osd-icon {
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    -webkit-flex: 0 0 20px;
+    flex: 0 0 20px;
+  }
+  .nf-osd-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .nf-osd-engine {
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  .nf-osd-end-time {
+    font-size: 15px;
+    padding: 5px 11px;
+  }
+  .nf-next-card {
+    padding: 20px 22px;
+  }
+  .nf-drawer-title {
+    font-size: 24px;
+  }
+  .nf-ep-drawer {
+    padding: 22px 44px 34px 44px;
   }
 }

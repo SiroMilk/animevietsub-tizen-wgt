@@ -1263,7 +1263,20 @@
     if (xBtn) xBtn.addEventListener('click', closeExitModal);
   }
 
+  function dismissBootSplash() {
+    var boot = document.getElementById('nf-boot');
+    if (!boot) return;
+    setTimeout(function () {
+      boot.className = 'nf-boot-out';
+    }, 700);
+    setTimeout(function () {
+      boot.className = 'nf-boot-out nf-boot-done';
+      boot.style.display = 'none';
+    }, 1000);
+  }
+
   function init() {
+    dismissBootSplash();
     WGT_STORAGE.migrate();
     WGT_STORAGE.applyTheme(WGT_STORAGE.getTheme());
     updateProviderBadge(WGT_API.getProviderId());
