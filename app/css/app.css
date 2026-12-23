@@ -2389,6 +2389,46 @@ html.nf-avplay-hw #nf-player-screen {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
 
+.nf-hub-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.nf-hub-label {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-right: 12px;
+  margin-bottom: 10px;
+}
+
+.nf-hub-row .nf-input {
+  -webkit-flex: 1 1 360px;
+  flex: 1 1 360px;
+  min-width: 320px;
+  margin-bottom: 10px;
+}
+
+.nf-hub-status {
+  font-size: 17px;
+  font-weight: 700;
+  color: #b0b0b8;
+  margin-bottom: 10px;
+}
+
+.nf-hub-status.nf-hub-ok {
+  color: #5ce07a;
+}
+
+.nf-hub-status.nf-hub-fail {
+  color: #ff5a5f;
+}
+
 .nf-modal {
   position: fixed;
   top: 0;

@@ -24,6 +24,7 @@ var WGT_STORAGE = (function () {
     franchiseSort: null,
     sportsLeague: null,
     sportsReminders: null,
+    hubBase: null,
     prefs: null
   };
   var historyDirty = false;
@@ -87,6 +88,7 @@ var WGT_STORAGE = (function () {
     cache.franchiseSort = null;
     cache.sportsLeague = null;
     cache.sportsReminders = null;
+    cache.hubBase = null;
     cache.prefs = null;
     historyDirty = false;
     lastHistoryFlushAt = 0;
@@ -526,6 +528,54 @@ var WGT_STORAGE = (function () {
     return prefs;
   }
 
+  // ---- AnimeVietSub Hub Base ----
+  function normalizeHubBase(raw) {
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.trimHubBase) {
+      return WGT_CONFIG.trimHubBase(raw);
+    }
+    var s = trim(raw).replace(/\/+$/, '');
+    return s || 'http://127.0.0.1:8787';
+  }
+
+  function getHubBase() {
+    if (cache.hubBase === null) {
+      var base = '';
+      if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.getHubBase) {
+        base = WGT_CONFIG.getHubBase();
+      } else {
+        try {
+          var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+          base = normalizeHubBase(localStorage.getItem(key) || '');
+        } catch (e) {
+          base = normalizeHubBase('');
+        }
+      }
+      cache.hubBase = normalizeHubBase(base);
+      if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.syncHubBaseToProviders) {
+        WGT_CONFIG.syncHubBaseToProviders(cache.hubBase);
+      }
+    }
+    return cache.hubBase;
+  }
+
+  function setHubBase(raw) {
+    var saved = '';
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.setHubBase) {
+      saved = WGT_CONFIG.setHubBase(raw);
+    } else {
+      saved = normalizeHubBase(raw);
+      try {
+        var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+        localStorage.setItem(key, saved);
+      } catch (e) {}
+    }
+    cache.hubBase = normalizeHubBase(saved);
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.syncHubBaseToProviders) {
+      WGT_CONFIG.syncHubBaseToProviders(cache.hubBase);
+    }
+    return cache.hubBase;
+  }
+
   // ---- Safe Non-Destructive Migration (v2.0.x -> v2.3.0) ----
   function migrate() {
     resetCache();
@@ -593,6 +643,8 @@ var WGT_STORAGE = (function () {
     setFranchiseSort: setFranchiseSort,
     getSportsLeague: getSportsLeague,
     setSportsLeague: setSportsLeague,
+    getHubBase: getHubBase,
+    setHubBase: setHubBase,
     getSportsReminders: getSportsReminders,
     setSportsReminders: setSportsReminders,
     isSportsReminded: isSportsReminded,

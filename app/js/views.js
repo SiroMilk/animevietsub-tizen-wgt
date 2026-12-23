@@ -506,10 +506,21 @@ var WGT_VIEWS = (function () {
     subEl.textContent = parts.join(' \u2022 ');
   }
 
+  function prewarmAnimeVietSubEpisode(providerId, episodeUrl, opts) {
+    if (providerId !== 'animevietsub' || !episodeUrl) return;
+    if (typeof WGT_API === 'undefined' || !WGT_API || typeof WGT_API.prewarmEpisode !== 'function') return;
+    try {
+      WGT_API.prewarmEpisode(episodeUrl, opts);
+    } catch (e) {}
+  }
+
   function handleFocusChange(el, rowIdx, colIdx) {
     if (!el) return;
     if (typeof rowIdx === 'number' && typeof colIdx === 'number') {
       hydrateWindow(rowIdx, colIdx);
+    }
+    if (el.__nfPrewarmUrl) {
+      prewarmAnimeVietSubEpisode(el.__nfProviderId || '', el.__nfPrewarmUrl);
     }
     if (el.className && (String(el.className).indexOf('nf-franchise-btn') !== -1 || String(el.className).indexOf('nf-franchise-sort-btn') !== -1)) {
       updateFranchiseSub(el);
@@ -1487,6 +1498,8 @@ var WGT_VIEWS = (function () {
               (isCurrent ? ' nf-btn-active' : (isWatched ? ' nf-ep-watched' : ''));
             btn.setAttribute('data-ep-index', String(ep.index));
             btn.setAttribute('data-ep-grid-idx', String(gridPos));
+            btn.__nfProviderId = detail.providerId || '';
+            btn.__nfPrewarmUrl = ep.embed ? String(ep.embed) : '';
 
             if (isWatched && !isCurrent) {
               var chk = document.createElement('span');
@@ -1508,6 +1521,7 @@ var WGT_VIEWS = (function () {
             }
 
             btn.addEventListener('click', function () {
+              prewarmAnimeVietSubEpisode(detail.providerId, ep.embed);
               var resume = (savedProg && savedProg.epIndex === ep.index) ? savedProg.positionSec : 0;
               if (handlers.onPlay) handlers.onPlay(sIdx, ep.index, resume);
             });
@@ -1545,6 +1559,11 @@ var WGT_VIEWS = (function () {
       renderChunk(currentTab);
       epSec.appendChild(epGrid);
       page.appendChild(epSec);
+
+      if (totalEps > 0) {
+        var initialEp = (activeEpIdx >= 0 && activeEpIdx < totalEps) ? allEps[activeEpIdx] : allEps[0];
+        if (initialEp) prewarmAnimeVietSubEpisode(detail.providerId, initialEp.embed);
+      }
     }
 
     root.appendChild(page);
@@ -1620,6 +1639,124 @@ var WGT_VIEWS = (function () {
       })(WGT_CONFIG.providers[i]);
     }
     card1.appendChild(row1);
+
+    // AnimeVietSub Hub endpoint (runtime configurable)
+    var hubRow = document.createElement('div');
+    hubRow.className = 'nf-hub-row';
+    var hubLabel = document.createElement('span');
+    hubLabel.className = 'nf-hub-label';
+    hubLabel.textContent = 'Hub AnimeVietSub:';
+    hubRow.appendChild(hubLabel);
+
+    var hubInput = document.createElement('input');
+    hubInput.type = 'text';
+    hubInput.id = 'nf-hub-base-input';
+    hubInput.className = 'nf-input nf-focusable';
+    if (hubInput.setAttribute) {
+      hubInput.setAttribute('autocomplete', 'off');
+    }
+    var hubInitial = '';
+    if (typeof WGT_API !== 'undefined' && WGT_API && typeof WGT_API.getHubBase === 'function') {
+      hubInitial = WGT_API.getHubBase();
+    } else if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE && typeof WGT_STORAGE.getHubBase === 'function') {
+      hubInitial = WGT_STORAGE.getHubBase();
+    } else if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && typeof WGT_CONFIG.getHubBase === 'function') {
+      hubInitial = WGT_CONFIG.getHubBase();
+    }
+    hubInput.value = hubInitial;
+    hubRow.appendChild(hubInput);
+
+    var hubSave = document.createElement('button');
+    hubSave.type = 'button';
+    hubSave.id = 'nf-hub-save';
+    hubSave.className = 'nf-btn nf-btn-white nf-focusable';
+    hubSave.textContent = 'L\u01b0u';
+    hubRow.appendChild(hubSave);
+
+    var hubTest = document.createElement('button');
+    hubTest.type = 'button';
+    hubTest.id = 'nf-hub-test';
+    hubTest.className = 'nf-btn nf-btn-glass nf-focusable';
+    hubTest.textContent = 'Ki\u1ec3m tra';
+    hubRow.appendChild(hubTest);
+
+    var hubStatus = document.createElement('span');
+    hubStatus.id = 'nf-hub-status';
+    hubStatus.className = 'nf-hub-status';
+    hubStatus.textContent = '';
+    hubRow.appendChild(hubStatus);
+
+    function normalizeHubValue(raw) {
+      if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && typeof WGT_CONFIG.trimHubBase === 'function') {
+        return WGT_CONFIG.trimHubBase(raw);
+      }
+      var s = String(raw === null || typeof raw === 'undefined' ? '' : raw)
+        .replace(/^\s+|\s+$/g, '')
+        .replace(/\/+$/, '');
+      return s || 'http://127.0.0.1:8787';
+    }
+
+    function setHubStatus(msg, okState) {
+      if (!hubStatus) return;
+      hubStatus.textContent = msg || '';
+      hubStatus.className = 'nf-hub-status' + (okState === true ? ' nf-hub-ok' : (okState === false ? ' nf-hub-fail' : ''));
+    }
+
+    function saveHubValue() {
+      var normalized = normalizeHubValue(hubInput ? hubInput.value : '');
+      if (hubInput) hubInput.value = normalized;
+      var saved = normalized;
+      if (handlers && typeof handlers.onSaveHubBase === 'function') {
+        var ret = handlers.onSaveHubBase(normalized);
+        if (typeof ret === 'string' && ret) saved = ret;
+      } else if (typeof WGT_API !== 'undefined' && WGT_API && typeof WGT_API.setHubBase === 'function') {
+        saved = WGT_API.setHubBase(normalized);
+      } else if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE && typeof WGT_STORAGE.setHubBase === 'function') {
+        saved = WGT_STORAGE.setHubBase(normalized);
+      }
+      saved = normalizeHubValue(saved);
+      if (hubInput) hubInput.value = saved;
+      setHubStatus('\u0110\u00e3 l\u01b0u Hub: ' + saved, true);
+      return saved;
+    }
+
+    function testHubValue() {
+      var candidate = normalizeHubValue(hubInput ? hubInput.value : '');
+      if (hubInput) hubInput.value = candidate;
+      setHubStatus('\u0110ang ki\u1ec3m tra Hub...', null);
+      if (typeof WGT_API !== 'undefined' && WGT_API && typeof WGT_API.checkHubHealth === 'function') {
+        WGT_API.checkHubHealth(candidate, function (res) {
+          if (res && res.ok) setHubStatus('Hub OK (HTTP ' + res.status + ')', true);
+          else setHubStatus('Hub kh\u00f4ng ph\u1ea3n h\u1ed3i', false);
+        });
+      } else {
+        setHubStatus('Kh\u00f4ng ki\u1ec3m tra \u0111\u01b0\u1ee3c Hub', false);
+      }
+    }
+
+    if (hubSave && hubSave.addEventListener) {
+      hubSave.addEventListener('click', saveHubValue);
+    }
+    if (hubTest && hubTest.addEventListener) {
+      hubTest.addEventListener('click', testHubValue);
+    }
+    if (hubInput && hubInput.addEventListener) {
+      hubInput.addEventListener('keydown', function (e) {
+        var code = e.keyCode || e.which || 0;
+        var keys = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.keys) || {};
+        if (code === keys.ENTER || code === keys.IME_DONE) {
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+          saveHubValue();
+        } else if (code === keys.IME_CANCEL) {
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+          if (hubInput.blur) hubInput.blur();
+        }
+      });
+    }
+
+    card1.appendChild(hubRow);
     sec.appendChild(card1);
 
     // Card 3: Playback & Player Preferences

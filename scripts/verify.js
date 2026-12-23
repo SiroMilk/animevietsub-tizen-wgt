@@ -106,10 +106,10 @@ function testForbiddenCss() {
 
 function testConfigXmlAndHtml() {
   var pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '2.5.0', 'package.json version must be 2.5.0');
+  assert.strictEqual(pkg.version, '2.6.0', 'package.json version must be 2.6.0');
 
   var xml = fs.readFileSync(path.join(APP_DIR, 'config.xml'), 'utf8');
-  assert.ok(xml.indexOf('version="2.5.0"') !== -1, 'config.xml must have version="2.5.0"');
+  assert.ok(xml.indexOf('version="2.6.0"') !== -1, 'config.xml must have version="2.6.0"');
   assert.ok(xml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'config.xml must keep exact app id avstv20001.AnimeVietsubTV');
   assert.ok(xml.indexOf('package="avstv20001"') !== -1, 'config.xml must keep exact package avstv20001');
   assert.ok(xml.indexOf('<access origin="*" subdomains="true"') !== -1, 'WARP access wildcard required');
@@ -120,7 +120,8 @@ function testConfigXmlAndHtml() {
   assert.ok(xml.indexOf('<content src="index.html"/>') !== -1, 'index.html entrypoint required');
 
   var cfgJs = fs.readFileSync(path.join(APP_DIR, 'js', 'config.js'), 'utf8');
-  assert.ok(cfgJs.indexOf("version: '2.5.0'") !== -1, 'app/js/config.js version must match 2.5.0');
+  assert.ok(cfgJs.indexOf("version: '2.6.0'") !== -1, 'app/js/config.js version must match 2.6.0');
+  assert.ok(cfgJs.indexOf("hubBase: 'avs_hub_base'") !== -1, 'storageKeys.hubBase must be avs_hub_base');
   assert.ok(cfgJs.indexOf("brand: 'Si\u00eau Th\u1ec3 Thao'") !== -1, 'sports.brand must be Siêu Thể Thao');
   assert.ok(cfgJs.indexOf("railLabel: 'Th\u1ec3 Thao'") !== -1, 'sports.railLabel must be Thể Thao');
   assert.ok(cfgJs.indexOf("id: 'epl'") !== -1 && cfgJs.indexOf("id: 'laliga'") !== -1, 'sports.leagues must include epl and laliga');
@@ -160,7 +161,7 @@ function testConfigXmlAndHtml() {
   var icon = fs.readFileSync(path.join(APP_DIR, 'icon.png'));
   assert.ok(icon.length > 200 && icon[0] === 0x89 && icon[1] === 0x50 && icon[2] === 0x4E && icon[3] === 0x47, 'icon.png must be valid PNG');
 
-  console.log('[PASS] Version consistency (2.5.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV, 8 rail SVGs, sports v2 config & script order valid');
+  console.log('[PASS] Version consistency (2.6.0 across config.xml/package.json/config.js/UI), avstv20001.AnimeVietsubTV, 8 rail SVGs, sports v2 config & script order valid');
 }
 
 function testNetflixScrubberDomAndTransforms() {
@@ -521,12 +522,14 @@ function testParallelMultiSourceSearch() {
           ]
         }
       };
-    } else {
+    } else if (self.url.indexOf('phim.nguonc.com') !== -1) {
       payload = {
         items: [
-          { name: 'Code Geass Roze', slug: 'code-geass-roze', poster_url: 'https://nc.local/d.jpg', current_episode: 'Tập 12' }
+          { name: 'Code Geass Roze', slug: 'code-geass-roze', poster_url: 'https://nc.local/d.jpg', current_episode: 'T\u1eadp 12' }
         ]
       };
+    } else {
+      payload = { data: { items: [] } };
     }
     self.readyState = 4;
     self.status = 200;
@@ -576,7 +579,7 @@ function testParallelMultiSourceSearch() {
   sandbox.window = sandbox;
 
   vm.runInNewContext(
-    cfgCode + '\n' + parserCode + '\n' + apiCode + '\n' + viewsCode + '\nthis.__api = WGT_API; this.__views = WGT_VIEWS;',
+    cfgCode + '\n' + parserCode + '\n' + apiCode + '\n' + viewsCode + '\nthis.__api = WGT_API; this.__views = WGT_VIEWS; this.__providerCount = WGT_CONFIG.providers.length;',
     sandbox
   );
 
@@ -587,7 +590,7 @@ function testParallelMultiSourceSearch() {
     throw new Error('Parallel search unexpectedly failed: ' + err);
   });
 
-  assert.strictEqual(requestedUrls.length, 3);
+  assert.strictEqual(requestedUrls.length, sandbox.__providerCount);
   assert.strictEqual(result.items.length, 4);
   assert.strictEqual(result.items[0].providerId, 'kkphim');
   assert.strictEqual(result.items[1].providerId, 'ophim');
@@ -3416,8 +3419,8 @@ function testRemoteHorizontalScrollV250() {
 
 function testSignedWgtArchive() {
   assert.ok(fs.existsSync(DIST_WGT), 'dist/AnimeVietsubTV.wgt must exist');
-  var versionedWgt = path.join(ROOT, 'dist', 'AnimeVietsubTV-2.5.0.wgt');
-  assert.ok(fs.existsSync(versionedWgt), 'dist/AnimeVietsubTV-2.5.0.wgt must exist');
+  var versionedWgt = path.join(ROOT, 'dist', 'AnimeVietsubTV-2.6.0.wgt');
+  assert.ok(fs.existsSync(versionedWgt), 'dist/AnimeVietsubTV-2.6.0.wgt must exist');
   var listing = cp.execFileSync('unzip', ['-Z1', DIST_WGT], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
   var mustHave = [
     'config.xml',
@@ -3443,14 +3446,14 @@ function testSignedWgtArchive() {
     assert.ok(listing.indexOf(mustHave[i]) !== -1, 'WGT archive missing: ' + mustHave[i]);
   }
   var packagedXml = cp.execFileSync('unzip', ['-p', DIST_WGT, 'config.xml'], { encoding: 'utf8' });
-  assert.ok(packagedXml.indexOf('version="2.5.0"') !== -1, 'Packaged WGT config.xml must be v2.5.0');
+  assert.ok(packagedXml.indexOf('version="2.6.0"') !== -1, 'Packaged WGT config.xml must be v2.6.0');
   assert.ok(packagedXml.indexOf('id="avstv20001.AnimeVietsubTV"') !== -1, 'Packaged WGT config.xml must keep avstv20001.AnimeVietsubTV');
 
   var signed = listing.indexOf('author-signature.xml') !== -1 && listing.indexOf('signature1.xml') !== -1;
   if (signed) {
-    console.log('[PASS] Signed .wgt v2.5.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
+    console.log('[PASS] Signed .wgt v2.6.0 archive layout, signatures & manifest valid (' + listing.length + ' entries)');
   } else {
-    console.log('[PASS] Unsigned .wgt v2.5.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
+    console.log('[PASS] Unsigned .wgt v2.6.0 archive layout & manifest valid (' + listing.length + ' entries) - run `npm run sign` on a machine holding the Tizen certificates to embed author-signature.xml/signature1.xml');
   }
 }
 
@@ -4274,8 +4277,9 @@ function testApiCacheDedupAbort() {
   };
   sandbox.window = sandbox;
 
-  vm.runInNewContext(utilCode + '\n' + cfgCode + '\n' + parserCode + '\n' + apiCode + '\nthis.__api = WGT_API;', sandbox);
+  vm.runInNewContext(utilCode + '\n' + cfgCode + '\n' + parserCode + '\n' + apiCode + '\nthis.__api = WGT_API; this.__providerCount = WGT_CONFIG.providers.length;', sandbox);
   var A = sandbox.__api;
+  var providerCount = sandbox.__providerCount;
 
   var detailPayload = {
     movie: {
@@ -4324,8 +4328,13 @@ function testApiCacheDedupAbort() {
   var failedCalls = 0;
   A.fetchCatalog('china', 7, 'kkphim', function () {}, function () { failedCalls++; });
   var x1 = pending.shift(); x1.readyState = 4; x1.status = 500; x1.onreadystatechange();
-  var x2 = pending.shift(); x2.readyState = 4; x2.status = 200; x2.responseText = JSON.stringify({ data: { items: [] } }); x2.onreadystatechange();
-  var x3 = pending.shift(); x3.readyState = 4; x3.status = 200; x3.responseText = JSON.stringify({ data: { items: [] } }); x3.onreadystatechange();
+  for (var pi = 1; pi < providerCount; pi++) {
+    var xNext = pending.shift();
+    xNext.readyState = 4;
+    xNext.status = 200;
+    xNext.responseText = JSON.stringify({ data: { items: [] } });
+    xNext.onreadystatechange();
+  }
   assert.strictEqual(failedCalls, 1, 'All-provider failure must surface exactly one error');
 
   // clearCache wipes the RAM cache
@@ -4493,4 +4502,4 @@ testLivePlayerReconnectV240();
 testLivePlayerV250();
 testRemoteHorizontalScrollV250();
 testSignedWgtArchive();
-console.log('ALL V2.5.0 VERIFICATION CHECKS PASSED');
+console.log('ALL V2.6.0 VERIFICATION CHECKS PASSED');

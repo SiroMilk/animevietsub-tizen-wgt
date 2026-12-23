@@ -48,6 +48,8 @@ var WGT_PLAYER = (function () {
   var liveRetryTimer = null;
   var liveRefreshAttempted = false;
   var liveIncidentSeq = 0;
+  var streamFreshRetried = false;
+  var streamAttemptSeq = 0;
 
   var SVG_PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
   var SVG_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
@@ -484,6 +486,26 @@ var WGT_PLAYER = (function () {
     isPlaying = false;
   }
 
+  function isAnimeVietSubStream() {
+    return !!(state.detail && state.detail.providerId === 'animevietsub');
+  }
+
+  function appendFreshParam(url) {
+    var s = String(url || '');
+    if (!s) return '';
+    if (/[?&]fresh=1(?:&|$)/.test(s)) return s;
+    return s + (s.indexOf('?') === -1 ? '?' : '&') + 'fresh=1';
+  }
+
+  function retryAnimeVietSubWithFresh(streamUrl, resumeSec) {
+    if (liveMode || !isAnimeVietSubStream() || streamFreshRetried) return false;
+    var freshUrl = appendFreshParam(streamUrl);
+    if (!freshUrl || freshUrl === streamUrl) return false;
+    streamFreshRetried = true;
+    startAvplay(freshUrl, resumeSec || 0);
+    return true;
+  }
+
   function markEpisodeWatchedFromPlayer() {
     if (liveMode) return;
     if (state.detail && state.detail.slug && typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE.markEpisodeWatched) {
@@ -583,6 +605,7 @@ var WGT_PLAYER = (function () {
         handleLiveStreamFailure();
         return;
       }
+      if (retryAnimeVietSubWithFresh(streamUrl, resumeSec)) return;
       setBuffering(true, 'L\u1ed7i lu\u1ed3ng ph\u00e1t. H\u00e3y b\u1ea5m \u0110\u1ed5i Server kh\u00e1c b\u00ean d\u01b0\u1edbi.', true);
       showOsd(true);
     };
@@ -607,6 +630,7 @@ var WGT_PLAYER = (function () {
       return;
     }
 
+    var attemptId = ++streamAttemptSeq;
     stopEngines();
     var avObj = el('av-player');
     if (avObj) avObj.style.display = 'block';
@@ -660,10 +684,12 @@ var WGT_PLAYER = (function () {
           handleStreamEnded();
         },
         onerror: function () {
+          if (attemptId !== streamAttemptSeq) return;
           if (liveMode) {
             handleLiveStreamFailure();
             return;
           }
+          if (retryAnimeVietSubWithFresh(streamUrl, currentMs > 0 ? Math.floor(currentMs / 1000) : resumeSec)) return;
           startHtml5Fallback(streamUrl, Math.floor(currentMs / 1000));
         }
       });
@@ -671,6 +697,7 @@ var WGT_PLAYER = (function () {
       engine = 'avplay';
       av.prepareAsync(
         function () {
+          if (attemptId !== streamAttemptSeq) return;
           try {
             if (!liveMode) {
               durationMs = av.getDuration() || 0;
@@ -688,23 +715,25 @@ var WGT_PLAYER = (function () {
           } catch (ePlay) {
             if (liveMode) {
               handleLiveStreamFailure();
-            } else {
+            } else if (!retryAnimeVietSubWithFresh(streamUrl, resumeSec)) {
               startHtml5Fallback(streamUrl, resumeSec);
             }
           }
         },
         function () {
+          if (attemptId !== streamAttemptSeq) return;
           if (liveMode) {
             handleLiveStreamFailure();
-          } else {
+          } else if (!retryAnimeVietSubWithFresh(streamUrl, resumeSec)) {
             startHtml5Fallback(streamUrl, resumeSec);
           }
         }
       );
     } catch (eOpen) {
+      if (attemptId !== streamAttemptSeq) return;
       if (liveMode) {
         handleLiveStreamFailure();
-      } else {
+      } else if (!retryAnimeVietSubWithFresh(streamUrl, resumeSec)) {
         startHtml5Fallback(streamUrl, resumeSec);
       }
     }
@@ -915,6 +944,7 @@ var WGT_PLAYER = (function () {
     liveRetryCount = 0;
     liveRefreshAttempted = false;
     liveIncidentSeq++;
+    streamFreshRetried = false;
     if (liveMode) resumeSec = 0;
 
     state.serverIdx = sIdx;
@@ -1000,6 +1030,8 @@ var WGT_PLAYER = (function () {
     liveRetryCount = 0;
     liveRefreshAttempted = false;
     liveIncidentSeq++;
+    streamFreshRetried = false;
+    streamAttemptSeq++;
     liveMode = false;
     state.liveMeta = null;
     updateLiveLine();

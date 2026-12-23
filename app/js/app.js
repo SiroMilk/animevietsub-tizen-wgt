@@ -812,6 +812,13 @@
   }
 
   function launchPlayer(detail, serverIdx, epIndex, resumeSec) {
+    if (detail && detail.providerId === 'animevietsub' && typeof WGT_API !== 'undefined' && WGT_API && typeof WGT_API.prewarmEpisode === 'function') {
+      var srv = detail.servers && detail.servers[serverIdx || 0];
+      var ep = srv && srv.episodes && srv.episodes[epIndex || 0];
+      if (ep && ep.embed) {
+        try { WGT_API.prewarmEpisode(ep.embed); } catch (e) {}
+      }
+    }
     WGT_PLAYER.open(detail, serverIdx, epIndex, resumeSec, {
       onFocusRequest: function (sel) {
         WGT_REMOTE.focusSelector(sel);
@@ -1212,6 +1219,15 @@
           updateProviderBadge(def.id);
           showToast('\u0110\u00e3 chuy\u1ec3n sang ngu\u1ed3n ' + def.name);
           renderRoute(route, false);
+        },
+        onSaveHubBase: function (url) {
+          var saved = WGT_API.setHubBase(url);
+          if (typeof WGT_API.clearCache === 'function') WGT_API.clearCache();
+          homeCache = null;
+          showToast('\u0110\u00e3 l\u01b0u Hub AnimeVietSub: ' + saved);
+          var input = document.getElementById('nf-hub-base-input');
+          if (input) input.value = saved;
+          return saved;
         },
         onClearHistory: function () {
           WGT_STORAGE.clearHistory();

@@ -4,8 +4,9 @@
  */
 
 var WGT_CONFIG = {
-  version: '2.5.0',
+  version: '2.6.0',
   debugPerf: false,
+  hubBaseDefault: 'http://127.0.0.1:8787',
 
   providers: [
     {
@@ -25,6 +26,12 @@ var WGT_CONFIG = {
       name: 'NguonC',
       baseUrl: 'https://' + ['phim', 'nguonc', 'com'].join('.'),
       defaultImgHost: ''
+    },
+    {
+      id: 'animevietsub',
+      name: 'AnimeVietSub',
+      baseUrl: 'http://127.0.0.1:8787',
+      defaultImgHost: 'https://cdn.animevietsub.zone'
     }
   ],
 
@@ -77,6 +84,7 @@ var WGT_CONFIG = {
 
   storageKeys: {
     provider: 'avswgt_v2_provider',
+    hubBase: 'avs_hub_base',
     history: 'avswgt_v2_history',
     recentSearches: 'avswgt_v2_recent_searches',
     theme: 'avswgt_v2_theme',
@@ -203,3 +211,41 @@ var WGT_CONFIG = {
     'ChannelDown'
   ]
 };
+
+WGT_CONFIG.trimHubBase = function (raw) {
+  var s = String(raw === null || typeof raw === 'undefined' ? '' : raw)
+    .replace(/^\s+|\s+$/g, '')
+    .replace(/\/+$/, '');
+  return s || WGT_CONFIG.hubBaseDefault;
+};
+
+WGT_CONFIG.getHubBase = function () {
+  var saved = '';
+  try {
+    var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+    saved = localStorage.getItem(key) || '';
+  } catch (e) {}
+  return WGT_CONFIG.trimHubBase(saved);
+};
+
+WGT_CONFIG.syncHubBaseToProviders = function (baseUrl) {
+  var base = WGT_CONFIG.trimHubBase(baseUrl);
+  for (var i = 0; i < WGT_CONFIG.providers.length; i++) {
+    if (WGT_CONFIG.providers[i] && WGT_CONFIG.providers[i].id === 'animevietsub') {
+      WGT_CONFIG.providers[i].baseUrl = base;
+    }
+  }
+  return base;
+};
+
+WGT_CONFIG.setHubBase = function (raw) {
+  var base = WGT_CONFIG.trimHubBase(raw);
+  try {
+    var key = (WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+    localStorage.setItem(key, base);
+  } catch (e) {}
+  WGT_CONFIG.syncHubBaseToProviders(base);
+  return base;
+};
+
+WGT_CONFIG.syncHubBaseToProviders(WGT_CONFIG.getHubBase());

@@ -17,6 +17,14 @@ var WGT_API = (function () {
   var providerHealth = {};
   var COOLDOWN_MS = 45000;
   var FAIL_THRESHOLD = 2;
+  var prewarmSeen = {};
+  var prewarmSeenCount = 0;
+  var prewarmSeenTtlMs = 60000;
+  var prewarmTimeoutMs = 2500;
+  var prewarmDebounceMs = 220;
+  var prewarmTimer = null;
+  var prewarmPending = null;
+  var prewarmInFlightUrl = '';
 
   function nowMs() {
     return (typeof Date !== 'undefined' && Date.now) ? Date.now() : 0;
@@ -143,6 +151,195 @@ var WGT_API = (function () {
     return { abort: function () {} };
   }
 
+  function normalizeHubBase(raw) {
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.trimHubBase) {
+      return WGT_CONFIG.trimHubBase(raw);
+    }
+    var s = String(raw === null || typeof raw === 'undefined' ? '' : raw)
+      .replace(/^\s+|\s+$/g, '')
+      .replace(/\/+$/, '');
+    return s || 'http://127.0.0.1:8787';
+  }
+
+  function getHubBase() {
+    var base = '';
+    if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE && typeof WGT_STORAGE.getHubBase === 'function') {
+      base = WGT_STORAGE.getHubBase();
+    } else if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && typeof WGT_CONFIG.getHubBase === 'function') {
+      base = WGT_CONFIG.getHubBase();
+    } else {
+      try {
+        var key = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+        base = normalizeHubBase(localStorage.getItem(key) || '');
+      } catch (e) {
+        base = normalizeHubBase('');
+      }
+    }
+    base = normalizeHubBase(base);
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && WGT_CONFIG.syncHubBaseToProviders) {
+      WGT_CONFIG.syncHubBaseToProviders(base);
+    }
+    return base;
+  }
+
+  function setHubBase(raw) {
+    var saved = '';
+    if (typeof WGT_STORAGE !== 'undefined' && WGT_STORAGE && typeof WGT_STORAGE.setHubBase === 'function') {
+      saved = WGT_STORAGE.setHubBase(raw);
+    } else if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && typeof WGT_CONFIG.setHubBase === 'function') {
+      saved = WGT_CONFIG.setHubBase(raw);
+    } else {
+      saved = normalizeHubBase(raw);
+      try {
+        var key = (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG.storageKeys && WGT_CONFIG.storageKeys.hubBase) || 'avs_hub_base';
+        localStorage.setItem(key, saved);
+      } catch (e) {}
+    }
+    saved = normalizeHubBase(saved);
+    if (typeof WGT_CONFIG !== 'undefined' && WGT_CONFIG && WGT_CONFIG.syncHubBaseToProviders) {
+      WGT_CONFIG.syncHubBaseToProviders(saved);
+    }
+    return saved;
+  }
+
+  function getProviderBaseUrl(providerId) {
+    var def = WGT_PARSER.getProviderDef(providerId);
+    if (providerId === 'animevietsub' || (def && def.id === 'animevietsub')) {
+      return getHubBase();
+    }
+    return (def && def.baseUrl) ? def.baseUrl : '';
+  }
+
+  function checkHubHealth(baseUrl, onDone) {
+    var base = normalizeHubBase((typeof baseUrl === 'string' && baseUrl) ? baseUrl : getHubBase());
+    var done = false;
+    var xhr = null;
+    function finish(ok, status) {
+      if (done) return;
+      done = true;
+      if (onDone) onDone({ ok: !!ok, status: status || 0 });
+    }
+    if (typeof XMLHttpRequest === 'undefined') {
+      finish(false, 0);
+      return { abort: function () {} };
+    }
+    try {
+      xhr = new XMLHttpRequest();
+      xhr.open('GET', base + '/health', true);
+      xhr.timeout = 3000;
+      xhr.onreadystatechange = function () {
+        if (!xhr || xhr.readyState !== 4 || done) return;
+        var ok = xhr.status >= 200 && xhr.status < 300;
+        if (ok && xhr.responseText) {
+          try {
+            var payload = JSON.parse(xhr.responseText);
+            if (payload && typeof payload.ok === 'boolean') ok = payload.ok;
+          } catch (eParse) {}
+        }
+        finish(ok, xhr.status);
+      };
+      xhr.ontimeout = function () { finish(false, 0); };
+      xhr.onerror = function () { finish(false, 0); };
+      xhr.onabort = function () { finish(false, 0); };
+      xhr.send();
+    } catch (e) {
+      finish(false, 0);
+    }
+    return {
+      abort: function () {
+        done = true;
+        try {
+          if (xhr && xhr.abort) xhr.abort();
+        } catch (e) {}
+      }
+    };
+  }
+
+  function flushPrewarm(job) {
+    if (!job || !job.url) return;
+    if (prewarmInFlightUrl) {
+      if (prewarmInFlightUrl === job.url) return;
+      if (!prewarmPending) prewarmPending = job;
+      if (!prewarmTimer && typeof setTimeout === 'function') {
+        prewarmTimer = setTimeout(function () {
+          prewarmTimer = null;
+          var next = prewarmPending;
+          prewarmPending = null;
+          if (next) flushPrewarm(next);
+        }, 180);
+      }
+      return;
+    }
+    var reqUrl = getHubBase() + '/prewarm?url=' + encodeURIComponent(job.url) + (job.fresh ? '&fresh=1' : '');
+    prewarmSeen[job.url] = nowMs();
+    prewarmSeenCount++;
+    if (prewarmSeenCount > 64) {
+      prewarmSeen = {};
+      prewarmSeen[job.url] = nowMs();
+      prewarmSeenCount = 1;
+    }
+    var requestUrl = job.url;
+    prewarmInFlightUrl = requestUrl;
+    var done = false;
+    var xhr = null;
+    function finish() {
+      if (done) return;
+      done = true;
+      if (prewarmInFlightUrl === requestUrl) prewarmInFlightUrl = '';
+      if (xhr) {
+        xhr.onreadystatechange = null;
+        xhr.ontimeout = null;
+        xhr.onerror = null;
+        xhr.onabort = null;
+      }
+    }
+    try {
+      xhr = new XMLHttpRequest();
+      xhr.open('GET', reqUrl, true);
+      xhr.timeout = prewarmTimeoutMs;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) finish();
+      };
+      xhr.ontimeout = finish;
+      xhr.onerror = finish;
+      xhr.onabort = finish;
+      xhr.send();
+    } catch (e) {
+      finish();
+    }
+  }
+
+  function prewarmEpisode(episodeUrl, opts) {
+    try {
+      var clean = String(episodeUrl === null || typeof episodeUrl === 'undefined' ? '' : episodeUrl)
+        .replace(/^\s+|\s+$/g, '');
+      if (!clean || !/^https?:\/\//i.test(clean)) return false;
+      if (typeof XMLHttpRequest === 'undefined' || typeof setTimeout !== 'function') return false;
+      var o = opts || {};
+      var delay = (typeof o.debounceMs === 'number' && o.debounceMs >= 0)
+        ? Math.min(o.debounceMs, 2000)
+        : prewarmDebounceMs;
+      var now = nowMs();
+      if (Object.prototype.hasOwnProperty.call(prewarmSeen, clean) && (now - prewarmSeen[clean]) < prewarmSeenTtlMs) return false;
+      if (prewarmInFlightUrl === clean) return false;
+      if (prewarmPending && prewarmPending.url === clean) return false;
+      if (prewarmTimer) {
+        clearTimeout(prewarmTimer);
+        prewarmTimer = null;
+      }
+      prewarmPending = { url: clean, fresh: !!o.fresh };
+      prewarmTimer = setTimeout(function () {
+        prewarmTimer = null;
+        var job = prewarmPending;
+        prewarmPending = null;
+        if (job) flushPrewarm(job);
+      }, delay);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function xhrJson(url, onOk, onErr, timeoutMs, providerId) {
     var waiter = { onOk: onOk, onErr: onErr, aborted: false };
     var existing = inFlightMap[url];
@@ -240,8 +437,7 @@ var WGT_API = (function () {
 
   function buildCatalogUrl(providerId, category, page) {
     var p = page || 1;
-    var def = WGT_PARSER.getProviderDef(providerId);
-    var base = def.baseUrl;
+    var base = getProviderBaseUrl(providerId);
 
     if (providerId === 'kkphim') {
       if (category === 'movies') {
@@ -266,6 +462,19 @@ var WGT_API = (function () {
       return base + '/v1/api/danh-sach/hoat-hinh?page=' + p;
     }
 
+    if (providerId === 'animevietsub') {
+      if (category === 'japan') {
+        return base + '/api/animevietsub/list/japan?page=' + p;
+      }
+      if (category === 'china') {
+        return base + '/api/animevietsub/list/china?page=' + p;
+      }
+      if (category === 'movies') {
+        return base + '/api/animevietsub/list/movies?page=' + p;
+      }
+      return base + '/api/animevietsub/list/series?page=' + p;
+    }
+
     if (category === 'japan') {
       return base + '/api/films/quoc-gia/nhat-ban?page=' + p;
     }
@@ -276,24 +485,30 @@ var WGT_API = (function () {
   }
 
   function buildSearchUrl(providerId, keyword) {
-    var def = WGT_PARSER.getProviderDef(providerId);
+    var base = getProviderBaseUrl(providerId);
     var q = encodeURIComponent(String(keyword || ''));
     if (providerId === 'kkphim') {
-      return def.baseUrl + '/v1/api/tim-kiem?keyword=' + q + '&limit=24';
+      return base + '/v1/api/tim-kiem?keyword=' + q + '&limit=24';
     }
     if (providerId === 'ophim') {
-      return def.baseUrl + '/v1/api/tim-kiem?keyword=' + q;
+      return base + '/v1/api/tim-kiem?keyword=' + q;
     }
-    return def.baseUrl + '/api/films/search?keyword=' + q;
+    if (providerId === 'animevietsub') {
+      return base + '/api/animevietsub/search?keyword=' + q;
+    }
+    return base + '/api/films/search?keyword=' + q;
   }
 
   function buildDetailUrl(providerId, slug) {
-    var def = WGT_PARSER.getProviderDef(providerId);
+    var base = getProviderBaseUrl(providerId);
     var s = encodeURIComponent(String(slug || ''));
     if (providerId === 'nguonc') {
-      return def.baseUrl + '/api/film/' + s;
+      return base + '/api/film/' + s;
     }
-    return def.baseUrl + '/phim/' + s;
+    if (providerId === 'animevietsub') {
+      return base + '/api/animevietsub/detail/' + s;
+    }
+    return base + '/phim/' + s;
   }
 
   function fetchCatalog(category, page, preferredProvider, onOk, onErr, options) {
@@ -626,6 +841,10 @@ var WGT_API = (function () {
   return {
     getProviderId: getProviderId,
     setProviderId: setProviderId,
+    getHubBase: getHubBase,
+    setHubBase: setHubBase,
+    checkHubHealth: checkHubHealth,
+    prewarmEpisode: prewarmEpisode,
     clearCache: clearCache,
     fetchCatalog: fetchCatalog,
     fetchHomeShelves: fetchHomeShelves,
